@@ -17,14 +17,17 @@ import (
 // root that the vendor rule does not label: DepMag names the folder where
 // the pattern starts. Step 1: the reported module folder of a matched
 // package's module, or the standard library's source folder, that holds it,
-// compared by the Go command's four comparisons (a main module's folder as
-// written only), names it by that module and the path below the folder.
-// Step 2: otherwise the workspace member whose folder holds it as written,
-// the innermost where members nest. This file pins the labels on clean
-// projects and the Go command's own refusals; dotsstops_test.go pins the
-// stops. Every layout is built here, offline, from a file-system proxy under
-// the test's own directory. The layouts and their names are those of the
-// two earlier candidates for DEFECTS.md D69, whose records ADR-0013 cites.
+// compared by the Go command's four comparisons in the Go command's order (a
+// main module's folder as written only), names it by that module and the
+// path below the folder. Step 2: otherwise the workspace member whose folder
+// holds it as written, the innermost where members nest. This file pins the
+// labels on stable projects and the Go command's own refusals;
+// dotsstops_test.go pins the stops. Every layout is built here, offline,
+// from a file-system proxy under the test's own directory, and no test
+// changes a layout while DepMag runs (the owner's ruling of 2026-12-11:
+// "Assume the project and its paths stay stable during a DepMag run"). The
+// layouts and their names are those of the two earlier candidates for
+// DEFECTS.md D69, whose records ADR-0013 cites.
 //
 // The branch's base is main, whose code has none of the rule: until the code
 // round, each assertion of a label that main does not give fails. ADR-0013
@@ -258,16 +261,22 @@ func drFail(t *testing.T, args []string) string {
 	return errb.String()
 }
 
-// drRefused asserts that surface with args stops before labelling with a
-// failure containing fragment, and not an internal invariant: the Go
-// command's refusal, or, for -mod=mod in a workspace, DepMag's own
-// "conflicting module mode" stop, which comes before the Go command lists
-// packages.
+// drRefused asserts that surface with args stops before naming the target,
+// with a failure containing fragment: the Go command's refusal, or, for
+// -mod=mod in a workspace, DepMag's own "conflicting module mode" stop, which
+// comes before the Go command lists packages. Each fragment is text only
+// that failure carries, and the failure is none of DepMag's own stops about
+// a target outside the analysis root, nor an internal invariant.
 func drRefused(t *testing.T, args []string, fragment string) {
 	t.Helper()
 	got := drFail(t, args)
-	if !strings.Contains(got, fragment) || strings.Contains(got, "internal invariant") {
-		t.Errorf("depmag surface %q: stderr\n%s\nwant a stop before labelling, containing %q", args, got, fragment)
+	if !strings.Contains(got, fragment) {
+		t.Errorf("depmag surface %q: stderr\n%s\nwant a stop before naming, containing %q", args, got, fragment)
+	}
+	for _, n := range []string{"internal invariant", "DepMag stops", "lies outside the analysis root", "DepMag cannot"} {
+		if strings.Contains(got, n) {
+			t.Errorf("depmag surface %q: stderr\n%s\nwant the Go command's refusal, not %q", args, got, n)
+		}
 	}
 }
 
@@ -279,90 +288,28 @@ func drNoMatch(t *testing.T, pattern string) {
 	}
 }
 
-// drStops asserts that surface with args stops, exit 2 with nothing on
-// standard output, and that standard error says "DepMag stops" and holds
-// each of has. It is a membership assertion: the stops' wording is a draft
-// for the owner (ADR-0013), so no test pins a whole message. No stop is an
-// internal invariant, none says DepMag cannot label the pattern (the
-// owner's decision of 2026-12-06, D9.3), and none says a file was edited by
-// hand (the owner's ruling of 2026-12-11). It returns standard error.
-func drStops(t *testing.T, args []string, has ...string) string {
-	t.Helper()
-	got := drFail(t, args)
-	for _, h := range append([]string{"DepMag stops"}, has...) {
-		if !strings.Contains(got, h) {
-			t.Errorf("depmag surface %q: stderr\n%s\nwant it to contain %q", args, got, h)
-		}
-	}
-	for _, n := range []string{"internal invariant", "cannot label", "cannot be labelled", "by hand", "that load failed"} {
-		if strings.Contains(got, n) {
-			t.Errorf("depmag surface %q: stderr\n%s\nwant it not to contain %q", args, got, n)
-		}
-	}
-	if strings.Count(got, "DepMag stops") > 1 {
-		t.Errorf("depmag surface %q: stderr\n%s\nwant the stop said once", args, got)
-	}
-	return got
+// drOutsideSaid is stop B's message for typed pattern n: one message for a
+// pattern naming one directory and for a `...` pattern (the owner's decision
+// of 2026-12-06, D9.3). Its wording is approved (D17, confirmed by the
+// owner's answer of 2026-12-11: "Keep B's previously approved wording"), so
+// the tests pin it whole.
+func drOutsideSaid(n, pkg, module string) string {
+	return "depmag: target pattern " + n + " lies outside the analysis root, and DepMag stops: " +
+		"it matched package " + pkg + ", which the Go command places in module " + module +
+		", and the package's import path is not within that module's path: it neither " +
+		"equals it nor begins with it followed by a slash\n"
 }
 
-// drOutside asserts stop B for typed pattern n: the pattern's number, the
-// package and the module the Go command places it in.
+// drOutside asserts that depmag with args stops with exactly stop B's
+// message for typed pattern n, exit 2 with nothing on standard output.
 func drOutside(t *testing.T, args []string, n, pkg, module string) {
 	t.Helper()
-	got := drStops(t, args, "target pattern "+n+" ", " "+pkg+",", " "+module+",")
-	drNoChangeClaim(t, got)
-}
-
-// drNoChangeClaim asserts that a stop does not say something changed while
-// DepMag ran: only observations that establish a change may say so (the
-// owner's ruling of 2026-12-11).
-func drNoChangeClaim(t *testing.T, got string) {
-	t.Helper()
-	for _, n := range []string{"while DepMag ran", "during the run"} {
-		if strings.Contains(got, n) {
-			t.Errorf("stderr\n%s\nwant no claim of a change during the run (%q)", got, n)
-		}
+	got, out, stderr := drRuns(args)
+	if got != exitError || out != "" {
+		t.Errorf("depmag %q: exit %d, %d bytes on stdout, want exit %d and none", args, got, len(out), exitError)
 	}
-}
-
-// drSetGo puts a go wrapper first on PATH: it runs the Go command, and after
-// the first run whose arguments include each of when, it runs action once,
-// and marks that it did. It returns the mark's path, for drRan.
-func drSetGo(t *testing.T, action string, when ...string) string {
-	t.Helper()
-	real, err := exec.LookPath("go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	cond := ""
-	for _, w := range when {
-		cond += "case \" $* \" in *\" " + w + " \"*) ;; *) exit $s;; esac\n"
-	}
-	script := "#!/bin/sh\n\"$DR_REALGO\" \"$@\"\ns=$?\n[ -e \"$DR_MARK\" ] && exit $s\n" + cond +
-		": > \"$DR_MARK\"\n" + action + "\nexit $s\n"
-	writeFiles(t, bin, map[string]string{"go": script})
-	if err := os.Chmod(filepath.Join(bin, "go"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("DR_REALGO", real)
-	t.Setenv("DR_MARK", filepath.Join(bin, "done"))
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return filepath.Join(bin, "done")
-}
-
-// drRan asserts that the go wrapper's action ran and that gone no longer
-// exists, so that a case it changes cannot pass on an unchanged layout.
-func drRan(t *testing.T, mark, gone string) {
-	t.Helper()
-	if _, err := os.Stat(mark); err != nil {
-		t.Errorf("the go wrapper's action did not run: %v", err)
-	}
-	if gone == "" {
-		return
-	}
-	if _, err := os.Lstat(gone); err == nil {
-		t.Errorf("%s still exists after the go wrapper's action", gone)
+	if want := drOutsideSaid(n, pkg, module); stderr != want {
+		t.Errorf("depmag %q: stderr\n%q\nwant\n%q", args, stderr, want)
 	}
 }
 
@@ -701,10 +648,7 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 // TestTheDotsRouteInVendorMode: in vendor mode the Go command reports no
 // folder for a downloaded module, so a pattern into the module cache gets the
 // member's form, version included (D4, D7); a directory replacement keeps its
-// module's form through Module.Replace.Dir. EDITP, an edit of
-// vendor/modules.txt that keeps every import path within its module's path,
-// passes B; with the module sources on the machine the vendor check stops
-// the run on each of its patterns (D28, D32).
+// module's form through Module.Replace.Dir.
 func TestTheDotsRouteInVendorMode(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	t.Run("MCV", func(t *testing.T) {
@@ -926,8 +870,15 @@ func readFile(t *testing.T, p string) string {
 // get two labels (the owner's decision of 2026-12-06, D8).
 func TestTheDotsRouteKeepsTheTypedLetterCase(t *testing.T) {
 	dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
-	if _, err := os.Stat(filepath.Join(dir, "o", "MC")); err != nil {
-		t.Skip("o/MC cannot be opened: the file system does not fold case")
+	// The case applies only where the two spellings reach one folder, which
+	// the fixture observes on disk (the owner's answer of 2026-12-11).
+	lower, err := os.Stat(filepath.Join(dir, "o", "mc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	upper, err := os.Stat(filepath.Join(dir, "o", "MC"))
+	if err != nil || !os.SameFile(lower, upper) {
+		t.Skipf("o/MC and o/mc are not one folder here (%v): the file system does not fold letter case", err)
 	}
 	drLabel(t, "../o/MC/...", "module:example.com/o:MC/...")
 	drLabel(t, "../o/MC/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
@@ -942,17 +893,17 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 	t.Run("outside-every-member", func(t *testing.T) {
 		dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
 		drRefused(t, []string{"../gmc/..."}, "does not contain modules listed in go.work")
-		drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "outside")
-		drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "outside")
+		drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "is outside module root")
+		drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "is outside module root")
 	})
 	t.Run("MCOL-spelled-through-olink", func(t *testing.T) {
 		dir := drBuild(t, drLayout{links: [][2]string{{"olink", "o"}}})
 		t.Setenv("GOMODCACHE", filepath.Join(dir, "olink", "modcache"))
-		drRefused(t, []string{"../olink/modcache/dep.example/q@v1.0.0/..."}, "outside")
+		drRefused(t, []string{"../olink/modcache/dep.example/q@v1.0.0/..."}, "is outside module root")
 	})
 	t.Run("MCWL-spelled-through-o", func(t *testing.T) {
 		drBuild(t, drLayout{work: "use ./m\nuse ../olink\n", links: [][2]string{{"olink", "o"}}})
-		drRefused(t, []string{"../o/..."}, "go.work")
+		drRefused(t, []string{"../o/..."}, "does not contain modules listed in go.work")
 	})
 	t.Run("GWL-relative", func(t *testing.T) {
 		dir := drBuild(t, drLayout{under: "cw"})
@@ -961,7 +912,7 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Setenv("GOWORK", filepath.Join(base, "cwlink", "w", "go.work"))
-		drRefused(t, []string{"../o/..."}, "go.work")
+		drRefused(t, []string{"../o/..."}, "does not contain modules listed in go.work")
 	})
 	t.Run("RNOAT", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", modExtra: "\nreplace dep.example/q => ../../o/third/q\n",
@@ -995,14 +946,14 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 		dir := drBuild(t, drLayout{})
 		dl := filepath.Join(dir, "o", "modcache", "cache", "download", "dep.example", "q", "@v")
 		writeFiles(t, dl, map[string]string{"v1.0.0.partial": ""})
-		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "dep.example/q")
+		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "is contained in a module that is not one of the workspace modules")
 		if err := os.Remove(filepath.Join(dl, "v1.0.0.partial")); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Remove(filepath.Join(dl, "v1.0.0.ziphash")); err != nil {
 			t.Fatal(err)
 		}
-		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "dep.example/q")
+		drRefused(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "is contained in a module that is not one of the workspace modules")
 	})
 	t.Run("NPATH", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", work: "use ./m\nuse ../o\nuse ../p2\n", files: map[string]string{
@@ -1027,7 +978,7 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 				"o/third/x@v1/go.mod": "module a.example/x\n\ngo 1.25\n", "o/third/x@v1/x.go": "package x\n",
 				"o/third/x@v1/y/go.mod": "module b.example/y\n\ngo 1.25\n", "o/third/x@v1/y/y.go": "package y\n",
 			}})
-		drRefused(t, []string{"../o/third/x@v1/y/..."}, "a.example/x/y")
+		drRefused(t, []string{"../o/third/x@v1/y/..."}, "cannot find module providing package a.example/x/y")
 	})
 	t.Run("ENV", func(t *testing.T) {
 		drBuild(t, drLayout{})
@@ -1050,8 +1001,8 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 				goIn(t, root, nil, "mod", "vendor")
 			}
 			drFrom(t, root)
-			drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "outside")
-			drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "outside")
+			drRefused(t, []string{filepath.Join(dir, "gmc", "dep.example", "q@v1.0.0") + "/..."}, "is outside module root")
+			drRefused(t, []string{filepath.Join(drGoroot(t), "src", "errors") + "/..."}, "is outside module root")
 			drRefused(t, []string{"../../o/..."}, "does not contain main module")
 		})
 	}
@@ -1061,10 +1012,3 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 		drRefused(t, []string{"../o/..."}, "does not contain modules listed in go.work")
 	})
 }
-
-// TestABrokenVendorListStopsWithOneMessage: vendor/modules.txt edited by hand
-// so that a matched package lies outside its module's path. Every pattern
-// that matches it stops with stop B's one message, a `...` pattern whose label
-// does not depend on that package included (D5); patterns are checked in
-// typed order, and the first that stops ends the run; the message names the
-// first such package in byte order of import path.

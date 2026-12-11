@@ -10,31 +10,32 @@ import (
 	"testing"
 )
 
-// ADR-0013 (Proposed): the stops of the owner's ruling of 2026-12-11, each
-// beside its nearest case that does not stop.
+// ADR-0013 (Proposed): the two stops about a package the Go command places
+// in a module its import path is not within, each beside its nearest case
+// that does not stop, on stable projects: no test here changes a layout
+// while DepMag runs (the owner's ruling of 2026-12-11).
 //
 //	B   a package a filesystem-path pattern outside the analysis root
-//	    matched itself, which the Go command places in a module its import
-//	    path is not within (DEFECTS.md D68, kept; D5 keeps it for `...`
-//	    patterns). At naming.
+//	    matched itself (DEFECTS.md D68 for a pattern naming one directory;
+//	    D5 for `...` patterns, the vendor rule's included). At naming. Its
+//	    wording is approved and pinned whole (drOutside).
 //	B'  the same condition for any other package the Go command lists, one
 //	    only imported included (D25), in every command, after collection and
 //	    configuration validation succeed and before a result is returned;
-//	    with --tests=only, once over both listings.
-//	C   a folder the label depends on is gone when DepMag looks.
-//	F   such a folder leads somewhere else when DepMag looks again.
-//	E1  no workspace member DepMag listed holds the pattern's start folder.
-//	E2  the Go command reports, for a package the pattern matched, a
-//	    workspace member DepMag did not list.
+//	    with --tests=only, once over both listings. Its wording is a draft
+//	    for the owner, so the tests assert what it names and what it must
+//	    not say (drListed).
 //
-// The stops' wording is a draft for the owner, so the tests assert what a
-// stop names and what it must not say (drStops), not whole messages. A case
-// whose expected result differs from the earlier candidates' says which
-// ruling changes it. Where ADR-0013 puts a question to the owner, the case
-// asserts only what every option gives (drLabelOrStops).
+// ADR-0013 also proposes an error for a pattern the naming rules give no
+// label. No layout the Go command accepts was found to reach it (measured
+// with go1.27.1: TestAPatternAboveEveryMemberIsTheGoCommandsRefusal), so
+// its own test is a unit test with controlled records, which needs product
+// code and is the code round's. The same holds for a package that only the
+// listing without tests places outside its module: on a stable project the
+// listing with tests holds every package the other holds.
 //
-// The branch's base is main, whose code has neither the label rule nor any
-// stop but B on a pattern naming one directory: until the code round, the
+// The branch's base is main, whose code has B only for a pattern naming one
+// directory, with other words, and has no B': until the code round, the
 // assertions main does not meet fail. ADR-0013 lists the failures measured.
 
 // routeEnv clears what would change the Go command's mode and does not read
@@ -96,25 +97,6 @@ func moveToModule(t *testing.T, vendorDir, pkg, after, name string) {
 	})
 }
 
-// drCopyTree copies the folder src to dst.
-func drCopyTree(t *testing.T, src, dst string) {
-	t.Helper()
-	if out, err := exec.Command("cp", "-R", src, dst).CombinedOutput(); err != nil {
-		t.Fatalf("cp -R %s %s: %v\n%s", src, dst, err, out)
-	}
-}
-
-// drRelink makes name a link to target, replacing the link there.
-func drRelink(t *testing.T, name, target string) {
-	t.Helper()
-	if err := os.Remove(name); err != nil {
-		t.Errorf("removing %s: %v", name, err)
-	}
-	if err := os.Symlink(target, name); err != nil {
-		t.Errorf("linking %s to %s: %v", name, target, err)
-	}
-}
-
 // drRuns runs depmag with args and returns its exit status and outputs.
 func drRuns(args []string) (int, string, string) {
 	var out, errb bytes.Buffer
@@ -140,7 +122,7 @@ func drListed(t *testing.T, args []string, pkg, module string) {
 		}
 	}
 	for _, n := range []string{"target pattern", "internal invariant", "cannot label", "by hand",
-		"that load failed", "while DepMag ran", "[", ".test"} {
+		"that load failed", "while DepMag ran", "changed", "[", ".test"} {
 		if strings.Contains(stderr, n) {
 			t.Errorf("depmag %q: stderr\n%s\nwant it not to contain %q", args, stderr, n)
 		}
@@ -159,33 +141,13 @@ func drExitsZero(t *testing.T, args ...string) {
 	}
 }
 
-// drLabelOrStops is the assertion for a case ADR-0013 puts to the owner
-// (open question Q1): the run either exits 0 with target exactly label, or
-// stops naming folder without claiming that anything changed while DepMag
-// ran. It is never an internal invariant.
-func drLabelOrStops(t *testing.T, pattern, label, folder string) {
-	t.Helper()
-	got, out, stderr := drRuns([]string{"surface", "--json", pattern})
-	if got == exitOK {
-		if stderr != "" || !strings.Contains(out, `"`+label+`"`) {
-			t.Errorf("depmag surface %q: exit 0 with stderr %q, want target %q and nothing on stderr", pattern, stderr, label)
-		}
-		return
-	}
-	if got != exitError || out != "" || !strings.Contains(stderr, "DepMag stops") ||
-		!strings.Contains(stderr, folder) || strings.Contains(stderr, "internal invariant") ||
-		strings.Contains(stderr, "cannot label") {
-		t.Errorf("depmag surface %q: exit %d, stderr\n%s\nwant target %q, or a stop naming %s", pattern, got, stderr, label, folder)
-	}
-	drNoChangeClaim(t, stderr)
-}
-
 // TestAPackageAPatternMatchedOutsideItsModuleStops: stop B on `...`
 // patterns (D5) and on a pattern naming one directory (D68), on layout EDIT:
 // a vendored MC whose vendor/modules.txt lists dep.example/q/sub under
 // module dep.example/r. One message serves both kinds of pattern (D9.3);
-// the first stopping pattern in typed order is named, and within a pattern
-// the first failing package in byte order of import path (D14).
+// patterns are taken in typed order and the first that stops ends the run,
+// and within a pattern the first failing package in byte order of import
+// path is named (D14).
 func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	// EDIT is built once and shared by the cases that use it (D18).
@@ -193,18 +155,36 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	moveToModule(t, filepath.Join(edit, "vendor"), "dep.example/q/sub", "dep.example/r", "sub")
 	t.Run("EDIT", func(t *testing.T) {
 		drFrom(t, edit)
+		// The last is a pattern naming one directory, reached through the
+		// module cache.
 		for _, p := range []string{"../o/...", "../o/modcache/...", q + "/...", q + "/sub"} {
-			drOutside(t, []string{p}, "1", "dep.example/q/sub", "dep.example/r")
+			drOutside(t, []string{"surface", p}, "1", "dep.example/q/sub", "dep.example/r")
 		}
 		// The position counts every typed pattern.
-		drOutside(t, []string{"../o/modcache/dep.example/r@v1.0.0/...", "../o/..."}, "2", "dep.example/q/sub", "dep.example/r")
-		drOutside(t, []string{"./m", "dep.example/r", q + "/sub"}, "3", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "../o/modcache/dep.example/r@v1.0.0/...", "../o/..."}, "2", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "./m", "dep.example/r", q + "/sub"}, "3", "dep.example/q/sub", "dep.example/r")
+	})
+	t.Run("EDIT-every-command-and-test-mode", func(t *testing.T) {
+		// The stop is the same in every command and test mode. With
+		// --tests=only DepMag lists the packages twice; the stop is said
+		// once, in B's words, and is not reported as a failure of the
+		// second load.
+		drFrom(t, edit)
+		for _, args := range [][]string{
+			{"surface", "--json", q + "/..."}, {"surface", "--tests=include", q + "/..."},
+			{"surface", "--tests=only", q + "/..."}, {"surface", "--tests=only", q + "/sub"},
+			{"impact", q + "/...", "dep.example/r"}, {"who", q + "/...", "dep.example/r"},
+		} {
+			drOutside(t, args, "1", "dep.example/q/sub", "dep.example/r")
+		}
 	})
 	t.Run("EDIT-two-stopping-patterns", func(t *testing.T) {
-		// Both `...` patterns stop; the first typed is named, typed against
-		// byte order so that byte order cannot pass for typed order.
+		// Both `...` patterns stop on the same package; the position named
+		// is the first typed pattern's, in each order. EDIT-two-packages
+		// below gives each pattern its own package.
 		drFrom(t, edit)
-		drOutside(t, []string{"../o/modcache/...", "../o/..."}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "../o/modcache/...", "../o/..."}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "../o/...", "../o/modcache/..."}, "1", "dep.example/q/sub", "dep.example/r")
 	})
 	t.Run("EDIT-nearest-patterns-that-do-not-stop", func(t *testing.T) {
 		// On the same layout, a pattern that matched none of the packages
@@ -218,60 +198,90 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	t.Run("EDIT-two-packages", func(t *testing.T) {
 		root := drVendored(t, "a.example/o")
 		vd := filepath.Join(root, "vendor")
-		// Both dep.example and dep.example/q/sub are listed under r. The Go
-		// command lists q/sub before dep.example; byte order names
-		// dep.example (D14).
+		// Both dep.example and dep.example/q/sub are listed under r; byte
+		// order of import path names dep.example (D14). That listing order
+		// would name another is pinned for B' in
+		// TestAnyListedPackageOutsideItsModuleStopsEveryCommand.
 		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
 		moveToModule(t, vd, "dep.example", "dep.example/r", "dep")
-		got := drStops(t, []string{"../o/modcache/..."}, "target pattern 1 ", " dep.example,", " dep.example/r,")
-		if strings.Contains(got, "dep.example/q/sub") {
-			t.Errorf("stderr\n%s\nwant only the first failing package in byte order named", got)
-		}
+		drOutside(t, []string{"surface", "../o/modcache/..."}, "1", "dep.example", "dep.example/r")
+		// Two stopping patterns with different packages, in each typed
+		// order: the first typed pattern's own package is named.
+		const d = "../o/modcache/dep.example@v1.0.0"
+		const q = "../o/modcache/dep.example/q@v1.0.0"
+		drOutside(t, []string{"surface", q + "/sub", d}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", d, q + "/sub"}, "1", "dep.example", "dep.example/r")
+		// A stop at naming comes before B' (the owner's answer A): the
+		// pattern's package, q/sub, is named with its pattern, although
+		// dep.example, only imported here, comes first in byte order.
+		drOutside(t, []string{"surface", "./m", q + "/sub"}, "2", "dep.example/q/sub", "dep.example/r")
 	})
-	t.Run("EDIT-B-before-C", func(t *testing.T) {
-		// q is replaced by the directory third/q@v1, which the pattern
-		// reaches through the link o/ql@1; the directory is removed after
-		// the Go command ran, so the start folder is gone. Stop B comes
-		// first (D14's order within a pattern).
-		if filepath.Separator != '/' {
-			t.Skip("the go wrapper is a shell script")
-		}
+	// The one-directory stop through a directory replacement: q is replaced
+	// by the directory third/q@v1. As vendored, the directory is labelled;
+	// with q/sub listed under r, it stops.
+	t.Run("through-a-replacement", func(t *testing.T) {
 		dir := drBuild(t, drLayout{vendor: true, cache: "gmc", mods: []drMod{
 			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}}},
 			require:  []string{"dep.example/q v1.0.0", "dep.example/r v1.0.0"},
 			imports:  []string{"dep.example/q", "dep.example/q/sub", "dep.example/r"},
 			modExtra: "\nreplace dep.example/q => ../../third/q@v1\n",
-			links:    [][2]string{{"o/ql@1", "../third/q@v1"}},
 			files: map[string]string{"third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n",
 				"third/q@v1/q.go": "package q\n", "third/q@v1/sub/sub.go": "package sub\n"}})
+		drLabel(t, "../third/q@v1/sub", "module:dep.example/q:sub")
 		moveToModule(t, filepath.Join(dir, "w", "vendor"), "dep.example/q/sub", "dep.example/r", "sub")
-		third := filepath.Join(dir, "third")
-		mark := drSetGo(t, "rm -rf '"+third+"'", "list", "-deps")
-		drOutside(t, []string{"../o/ql@1/..."}, "1", "dep.example/q/sub", "dep.example/r")
-		drRan(t, mark, third)
+		drOutside(t, []string{"surface", "../third/q@v1/sub"}, "1", "dep.example/q/sub", "dep.example/r")
+		drLabel(t, "../third/q@v1", "module:dep.example/q:.")
+	})
+	// B on a `...` pattern the vendor rule labels (ADR-0012), on D68's
+	// layout: o/vendor/other.example/z is listed under corp.example/y. At
+	// main the first pattern exits 0 with the label vendor:other.example/...
+	// (measured, ADR-0013). Beside it, the pattern into y's own folder in
+	// that vendor directory matches no such package and keeps its label.
+	t.Run("a-vendor-rule-pattern", func(t *testing.T) {
+		outsideModuleTree(t)
+		drOutside(t, []string{"surface", "../o/vendor/other.example/..."}, "1", "other.example/z", "corp.example/y")
+		drLabel(t, "../o/vendor/corp.example/y/...", "module:corp.example/y:...")
 	})
 }
 
 // TestTheParentModuleAssignmentTheGoCommandReportsIsUsed: layout EDITP, the
-// limit the owner's ruling of 2026-12-11 states. vendor/modules.txt lists
-// dep.example/q/sub under module dep.example, whose path the package's
-// import path is within. Measured with go1.27.1 (ADR-0013): the Go command
-// reports the package under module dep.example. DepMag uses that
+// limit the owner's first ruling of 2026-12-11 states. vendor/modules.txt
+// lists dep.example/q/sub under module dep.example, whose path the
+// package's import path is within. Measured with go1.27.1 (ADR-0013): the
+// Go command reports the package under module dep.example. DepMag uses that
 // assignment: no stop, and the result attributes the package to
-// dep.example. DepMag does not compare the vendor directory with the module
-// sources (deferred).
+// dep.example and not to dep.example/q, which owns it on the layout as
+// vendored.
 func TestTheParentModuleAssignmentTheGoCommandReportsIsUsed(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
+	owner := func(t *testing.T, want string) {
+		t.Helper()
+		got, out, stderr := drRuns([]string{"who", "./m", "dep.example/q/sub"})
+		if got != exitOK || stderr != "" {
+			t.Errorf("depmag who ./m dep.example/q/sub: exit %d, want 0 and nothing on stderr\nstderr: %s", got, stderr)
+			return
+		}
+		owners := 0
+		for _, l := range strings.Split(out, "\n") {
+			if f := strings.Fields(l); len(f) >= 3 && f[0] == "sole" && f[1] == "owner:" {
+				owners++
+				if f[2] != want {
+					t.Errorf("depmag who ./m dep.example/q/sub: sole owner %s, want %s", f[2], want)
+				}
+			}
+		}
+		if owners != 1 {
+			t.Errorf("depmag who ./m dep.example/q/sub: %d sole-owner lines, want 1\n%s", owners, out)
+		}
+	}
 	root := drVendored(t, "example.com/o")
+	owner(t, "dep.example/q")
 	moveToModule(t, filepath.Join(root, "vendor"), "dep.example/q/sub", "dep.example", "sub")
+	owner(t, "dep.example")
 	drLabel(t, "./m", "./m")
 	drLabel(t, "../o/...", "module:example.com/o:...")
 	drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
 	drLabel(t, q+"/sub", "module:dep.example:q/sub")
-	got, out, stderr := drRuns([]string{"who", "./m", "dep.example/q/sub"})
-	if got != exitOK || stderr != "" || !strings.Contains(out, "dep.example") {
-		t.Errorf("depmag who ./m dep.example/q/sub: exit %d, want 0 and nothing on stderr\nstdout: %s\nstderr: %s", got, out, stderr)
-	}
 }
 
 // TestAnyListedPackageOutsideItsModuleStopsEveryCommand: stop B' (D25) on
@@ -297,8 +307,21 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 		drListed(t, args, "dep.example/q/sub", "dep.example/r")
 	}
 	t.Run("the-first-in-byte-order-is-named", func(t *testing.T) {
-		root := drVendored(t, "a.example/o")
-		vd := filepath.Join(root, "vendor")
+		// m imports dep.example/b, which imports q/sub, and dep.example/c,
+		// which imports dep.example; both q/sub and dep.example are listed
+		// under r. The Go command lists q/sub before dep.example (measured,
+		// ADR-0013), so listing order names q/sub and byte order dep.example.
+		dir := drBuild(t, drLayout{vendor: true, mods: []drMod{drQ,
+			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
+			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n"}},
+			{"dep.example/b", "v1.0.0", "module dep.example/b\n\ngo 1.25\n\nrequire dep.example/q v1.0.0\n",
+				map[string]string{"b.go": "package b\n\nimport _ \"dep.example/q/sub\"\n"}},
+			{"dep.example/c", "v1.0.0", "module dep.example/c\n\ngo 1.25\n\nrequire dep.example v1.0.0\n",
+				map[string]string{"c.go": "package c\n\nimport _ \"dep.example\"\n"}}},
+			require: []string{"dep.example/b v1.0.0", "dep.example/c v1.0.0", "dep.example/r v1.0.0"},
+			imports: []string{"dep.example/b", "dep.example/c", "dep.example/r"}})
+		drExitsZero(t, "surface", "./m")
+		vd := filepath.Join(dir, "w", "vendor")
 		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
 		moveToModule(t, vd, "dep.example", "dep.example/r", "dep")
 		got, _, stderr := drRuns([]string{"surface", "./m"})
@@ -312,21 +335,18 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 	t.Run("a-configuration-error-comes-first", func(t *testing.T) {
 		drFrom(t, edit)
 		got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m"})
-		if got != exitError || out != "" || !strings.Contains(stderr, "nope.json") || strings.Contains(stderr, "DepMag stops") {
-			t.Errorf("exit %d, stderr\n%s\nwant the configuration's error and not the stop", got, stderr)
+		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error and not the stop", got, stderr)
 		}
 	})
 	t.Run("a-finding-of-graph-dependent-validation-comes-first", func(t *testing.T) {
-		drFrom(t, edit)
-		writeFiles(t, edit, map[string]string{"cfg.json": `{"ownership":{"external":["example.com/m"]}}` + "\n"})
-		t.Cleanup(func() { os.Remove(filepath.Join(edit, "cfg.json")) })
+		const cfg = `{"ownership":{"external":["example.com/m"]}}` + "\n"
 		const finding = "the ownership configuration cannot be applied to this target"
-		// The mirror: on the layout as vendored the same configuration gives
-		// the finding, so the configuration is what fails.
-		drFrom(t, clean)
-		writeFiles(t, clean, map[string]string{"cfg.json": `{"ownership":{"external":["example.com/m"]}}` + "\n"})
-		t.Cleanup(func() { os.Remove(filepath.Join(clean, "cfg.json")) })
+		// The mirror is the layout as vendored: the same configuration gives
+		// the finding there, so the configuration is what fails.
 		for _, root := range []string{clean, edit} {
+			writeFiles(t, root, map[string]string{"cfg.json": cfg})
+			t.Cleanup(func() { os.Remove(filepath.Join(root, "cfg.json")) })
 			drFrom(t, root)
 			got, out, stderr := drRuns([]string{"surface", "--config", "./cfg.json", "./m"})
 			if got != exitError || out != "" || !strings.Contains(stderr, finding) || strings.Contains(stderr, "DepMag stops") {
@@ -334,9 +354,9 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 			}
 		}
 		// Stop B, at naming, keeps its place before graph-dependent
-		// validation (D54: today's order stands).
+		// validation: today's order stands.
 		drFrom(t, edit)
-		drOutside(t, []string{"--config", "./cfg.json", "./m", "../o/modcache/dep.example/q@v1.0.0/sub"},
+		drOutside(t, []string{"surface", "--config", "./cfg.json", "./m", "../o/modcache/dep.example/q@v1.0.0/sub"},
 			"2", "dep.example/q/sub", "dep.example/r")
 	})
 }
@@ -360,44 +380,22 @@ func drTestOnlyDep(t *testing.T, moved bool) string {
 	return w
 }
 
-// TestBPrimeCoversBothListingsOnce: with --tests=only DepMag takes two
-// listings, one with the tests and one without, and B' is made once over
-// both (the owner's answer A of 2026-12-11).
-func TestBPrimeCoversBothListingsOnce(t *testing.T) {
-	// A package only the listing with tests holds: --tests=include and
-	// --tests=only stop; without tests the package is not listed and the
-	// run exits 0.
-	t.Run("a-package-only-the-test-listing-holds", func(t *testing.T) {
-		drTestOnlyDep(t, false)
-		for _, mode := range []string{"exclude", "include", "only"} {
-			drExitsZero(t, "surface", "--tests="+mode, "./m")
-		}
-		drTestOnlyDep(t, true)
-		drExitsZero(t, "surface", "--tests=exclude", "./m")
-		for _, mode := range []string{"include", "only"} {
-			drListed(t, []string{"surface", "--tests=" + mode, "./m"}, "dep.example/t", "dep.example/r")
-		}
-	})
-	// A package only the listing without tests places outside its module.
-	// The listing with tests holds every package the other holds, so no
-	// layout at rest separates the two: the go wrapper changes
-	// vendor/modules.txt after the listing with tests ran and before the
-	// one without. The stop is B', said once, and not the wrapped failure
-	// of the second load. The test controls the Go command's records this
-	// way because a unit test of the check would need product code, which
-	// this phase does not write.
-	t.Run("a-package-only-the-listing-without-tests-places-outside", func(t *testing.T) {
-		if filepath.Separator != '/' {
-			t.Skip("the go wrapper is a shell script")
-		}
-		root := drVendored(t, "a.example/o")
-		list := filepath.Join(root, "vendor", "modules.txt")
-		writeFiles(t, filepath.Join(root, "vendor"), map[string]string{
-			"modules.txt.moved": movedList(t, readFile(t, list), "dep.example/q/sub", "dep.example/r")})
-		mark := drSetGo(t, "cp '"+list+".moved' '"+list+"'", "list", "-deps", "-test")
-		drListed(t, []string{"surface", "--tests=only", "./m"}, "dep.example/q/sub", "dep.example/r")
-		drRan(t, mark, "")
-	})
+// TestBPrimeCoversTheListingWithTests: a package only the listing with
+// tests holds. --tests=include and --tests=only stop; without tests the
+// package is not listed and the run exits 0. With --tests=only DepMag takes
+// two listings and B' is made once over both (the owner's answer A of
+// 2026-12-11); the stop is said once and is not the wrapped failure of the
+// second load.
+func TestBPrimeCoversTheListingWithTests(t *testing.T) {
+	drTestOnlyDep(t, false)
+	for _, mode := range []string{"exclude", "include", "only"} {
+		drExitsZero(t, "surface", "--tests="+mode, "./m")
+	}
+	drTestOnlyDep(t, true)
+	drExitsZero(t, "surface", "--tests=exclude", "./m")
+	for _, mode := range []string{"include", "only"} {
+		drListed(t, []string{"surface", "--tests=" + mode, "./m"}, "dep.example/t", "dep.example/r")
+	}
 }
 
 // drVariant builds D53's layout as a single vendored module and returns m:
@@ -428,10 +426,7 @@ func drVariant(t *testing.T) string {
 // TestAPackageListedOnlyAsATestCopyIsRecognised (D53): a package the Go
 // command lists only as a copy built for a test is checked by the import
 // path of the package it is a copy of, taken from the records' structured
-// fields and never from the bracketed name (§10.3). The generated test
-// program and a package's tests written as a separate package are not
-// packages of any module path and are left out: the layout as vendored
-// exits 0 in every mode.
+// fields and never from the bracketed name (§10.3).
 func TestAPackageListedOnlyAsATestCopyIsRecognised(t *testing.T) {
 	drVariant(t)
 	for _, mode := range []string{"exclude", "include", "only"} {
@@ -449,203 +444,60 @@ func TestAPackageListedOnlyAsATestCopyIsRecognised(t *testing.T) {
 	}
 }
 
-// TestAFolderTheLabelDependsOnThatIsGoneStops: stop C under the owner's
-// ruling of 2026-12-11, which keeps the check for the folders the label
-// depends on. A folder is moved aside after the Go command listed the
-// packages and restored when the case ends. The layouts and case names are
-// the earlier candidates'; an expectation that differs from theirs says
-// which ruling changes it.
-func TestAFolderTheLabelDependsOnThatIsGoneStops(t *testing.T) {
-	if filepath.Separator != '/' {
-		t.Skip("the go wrapper is a shell script")
+// TestTestProgramsAndExternalTestPackagesAreNotCompared (D53): the
+// generated test program of a package and its tests written as a separate
+// package are no package of any module path, and B' leaves them out. Here
+// both sit at a module's root, where their names, example.com/m.test and
+// example.com/m_test, are not within the module's path example.com/m by
+// whole elements (measured, ADR-0013: the Go command lists both under
+// module example.com/m). A check that compared every record would stop
+// these valid runs.
+func TestTestProgramsAndExternalTestPackagesAreNotCompared(t *testing.T) {
+	drBuild(t, drLayout{vendor: true, files: map[string]string{
+		"w/m/x_test.go": "package main_test\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {}\n"}})
+	for _, mode := range []string{"exclude", "include", "only"} {
+		drExitsZero(t, "surface", "--tests="+mode, "./m")
+		drExitsZero(t, "who", "--tests="+mode, "./m", "dep.example/q/sub")
 	}
-	// Two layouts, each built once (D18): MC with olink linking to o, and
-	// MCLK with glink linking to gmc.
-	mc := drBuild(t, drLayout{links: [][2]string{{"olink", "o"}}})
-	mclk := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}, {"glink", "gmc"}}})
-	use := func(t *testing.T, dir, cache, gone string) string {
-		t.Helper()
-		t.Setenv("GOMODCACHE", cache)
-		drFrom(t, filepath.Join(dir, "w"))
-		t.Cleanup(func() {
-			if err := os.Rename(gone+".gone", gone); err != nil {
-				t.Errorf("restoring %s after the case: %v", gone, err)
-			}
-		})
-		return drSetGo(t, "mv '"+gone+"' '"+gone+".gone'", "list", "-deps")
-	}
-	mcCache := filepath.Join(mc, "o", "modcache")
-	olCache := filepath.Join(mc, "olink", "modcache")
-	mcQ := filepath.Join(mcCache, "dep.example", "q@v1.0.0")
-	gmc := filepath.Join(mclk, "gmc")
-	// The start folder is gone: every label depends on it.
-	t.Run("MC-q-removed-held-as-written", func(t *testing.T) {
-		mark := use(t, mc, mcCache, mcQ)
-		drStops(t, []string{"../o/modcache/dep.example/q@v1.0.0/..."}, "target pattern 1 ", mcQ)
-		drRan(t, mark, mcQ)
-	})
-	t.Run("MCLK-gmc-removed", func(t *testing.T) {
-		mark := use(t, mclk, gmc, gmc)
-		drStops(t, []string{"../o/mc/dep.example/q@v1.0.0/..."}, "target pattern 1 ",
-			filepath.Join(mclk, "o", "mc", "dep.example", "q@v1.0.0"))
-		drRan(t, mark, gmc)
-	})
-	// Changed by the ruling of 2026-12-11 ("Keep D24 for folder and
-	// workspace facts the outside-target label depends on"): q's folder,
-	// as written, lies below the start folder, with no link between, so it
-	// cannot hold the start folder and the label does not depend on it.
-	// The earlier candidates stopped here (D24 as first ruled).
-	t.Run("MC-q-removed-below-the-start", func(t *testing.T) {
-		for _, c := range [][2]string{
-			{"../o/modcache/...", "module:example.com/o:modcache/..."},
-			{"../o/modcache/dep.example/...", "module:example.com/o:modcache/dep.example/..."},
-			{"../o/.../sub", "module:example.com/o:.../sub"},
-			{"../o/...", "module:example.com/o:..."},
-		} {
-			t.Run(c[0], func(t *testing.T) {
-				mark := use(t, mc, mcCache, mcQ)
-				drLabel(t, c[0], c[1])
-				drRan(t, mark, mcQ)
-			})
-		}
-	})
-	// Open question Q1 of ADR-0013: the Go command reported q's folder
-	// through olink, and olink is gone, so DepMag cannot tell whether q's
-	// folder held the start folder. With olink in place the first pattern
-	// is named by q's module and the other two by the member. The cases
-	// assert what every option gives.
-	t.Run("MCOL-olink-removed", func(t *testing.T) {
-		olink := filepath.Join(mc, "olink")
-		q := filepath.Join(olCache, "dep.example", "q@v1.0.0")
-		for _, c := range [][3]string{
-			{"C", "../o/modcache/dep.example/q@v1.0.0/...", "module:example.com/o:modcache/dep.example/q@v1.0.0/..."},
-			{"member-form-pattern", "../o/modcache/...", "module:example.com/o:modcache/..."},
-			{"held-by-o", "../o/...", "module:example.com/o:..."},
-		} {
-			t.Run(c[0], func(t *testing.T) {
-				mark := use(t, mc, olCache, olink)
-				drLabelOrStops(t, c[1], c[2], q)
-				drRan(t, mark, olink)
-			})
-		}
-	})
-	// The mirrors: the same spellings with nothing moved keep their labels.
-	t.Run("intact", func(t *testing.T) {
-		t.Setenv("GOMODCACHE", olCache)
-		drFrom(t, filepath.Join(mc, "w"))
-		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
-		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
-		for _, cache := range []string{filepath.Join(mclk, "glink"), filepath.Join(mclk, "o", "mc")} {
-			t.Setenv("GOMODCACHE", cache)
-			drFrom(t, filepath.Join(mclk, "w"))
-			drLabel(t, "../o/mc/...", "module:example.com/o:mc/...")
-		}
-	})
 }
 
-// TestAFolderTheLabelDependsOnThatLeadsElsewhereStops: stop F (D27), kept
-// for the folders the label depends on. The start folder, looked up before
-// the Go command lists the packages, is looked up again at naming; where it
-// then leads somewhere else the run stops, and may say that it changed
-// while DepMag ran, since the two lookups establish it.
-func TestAFolderTheLabelDependsOnThatLeadsElsewhereStops(t *testing.T) {
-	if filepath.Separator != '/' {
-		t.Skip("the go wrapper is a shell script")
+// TestAPatternAboveEveryMemberIsTheGoCommandsRefusal: the boundary of the
+// error ADR-0013 proposes for a pattern the naming rules give no label. The
+// workspace's members are m and x/o, the module cache is x/modcache, and
+// the pattern starts in x, above o and beside no member. The Go command
+// refuses such a pattern itself (measured with go1.27.1), in vendor mode
+// too, so DepMag reports that refusal and its own error is not reached.
+// Beside it, the pattern into the member is named by the member.
+func TestAPatternAboveEveryMemberIsTheGoCommandsRefusal(t *testing.T) {
+	x := map[string]string{"x/o/go.mod": "module example.com/o\n\ngo 1.25\n", "x/o/o.go": "package o\n"}
+	for _, vendor := range []bool{false, true} {
+		name := "module-cache"
+		if vendor {
+			name = "vendored"
+		}
+		t.Run(name, func(t *testing.T) {
+			drBuild(t, drLayout{vendor: vendor, work: "use ./m\nuse ../x/o\n", cache: "x/modcache", files: x})
+			drRefused(t, []string{"../x/..."}, "directory prefix ../x does not contain modules listed in go.work")
+			drRefused(t, []string{"../x/modcache/..."}, "directory prefix ../x/modcache does not contain modules listed in go.work")
+			drLabel(t, "../x/o/...", "module:example.com/o:...")
+		})
 	}
-	t.Run("MCLK-relinked-to-a-copy", func(t *testing.T) {
-		dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
-		drCopyTree(t, filepath.Join(dir, "gmc"), filepath.Join(dir, "gmc2"))
-		mc := filepath.Join(dir, "o", "mc")
-		// The mirror: with the link as built the pattern is labelled.
-		drLabel(t, "../o/mc/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
-		t.Cleanup(func() { drRelink(t, mc, "../gmc") })
-		mark := drSetGo(t, "rm '"+mc+"' && ln -s ../gmc2 '"+mc+"'", "list", "-deps")
-		drStops(t, []string{"../o/mc/dep.example/q@v1.0.0/..."}, "target pattern 1 ",
-			filepath.Join(mc, "dep.example", "q@v1.0.0"))
-		drRan(t, mark, "")
-	})
-	// Vendor mode with no module cache at all: a folder that never existed
-	// is not a change, and no label depends on it.
-	t.Run("vendored-without-a-module-cache", func(t *testing.T) {
-		dir := drBuild(t, drLayout{vendor: true, cache: "gmc"})
-		t.Setenv("GOMODCACHE", filepath.Join(dir, "nocache"))
-		drLabel(t, "../o/...", "module:example.com/o:...")
-	})
-	// The stated limit (D20, D27's "Still not caught"): q's replacement
-	// folder, which DepMag learns of only from the Go command's output, is
-	// reached through olink, re-pointed to a copy while the folder keeps
-	// existing. Nothing DepMag looked up before the listing changed, so the
-	// run is not stopped; the label follows the folders as DepMag finds
-	// them, by the member's form.
-	t.Run("replacement-link-re-pointed-is-not-caught", func(t *testing.T) {
-		dir := drBuild(t, drLayout{cache: "gmc", files: map[string]string{
-			"o/third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n", "o/third/q@v1/q.go": "package q\n",
-			"o/third/q@v1/sub/sub.go": "package sub\n"},
-			modExtra: "\nreplace dep.example/q => ../../olink/third/q@v1\n",
-			links:    [][2]string{{"olink", "o"}}})
-		drCopyTree(t, filepath.Join(dir, "o"), filepath.Join(dir, "ocopy"))
-		olink := filepath.Join(dir, "olink")
-		t.Cleanup(func() { drRelink(t, olink, "o") })
-		mark := drSetGo(t, "rm '"+olink+"' && ln -s ocopy '"+olink+"'", "list", "-deps")
-		drLabel(t, "../o/third/q@v1/...", "module:example.com/o:third/q@v1/...")
-		drRan(t, mark, "")
-	})
 }
 
-// TestWorkspaceRecordsTheLabelDependsOnThatDisagreeStop: stops E1 and E2,
-// at naming, for the workspace facts the label depends on (the owner's
-// answer of 2026-12-11: "E2 belongs at naming, limited to workspace facts
-// the label depends on"). go.work gains use ../o after DepMag listed the
-// members and before the Go command lists the packages. The stops report
-// what DepMag observed, not an internal invariant.
-func TestWorkspaceRecordsTheLabelDependsOnThatDisagreeStop(t *testing.T) {
-	if filepath.Separator != '/' {
-		t.Skip("the go wrapper is a shell script")
+// TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget: in vendor
+// mode the Go command reports the folder of a directory replacement that
+// does not exist, and exits 0 (measured, ADR-0013). That alone is no error:
+// the naming rules still name the outside pattern, by its member, and
+// DepMag returns the label.
+func TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget(t *testing.T) {
+	dir := drBuild(t, drLayout{vendor: true, cache: "gmc", files: map[string]string{
+		"third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n", "third/q@v1/q.go": "package q\n",
+		"third/q@v1/sub/sub.go": "package sub\n"},
+		modExtra: "\nreplace dep.example/q => ../../third/q@v1\n"})
+	// Removed before DepMag runs: the project is stable during the run.
+	if err := os.RemoveAll(filepath.Join(dir, "third")); err != nil {
+		t.Fatal(err)
 	}
-	gains := func(t *testing.T, work, before string) {
-		t.Helper()
-		t.Cleanup(func() {
-			if err := os.WriteFile(work, []byte(before), 0o644); err != nil {
-				t.Errorf("restoring go.work after the case: %v", err)
-			}
-		})
-		mark := drSetGo(t, "printf 'use ../o\\n' >> '"+work+"'", "list", "-m", "-json")
-		t.Cleanup(func() {
-			drRan(t, mark, "")
-			if !strings.Contains(readFile(t, work), "\nuse ../o\n") {
-				t.Errorf("go.work does not use ../o after the run:\n%s", readFile(t, work))
-			}
-		})
-	}
-	// One layout, shared by the two stopping cases (D18).
-	dir := drBuild(t, drLayout{work: "use ./m\n"})
-	work := filepath.Join(dir, "w", "go.work")
-	before := readFile(t, work)
-	// E1: the pattern's packages are q's, whose folder does not hold the
-	// start folder, and no member DepMag listed holds it.
-	t.Run("E1-no-listed-member-holds-the-start-folder", func(t *testing.T) {
-		gains(t, work, before)
-		drStops(t, []string{"../o/modcache/..."}, "target pattern 1 ", filepath.Join(dir, "o", "modcache"))
-	})
-	// E2: the pattern matched o's package, which the Go command reports
-	// as a workspace member's; DepMag did not list that member.
-	t.Run("E2-a-matched-package-of-a-member-not-listed", func(t *testing.T) {
-		gains(t, work, before)
-		drStops(t, []string{"../o/..."}, "target pattern 1 ", "example.com/o")
-	})
-	// Changed by the owner's answer of 2026-12-11: E2 is limited to the
-	// workspace facts a label depends on. Here no pattern lies outside the
-	// analysis root and the new member's package is only imported, so no
-	// label depends on the member list and the run is not stopped. The
-	// earlier candidates stopped here (D37 as first ruled).
-	t.Run("imported-only-member-with-no-pattern-outside-the-root", func(t *testing.T) {
-		dir := drBuild(t, drLayout{work: "use ./m\n",
-			modExtra: "\nrequire example.com/o v0.0.0\n\nreplace example.com/o => ../../o\n",
-			imports:  []string{"dep.example/q", "dep.example/q/sub", "example.com/o"}})
-		work := filepath.Join(dir, "w", "go.work")
-		before := readFile(t, work)
-		drLabels(t, []string{"./m"}, "./m")
-		gains(t, work, before)
-		drLabels(t, []string{"./m"}, "./m")
-	})
+	drLabels(t, []string{"./m", "../o/..."}, "./m", "module:example.com/o:...")
+	drLabels(t, []string{"--tests=only", "./m", "../o/..."}, "./m", "module:example.com/o:...")
 }

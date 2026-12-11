@@ -16,6 +16,17 @@ this candidate branched from. Every measurement used go1.27.1,
 darwin/arm64, with `GOPROXY=off GONOPROXY=none GOSUMDB=off
 GOTOOLCHAIN=local`.
 
+The file system the tests ran on folds letter case (**measured**: on it
+`o/MC` and `o/mc` are one folder, by `os.SameFile`). Nothing here was run on
+Linux, on a file system that keeps letter case apart, or with Go 1.26.x:
+that coverage is owed before release (the owner's answer of 2026-12-11,
+below). Native Windows is not supported (`spec/depmag_spec.md:3449-3451`,
+read).
+
+This is the record's second round. Round 1 is commit `409be2e` of this
+branch; the owner's second ruling of 2026-12-11, below, replaced part of
+what it drafted.
+
 Each fact below is labelled: **measured** (run by this candidate at the
 commit named), **read** (read by this candidate in the file named),
 **relayed** (taken from another record or from a search agent's report, and
@@ -28,7 +39,7 @@ import path of the directory before its first element containing `...`"
 (within `spec/depmag_spec.md:2590`, read). That rule has no answer where the
 folder the pattern starts in is not a package of the module the pattern's
 packages belong to, as for `../o/modcache/...` where a member `o` holds a
-module cache. On such clean projects main either fails with an internal
+module cache. On such stable projects main either fails with an internal
 invariant, stops with a message that is false, or records a label naming
 the wrong module (measured, below). DEFECTS.md D69 also records that the
 one-directory stop of D68 contradicts sentences of the specification and of
@@ -38,7 +49,7 @@ How is such a pattern named, and when does a run stop instead of naming it?
 
 ## The rulings this record drafts
 
-The owner's ruling of 2026-12-11, verbatim:
+The owner's first ruling of 2026-12-11, verbatim:
 
 > Start d69c from main. Close the wording defect and fix the demonstrated
 > outside-target naming failures on clean projects. DepMag uses the package
@@ -63,7 +74,7 @@ The owner's ruling of 2026-12-11, verbatim:
 > search of the spec, Accepted ADRs and tests that D69 calls for, and give
 > the new candidate a focused set of regression tests.
 
-The owner's two later answers of 2026-12-11, verbatim:
+The owner's two answers of 2026-12-11 that followed it, verbatim:
 
 > Yes. Approve the list with the three corrections. E2 belongs at naming,
 > limited to workspace facts the label depends on.
@@ -73,13 +84,93 @@ The owner's two later answers of 2026-12-11, verbatim:
 > successful listings. Keep D68 and the agreed stop for directly matched ...
 > targets at naming.
 
-"The list" is the carry-over list below. The cost stated with option A
-(relayed from the handoff): a configuration error, or a stop found at
-naming, is reported before a B′ problem in an imported package.
+The owner's second ruling of 2026-12-11. This is an **excerpt**, from the
+ruling's second sentence on, verbatim, as the round-2 handoff relays it:
 
-Nothing else in this record is an owner decision. The rule's wording, the
-stops' wording, the proposed specification text and every answer to an open
-question are this candidate's proposals.
+> Assume the project and its paths stay stable during a DepMag run. Fix the
+> demonstrated naming errors on stable projects. Keep the existing errors
+> and the agreed package-to-module check on Go's records. If DepMag cannot
+> name a target from the information it has, give a clear error. Drop the
+> proposed checks for changes during a run, along with their tests and
+> precedence rules.
+
+The owner's three answers of 2026-12-11 to round 1's questions, verbatim:
+
+> 1. Yes. Keep B’s previously approved wording. B′ and the fallback naming
+> error can come back as drafts.
+
+> 2. Yes, for this draft round. Record exactly what was tested. Linux and
+> Go 1.26.x coverage is still owed before release.
+
+> 3. Yes, with a filesystem check. Skip the case-alias test when the two
+> spellings don’t refer to the same folder. Use what the fixture observes
+> on disk to decide whether the case applies.
+
+### What the second ruling replaces (the handoff's reading, relayed)
+
+The reading below is the round-2 handoff's, not the owner's words; the
+owner's words govern, and a place that reads otherwise goes to the owner.
+
+- **Replaced:** the third paragraph of the first ruling ("Keep D24 for
+  folder and workspace facts …"), and with it the second sentence of the
+  first answer above ("E2 belongs at naming …").
+- **Dropped, with their tests, cases and order rules:** round 1's stops C,
+  F and E2, and E1 as a stop saying the workspace changed; D24's stops;
+  D27's lookups before and after the listing; D9.4; D17's clause "; it was
+  removed or changed while DepMag ran"; D37; D54's order between a project
+  problem and a change, with its limit; D14's fifth item; D22's tests; and
+  every other test, case or wrapper that changes a file or a link during a
+  run or asserts a stop for such a change. A stable layout among them stays
+  as a control. Round 1's open questions Q1 and Q2 are dropped with them.
+- **D20's limit becomes an assumption:** the project and its paths stay
+  stable during a run.
+- **Kept:** every existing error in its place, main's check that the two
+  loads of `--tests=only` agree on the build context included (read:
+  `internal/collect/reported.go:165-170`, "A file changed between the two
+  loads reaches this (DEFECTS.md D67)"); B; B′ where the owner's answer A
+  puts it, with D53 and D55; D9.3's typed order among B stops and D14; the
+  naming rules; D11; D12 and D26; D6, D9.7, D18, D42; D31; D35; section 4.4.
+- **Fixed, not kept:** main's internal invariants "a matched package's
+  directory is not below the pattern's" and "a matched package's import
+  path is shorter than its directory", and the false "DepMag cannot label
+  it and stops", wherever they occur on a stable project.
+- **Added:** the fallback naming error, below.
+
+"The three corrections" the first answer approves are, as the owner
+approved them with the list (relayed from the handoff, verbatim):
+
+> 1. D14 stays whole. My entry kept only its stop order, but D14 also fixes
+> how the label is chosen (d69 record 165-173 at 4efe355): "remainders are
+> counted in path elements; a tie goes to the module path first in byte
+> order, with `std` counted as such". Corrected entry: keep D14. Only "R4's
+> order within one pattern" narrows, to the stops that remain. "The first
+> folder whose lookup failed" now reads as the first folder that is gone
+> (d69b record 232-236).
+>
+> 2. D24, D27 and E2 narrow to what the label can depend on, and D22's
+> tests get their expected results worked out again. My trigger for E2,
+> "runs that name an outside target", was too broad. Your ruling ties it to
+> "the workspace records needed for the label". Some old tests stop even
+> where the label can't change, for example d69 dotsroute_test.go:1190-1191
+> at 4efe355: "D21: a pattern whose label would not use q's folder stops
+> all the same". Those layouts stay as controls, now expecting the normal
+> label. That change follows from your narrowing of 2026-12-11, not from
+> wanting a test to pass.
+>
+> 3. D54 keeps its condition. d69b record 885-888: "When both findings are
+> established and independent, report the project problem first. If a check
+> discovers that a folder it relied on has disappeared, report that change
+> before drawing a conclusion from what it read there." D9.3's typed order
+> still applies among the B stops.
+
+After the second ruling (the handoff's reading): correction 1 stands
+without its last sentence; correction 2 is replaced; of correction 3 the
+last sentence stands.
+
+Nothing else in this record is an owner decision. B's wording is approved
+(the third set of answers, 1). The rule's wording, the wording of B′ and of
+the fallback naming error, the proposed specification text and every answer
+to an open question are this candidate's proposals.
 
 ## Evidence
 
@@ -97,6 +188,13 @@ except D68 and D69, which are DEFECTS.md's.
 
 ## The rule proposed
 
+### The assumption
+
+The project and its paths stay stable during a DepMag run (the second
+ruling). This record adds no detection of a change during a run. It does
+not say that DepMag detects none: main's check that the two loads of
+`--tests=only` agree on the build context stays as it is, with its tests.
+
 ### Scope
 
 The rule names a filesystem-path pattern that contains `...`, whose
@@ -104,7 +202,7 @@ rendering lies outside the analysis root, and that §9.4's vendor rule
 (ADR-0012) does not label. A pattern naming one directory keeps §9.4's
 rule: the import path the Go command gives its package (D5, D7, D8).
 
-### Naming (kept from the earlier candidates: D1, D2, D3, D4, D9.1, D13, D14, D39)
+### Naming (D1 to D4, D9.1, D9.2, D13, D14, D39)
 
 The **start folder** is the directory before the pattern's first element
 containing `...`, as the Go command's canonical form of the pattern spells
@@ -115,21 +213,26 @@ it, taken with the directory the pattern was typed in.
    `Replace.Dir` where the module is replaced by a directory), and
    `GOROOT/src` where the pattern matched a standard-library package. A
    folder holds the start folder where the start folder is that folder or
-   lies below it by whole path elements, under any of the Go command's own
-   four comparisons: both as written; the start folder resolved through
-   symbolic links against the folder as written; the start folder as written
-   against the folder resolved; both resolved. A main module's folder is
-   compared as written only (measured by the earlier candidates on
-   go1.27.1, relayed: the Go command matches a main module's directory
-   lexically). Among the folders that hold the start folder, the one with
-   the shortest remainder in path elements names it; on a tie, the module
-   whose path sorts first in byte order, `std` counted as a path. The label
-   is `module:`, the module's path, `:`, and the start folder's path below
-   that folder followed by the rest of the pattern; for `GOROOT/src` it is
-   `std:` and that path.
+   lies below it by whole path elements, under one of the Go command's own
+   four comparisons, tried in the Go command's order (relayed from the
+   earlier records, which read `search.InDir` in the Go command's source):
+   both as written; the start folder resolved through symbolic links
+   against the folder as written; the start folder as written against the
+   folder resolved; both resolved. **The first of the four that succeeds
+   supplies the path below the folder** (repair of round 1's A1). A main
+   module's folder is compared as written only (relayed: the earlier
+   candidates measured on go1.27.1 that the Go command matches a main
+   module's directory lexically). Among the folders that hold the start
+   folder, the one with the shortest path below it, counted in path
+   elements, names the pattern; on a tie, the module whose path sorts first
+   in byte order, `std` counted as a path. The label is `module:`, the
+   module's path, `:`, and the start folder's path below that folder
+   followed by the rest of the pattern; for `GOROOT/src` it is `std:` and
+   that path.
 2. **A workspace member's folder.** Otherwise the workspace member whose
    folder holds the start folder as written names it, the innermost where
    members nest, in the same form.
+3. **Otherwise** the run stops with the fallback naming error, below.
 
 The path below the folder is written with the folder names as they are on
 disk and as typed: letter case, `@`, a version and the module cache's `!`
@@ -137,64 +240,101 @@ escapes are kept (D8, D39). Two spellings of one folder that differ in
 letter case therefore give two labels on a file system that folds case
 (D8); so do two spellings through a link inside a module (D3).
 
+A folder the Go command reports that does not exist is not by itself an
+error. **Measured:** in vendor mode, with a replacement directory removed
+before the run, `go list -deps ./m ../o/...` exits 0 and prints the
+directory as `Replace.Dir`; the naming rules still name `../o/...`, by its
+member, and DepMag returns that label
+(`TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget`, which passes
+at main). **Inferred:** such a folder cannot hold a start folder that
+exists; a pattern whose start folder does not exist is the Go command's
+refusal or the zero-match diagnostic, as today.
+
+**Untested, stated (repair of round 1's F1):** the choice among several
+folders, by the shortest path below and then by byte order, is exercised by
+no layout here. In every layout this candidate and the two earlier ones
+built, one pattern's matched packages gave at most one folder that holds
+the start folder (**relayed** from round 1's fixture review: layouts
+TWOPLZ, TWOPLA, RINCA and RINCZ each match one module only; **measured**:
+the Go command refuses two modules replaced by one directory, "used for two
+different module paths"). **Inferred** from how the Go command matches a
+directory pattern, which does not descend into a nested module: no layout
+the Go command accepts gives two such folders. This candidate has not
+proved that. The code round's unit test, with controlled records, is where
+the choice can be pinned.
+
 ### The stops
 
-Each stop is exit 2 with nothing on standard output and no result.
+Each is exit 2 with nothing on standard output and no result.
 
-| Stop | When | Checked |
-|---|---|---|
-| B | A package a filesystem-path pattern outside the analysis root matched itself is placed by the Go command in a module whose path its import path is not within, by whole path elements. Patterns naming one directory (D68) and `...` patterns (D5), the vendor rule's included. | At naming |
-| B′ | The same condition for any other package the Go command lists, one only imported included (D25), in `surface`, `impact` and `who`. | After collection, configuration discovery and graph-dependent validation succeed; before a result is returned |
-| C | A folder the label depends on does not exist when DepMag looks. | At naming |
-| F | A folder the label depends on, looked up before the Go command listed the packages, leads somewhere else when DepMag looks again at naming (D27). | At naming |
-| E1 | No folder of step 1 holds the start folder and no workspace member DepMag listed holds it. | At naming |
-| E2 | The Go command reports, for a package the pattern matched, a main module that is not among the workspace members DepMag listed. | At naming |
-
-C, F, E1 and E2 are made only for a pattern in the rule's scope, and only
-for the facts its label depends on (the ruling's third paragraph; the
-owner's answer on E2). A run with no such pattern makes none of them.
+| Stop | When | Checked | Wording |
+|---|---|---|---|
+| B | A package a filesystem-path pattern outside the analysis root matched itself is placed by the Go command in a module whose path its import path is not within, by whole path elements. Patterns naming one directory (D68) and `...` patterns (D5), the vendor rule's included. | At naming | Approved |
+| Fallback naming error | A `...` pattern in the rule's scope that steps 1 and 2 give no label: no module folder the Go command reports and no workspace member DepMag listed holds the start folder. | At naming | Draft |
+| B′ | B's condition for any other package the Go command lists, one only imported included (D25), in `surface`, `impact` and `who`. | After collection and configuration validation, graph-dependent validation included, succeed; before a result is returned | Draft |
 
 "Within, by whole path elements" is: the import path equals the module's
 path, or begins with it followed by `/`. A standard-library package and a
 package the Go command gives no module are not compared (§4.3.1's
 no-module packages keep their handling).
 
-B and B′ describe the inconsistency and attribute it to nothing: no message
-says a file was edited by hand (the ruling's second paragraph).
+No message attributes what it reports: none says a file was edited by hand
+(the first ruling), and none says anything changed while DepMag ran (the
+second).
 
-A stop says that something changed while DepMag ran only where two of
-DepMag's own observations establish it: F, whose two lookups differ, and C
-for the start folder, which existed at the first lookup. C for a folder the
-Go command reported and DepMag never found says only that the Go command
-reported it and DepMag does not find it: **measured**, the Go command
-reports `Replace.Dir` for a replacement directory that does not exist, in
-vendor mode (layout REPV with `third/` removed before the listing: `go list
--deps ./m` exits 0 and prints the folder), so the report alone does not
-establish that the folder existed. E1 and E2 report the two records that
-disagree and do not say which changed.
+### The fallback naming error, and its boundary
 
-### Order (D14, D54, D55, as far as kept)
+The second ruling: "If DepMag cannot name a target from the information it
+has, give a clear error." It says what DepMag has (the start folder, and
+that no reported module folder and no listed member holds it), and stops.
+
+**No layout the Go command accepts was found to reach it.** The handoff
+gives, as an inferred example, a workspace whose members lie outside the
+`go.work` folder with a pattern above them all. **Measured**
+(`TestAPatternAboveEveryMemberIsTheGoCommandsRefusal`, go1.27.1): with
+members `w/m` and `x/o` and the module cache at `x/modcache`, the Go
+command refuses `../x/...` and `../x/modcache/...` itself, in vendor mode
+too: "directory prefix ../x does not contain modules listed in go.work or
+their selected dependencies". DepMag reports that refusal, as today, and
+the fallback error is not reached. That a stable project the Go command
+accepts can reach it stays **inferred and not reproduced**.
+
+So the error stands as the rule's defined third outcome, in place of
+main's internal invariant, and its tests (acceptance checks 7 and 9, and
+F4) are a unit test with controlled records, which needs product code and
+is the code round's. See open question Q1.
+
+D2 of the earlier records asked for no error on a valid setup. No rule
+gives a pattern in that condition a label, so "give a clear error"
+governs (the handoff's reading).
+
+### Order (D9.3, D14; repair of round 1's A6)
 
 - Today's errors keep their order: stage 2, the zero-match check, the
   vendor refusal, configuration discovery, then naming (read:
   `internal/collect/collect.go:428-441` calls `ownership.Discover` and then
-  `renderTarget`).
-- At naming, patterns are taken in typed order and the first that stops is
-  reported; its position counts every typed pattern. Within one pattern: B,
-  then C, then F, then E1, then E2. B names the first failing package in
-  byte order of import path. C names the start folder if it is gone, else
-  the first gone folder in byte order of module path.
-- Graph-dependent validation runs after naming, as today, so a stop at
-  naming is reported before a validation finding, and a validation finding
-  before B′ (option A).
+  `renderTarget`). Naming stays after the configuration is read, as in
+  main.
+- At naming, patterns are taken in typed order, and the first that stops
+  ends the run; its position counts every typed pattern. Within one
+  pattern, B comes before the fallback naming error. B names the first
+  failing package in byte order of import path.
+- Graph-dependent validation runs after naming, as today
+  (`spec/depmag_spec.md:2487-2488`, read: "Graph-dependent validation of
+  the configuration (§4.6) runs after this"). So a stop at naming is
+  reported before a validation finding, and a validation finding before B′.
 - B′ names the first failing package in byte order of import path over
   every record it covers.
+- A naming error and a B′ condition in one run give the naming error
+  (check 5(e); `EDIT-two-packages`, last assertion).
 
 ### Where B′ runs, and what it covers
 
 (a) After `ownership.Classify`'s graph-dependent validation and the rest of
 collection succeed, immediately before `Collect` returns its result (read:
-the return is after `internal/collect/collect.go:640-644`).
+the return is after `internal/collect/collect.go:640-644`). It is not a
+step of §9.1.1's order block, which ends before graph-dependent validation
+(repair of round 1's C1).
 
 (b) It covers every record of every listing the run took. With
 `--tests=include` that is the one test-aware listing. With `--tests=only`
@@ -209,161 +349,140 @@ listing, and a failure inside it is wrapped in "and that load failed" (read:
 inner collection must not run B′ itself and must hand its records' package
 and module paths back. That needs a change in
 `internal/collect/reported.go`, a non-test Go file beyond the three the
-earlier record's D6 named (`collect.go`, `target.go`, `outsidemodule.go`).
-The owner's approval of the code round is asked to cover it.
+earlier record's D6 named. The owner's approval of the code round is asked
+to cover it. On a stable project the listing with tests holds every package
+the other holds (**inferred**), so no layout separates the two listings;
+round 1's test that changed `vendor/modules.txt` between them is dropped,
+and the code round adds a unit test with controlled records of two
+successful listings.
 
 (d) No listing is added: B′ reads the records of the listings §10 already
 requires. §9.1.1's "No second collection is required"
 (`spec/depmag_spec.md:2485`, read) is about configuration discovery and
-stays true as written; the proposed text says so.
+stays true as written. The proposed text does not touch it.
 
 (e) A record of a package built for a test (D53) is compared by the import
 path of the package it is a copy of, taken from the record's structured
 fields (`ForTest`, and the importer's `ImportMap`), never from the
 bracketed name (§10.3). The generated test program (`p.test`) and a
 package's tests written as a separate package (`p_test`) are no package of
-any module path and are left out. **Measured** on the layout of
-`TestAPackageListedOnlyAsATestCopyIsRecognised`: `go list -deps -test ./p`
-lists `dep.example/q [example.com/m/p.test]` under module `dep.example/r`
-and lists no plain `dep.example/q`.
+any module path and are left out. **Measured:** `go list -deps -test ./p`
+on the layout of `TestAPackageListedOnlyAsATestCopyIsRecognised` lists
+`dep.example/q [example.com/m/p.test]` under module `dep.example/r` and no
+plain `dep.example/q`; `go list -deps -test ./m` on the layout of
+`TestTestProgramsAndExternalTestPackagesAreNotCompared` lists
+`example.com/m_test [example.com/m.test]` and `example.com/m.test` under
+module `example.com/m`, whose path neither is within by whole elements.
+
+### A naming error and the second listing of `--tests=only` (round 1's A7)
+
+The second listing is a whole collection of the same patterns with the
+tests excluded, so it names the targets again. **Proposal:** naming is
+decided once, by the outer collection, which runs first and stops the run
+before the second listing is taken; the inner collection does not report a
+naming error of its own. Should the inner collection still meet one, which
+a stable project does not produce (**inferred**: its patterns match no
+package the listing with tests does not), the error is reported as itself
+and is not wrapped in "and that load failed". **Tested here** as far as a
+layout can: `surface --tests=only` with a stopping pattern gives exactly
+B's message, once (`EDIT-every-command-and-test-mode`; this passes at main
+but for B's wording, since the outer naming already runs first). The inner
+case is the code round's unit test.
 
 ### Limits, stated
 
 - **The parent-module assignment (EDITP).** **Measured**: with
   `vendor/modules.txt` changed to list `dep.example/q/sub` under module
   `dep.example`, `go list -deps` reports the package under module
-  `dep.example` for `./m`, for `../o/modcache/...` and for the directory
-  itself. The import path is within that module's path, so no stop applies;
-  DepMag uses the assignment, and the result attributes the package to
-  `dep.example`. DepMag does not detect it.
+  `dep.example`. The import path is within that module's path, so no stop
+  applies; DepMag uses the assignment, and `depmag who ./m
+  dep.example/q/sub` prints `sole owner: dep.example` where the layout as
+  vendored gives `sole owner: dep.example/q` (pinned by
+  `TestTheParentModuleAssignmentTheGoCommandReportsIsUsed`). DepMag does
+  not detect it.
 - **No comparison with sources.** DepMag does not compare a vendor
   directory with the module sources, rebuild it, run `go mod verify`, or
   fingerprint a cache. The user is responsible for the dependency copies
-  and the vendor metadata (the ruling's first paragraph). Deferred, not in
-  this candidate: the earlier records' D28 to D30, D32 to D34, D36, D38,
-  D40, D41, D43, D44, D49 to D52, D56, D60 and P2.
-- **A folder DepMag learns of only from the Go command (D20, narrowed;
-  D27's "still not caught").** A module folder reached through a link that
-  is re-pointed while the folder keeps existing is not caught: nothing
-  DepMag looked up before the listing changed, and the label follows the
-  folders as DepMag finds them.
-- **A folder emptied while it keeps existing (D54's limit)** is not caught.
+  and the vendor metadata (the first ruling). Deferred, not in this
+  candidate: the earlier records' D28 to D30, D32 to D34, D36, D38, D40,
+  D41, D43, D44, D49 to D52, D56, D60 and P2.
+- **Changes during a run** are outside the rule: see the assumption.
 - **Writes.** The evidence about what a run writes (the earlier records'
-  D23, D45 to D48, D57 to D59) is tracked separately by the owner's ruling
-  and is not recorded here.
+  D45 to D48 and D57 to D59) is the owner's separate item, outside this
+  candidate; its record has not been filed yet. D23 went to the owner's
+  defect about test time, not to that record.
 
 ## Open questions for the owner
 
-Each has options, their measured or inferred effect, and a recommendation.
-The tests assert only what every option gives.
+### Q1. The fallback naming error has no layout that reaches it
 
-### Q1. A module folder the Go command reported that DepMag does not find
+- **Option 1 (recommended): keep it as a user-facing error, exit 2, with
+  the draft message, and test it by the code round's unit test.** It meets
+  the second ruling's words ("give a clear error") and replaces an
+  internal invariant with a message a user can act on. Cost: its
+  acceptance check 7 is met by a unit test, not by a run of the program.
+- **Option 2: keep main's form, an internal invariant, for that
+  condition.** Honest about no known way to reach it. Cost: it contradicts
+  the ruling's "clear error" if a layout does reach it, and the handoff
+  lists the invariant among what is fixed, not kept.
 
-Layout MCOL: the module cache is spelled through a link, `olink` → `o`, and
-`olink` is removed after the Go command listed the packages. The Go command
-reported q's folder as `<abs>/olink/modcache/dep.example/q@v1.0.0`. DepMag
-cannot look that folder up, and no existing part of its path relates it to
-the start folder. With the link in place (**measured** by the earlier
-candidate, relayed) `../o/modcache/dep.example/q@v1.0.0/...` is named by q's
-module, through the comparison that resolves the folder, and
-`../o/modcache/...` by the member. With the link gone the two patterns look
-the same to DepMag: a reported folder that cannot be found, and a member
-that holds the start folder.
+Both reject the condition as an error and add no further case; option 1 is
+the one the ruling's words give. Unknown: whether any accepted layout
+reaches it, on any Go version or platform.
 
-The handoff cites `../o/modcache/...` here as a case where the missing
-folder cannot change the label. That is true of what the label would have
-been; DepMag cannot observe it, because the same observations fit the other
-pattern, whose label the folder does change.
+### Q2. The draft messages of B′ and of the fallback naming error
 
-- **Option 1, stop.** Where a reported module folder of a matched package
-  cannot be found, and it does not lie at or below the start folder as
-  written, stop with C and say what was observed. Both patterns stop.
-  Cost: `../o/modcache/...` stops although its label did not depend on the
-  folder.
-- **Option 2, compare as written.** Compare a folder that cannot be found
-  as written only, and go on. Both patterns are named by the member. Cost:
-  `../o/modcache/dep.example/q@v1.0.0/...` gets a label that differs from
-  the one the intact layout gives, silently.
-- **Option 3, the handoff's reading**, where one stops and the other does
-  not: this candidate found no observation that separates them, so it has
-  no rule to propose for it.
+Below. They need the owner's approval before code is written.
 
-**Recommendation: option 1.** It is the only one of the three that never
-records a label the intact project would not get, and §16's principle 33,
-"Unknown is preferable to a misleading value" (`spec/depmag_spec.md:3531`,
-read), favours a stop over a wrong label. It reaches only a project
-whose folders change between the Go command's listing and DepMag's lookup,
-or whose replacement directory does not exist; a clean project is not
-affected.
-
-In every option a reported folder that cannot be found but lies, as
-written, below the start folder with no link between is ignored: it cannot
-hold the start folder (`MC-q-removed-below-the-start`). The earlier
-candidates stopped there; the ruling's third paragraph changes that.
-
-### Q2. Whether DepMag looks the start folder up before the listing
-
-F and C's "changed while DepMag ran" need a first lookup of the start
-folder before the Go command lists the packages. The start folder is known
-from the pattern, so the lookup costs one `Lstat` and one resolution per
-pattern in scope, and no Go command. **Recommendation:** make it. Without
-it F cannot exist and C can never say that the folder was removed during
-the run.
-
-### Q3. The stops' wording
-
-The drafts below need the owner's approval before code is written. B's
-wording is the earlier record's, which the owner approved there (D9.3, D17,
-relayed); the others are narrowed by the ruling of 2026-12-11 and are new
-drafts.
-
-## Draft messages (not approved)
+## Messages
 
 After `depmag: `, on standard error. N is the pattern's position among the
 typed patterns; P a package's import path; M a module path; S the start
-folder and F a folder, as DepMag spelled them; ERR the lookup's error.
+folder as DepMag spelled it.
 
-| Stop | Draft |
-|---|---|
-| B | "target pattern N lies outside the analysis root, and DepMag stops: it matched package P, which the Go command places in module M, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash" |
-| B′ | "DepMag stops: the Go command lists package P under module M, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash" |
-| C, start folder | "target pattern N lies outside the analysis root, and DepMag stops: S, the folder where the pattern's `...` begins, existed before the Go command listed the packages and does not exist now: ERR" |
-| C, reported folder | "target pattern N lies outside the analysis root, and DepMag stops: the Go command reports folder F for module M, and DepMag does not find it: ERR" |
-| F | "target pattern N lies outside the analysis root, and DepMag stops: S, the folder where the pattern's `...` begins, led to X before the Go command listed the packages and leads to Y now" |
-| E1 | "target pattern N lies outside the analysis root, and DepMag stops: no module folder the Go command reported and no workspace member DepMag listed holds S, the folder where the pattern's `...` begins" |
-| E2 | "target pattern N lies outside the analysis root, and DepMag stops: it matched package P, which the Go command places in main module M, and M is not among the workspace members DepMag listed" |
+| Stop | Status | Text |
+|---|---|---|
+| B | **Approved** (D17; the owner's answer 1: "Keep B’s previously approved wording") | "target pattern N lies outside the analysis root, and DepMag stops: it matched package P, which the Go command places in module M, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash" |
+| B′ | Draft | "DepMag stops: the Go command lists package P under module M, and the package's import path is not within that module's path: it neither equals it nor begins with it followed by a slash" |
+| Fallback naming error | Draft | "target pattern N lies outside the analysis root, and DepMag cannot name it: no module folder the Go command reports for the packages it matched, and no workspace member, holds S, the folder where the pattern's `...` begins" |
 
 B replaces main's "DepMag cannot label it and stops" (D9.3: one message for
-both kinds of pattern). §9.4 permits an error message to show a path
-(within `spec/depmag_spec.md:2588`, relayed: "An error message may show any
-of these paths, whole or rewritten").
+both kinds of pattern). The tests pin B's whole message; they assert of B′
+what it names and what it must not say. §9.4 permits an error message to
+show a path (within `spec/depmag_spec.md:2588`, relayed: "An error message
+may show any of these paths, whole or rewritten").
 
 ## The defect at main, measured
 
-Measured at `b533899` by running this candidate's tests on main's code (the
-candidate changes no product code, so its tree runs main's code). Counts
-are of failed assertions in one run of the new and changed tests:
+Measured at this round's tip by running the added and changed tests on
+main's code (the candidate changes no product code, so its tree runs
+main's code): one run of `go test -v` over the 16 top-level tests named in
+"The tests this candidate adds". 11 failed and 5 passed. They have 77 leaf
+cases (a test or subtest with no subtest of its own): 45 failed and 32
+passed. Failed assertions, by what main does:
 
-| Class | What main does | Failed assertions |
+| What main does | Where | Failed assertions |
 |---|---|---|
-| Internal invariant, "a matched package's directory is not below the pattern's" | exit 2 where a label is due | 67 |
-| Internal invariant, "a matched package's import path is shorter than its directory" | exit 2 where a label is due | 27 |
-| False stop, "DepMag cannot label it and stops" | exit 2 where a label is due; the message says a package's import path is not within its module, which is not so | 9 |
-| Wrong label | exit 0 with a label naming a module whose folder does not hold the start folder, as `module:dep.example/q:...` for `../o/modcache/...` | 28 |
-| No stop | exit 0 where B on a `...` pattern, B′, C, F or E1 is due | 15 |
+| Internal invariant, "a matched package's directory is not below the pattern's" | a label is due | 62 |
+| The same invariant | stop B is due | 11 |
+| Internal invariant, "a matched package's import path is shorter than its directory" | a label is due | 25 |
+| False stop, "DepMag cannot label it and stops", saying a package's import path is not within its module, which is not so | a label is due | 8 |
+| Wrong label, exit 0, naming a module whose folder does not hold the start folder, as `module:dep.example/q:...` for `../o/modcache/...` | another label is due | 26 |
+| Exit 0 with a result | a stop is due: B on a `...` pattern (2, one of them on a vendor-rule pattern, labelled `vendor:other.example/...`) and B′ (12) | 14 |
+| B with main's words, "DepMag cannot label it and stops" | B's approved words are due (D9.3) | 16 |
 
-In that run 14 top-level tests failed, all of them tests this candidate
-adds or changes, and the other 83 top-level tests of `cmd/depmag` passed.
-Of the 101 leaf cases of the added and changed tests, 70 failed and 31
-passed; the 31 are the cases main already gets right (the Go command's own
-refusals, patterns naming one directory, replacement directories, the
-controls). Every failure is expected until the code round: the candidate
-changes no product code. Three more assertions, the cases of open question
-Q1, fail with the first internal invariant in either option.
+The first five rows are on stable projects whose packages all lie within
+their modules, or are stops main lacks. Every failure is expected until
+the code round. The 32 passing leaves are what main already gets right:
+the Go command's own refusals, patterns naming one directory, the controls,
+and the three tests that pin a boundary rather than a change
+(`TestTestProgramsAndExternalTestPackagesAreNotCompared`,
+`TestAPatternAboveEveryMemberIsTheGoCommandsRefusal`,
+`TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget`), which must
+keep passing after the code round.
 
-The first three are the failures D69's candidates were started for; they
-occur on clean projects. The fourth and fifth are the stops main does not
-have.
+Round 1 gave "101 leaf cases, 70 failed and 31 passed". That count was
+wrong: it counted parent lines and one unchanged test (round 1's P1).
 
 ## Proposed specification text
 
@@ -375,44 +494,80 @@ awk '/^<!-- BEGIN PROPOSED TEXT -->$/{f=1;next} /^<!-- END PROPOSED TEXT -->$/{f
   docs/decisions/ADR-0013-outside-target-naming.md | shasum -a 256
 ```
 
+Every quoted anchor occurs exactly once in `spec/depmag_spec.md` at
+`b533899`, except S17's, which occurs once in each of the two rows it names
+(**measured** by a count of each quoted string; repair of round 1's C2).
+
 <!-- BEGIN PROPOSED TEXT -->
 
-**S1. §9.4, within line 2590. Replace** "and a `...` pattern, as the import
+**S1. §9.4, within line 2590. Replace** "a `...` pattern, as the import
 path of the directory before its first element containing `...`, followed
 by the rest of the pattern, except where the vendor rule below labels it
-instead" **with:**
+instead." **with:**
 
-> and a `...` pattern, by the folder it starts in, except where the vendor
-> rule below labels it instead. The folder it starts in is the directory
-> before its first element containing `...`. Where a folder the Go command
-> reports for the module of a package the pattern matched holds it, the
-> label is `module:`, that module's path, `:`, and the path of the starting
-> folder below the module's folder followed by the rest of the pattern;
-> where the standard library's source folder holds it, `std:` and that
-> path. A folder holds the starting folder where the starting folder is
-> that folder or lies below it by whole path elements, as written or
-> through symbolic links on either side, a main module's folder as written
-> only. Among several, the folder nearest the starting folder names it,
-> and on a tie the module whose path sorts first in byte order. Where none
-> does, the workspace member whose folder holds the starting folder as
-> written names it, the innermost where members nest, in the same form.
-> The path below the folder is written as it is on disk and as typed, with
-> its letter case and with any version or escape a folder's name carries.
+> a `...` pattern, by the folder it starts in, except where the vendor rule
+> below labels it instead. The folder it starts in is the directory before
+> its first element containing `...`. Where a folder the Go command reports
+> for the module of a package the pattern matched holds it, the label is
+> `module:`, that module's path, `:`, and the path of the starting folder
+> below the module's folder followed by the rest of the pattern; where the
+> standard library's source folder holds it, `std:` and that path. A folder
+> holds the starting folder where the starting folder is that folder or
+> lies below it by whole path elements, under the first that succeeds of
+> the Go command's comparisons in the Go command's order: both as written;
+> the starting folder resolved through symbolic links; the module's folder
+> resolved; both resolved. That comparison supplies the path below the
+> folder. A main module's folder is compared as written only. Among
+> several folders, the one with the fewest path elements between it and the
+> starting folder names it, and on a tie the module whose path sorts first
+> in byte order, `std` counted as a path. Where none holds it, the
+> workspace member whose folder holds the starting folder as written names
+> it, the innermost where members nest, in the same form. Where no member
+> does either, the run stops, as below. The path below the folder is
+> written as it is on disk and as typed, with its letter case and with any
+> version or escape a folder's name carries.
 
-**S2. §9.4, within line 2590. Replace** "Outside vendor mode the Go command
+**S2. §9.4, within line 2590. Replace** "then the pattern written as an
+import path within that module with the module path and the `/` after it
+removed, which is `.` for the module's own directory" **with:**
+
+> then, for a pattern naming one directory, the pattern written as an
+> import path within that module with the module path and the `/` after it
+> removed, which is `.` for the module's own directory, and for a `...`
+> pattern the folder part the rule below gives
+
+**S3. §9.4, within line 2590. Replace** "So spellings the Go command
+resolves to one package give one label, through symbolic links or not"
+**with:**
+
+> So spellings of one directory that the Go command resolves to one package
+> give one label, through symbolic links or not; two spellings of a `...`
+> pattern give one label where they give one path below the naming folder,
+> and otherwise two, as two spellings that differ in letter case do on a
+> file system that folds case
+
+**S4. §9.4, within line 2590. Replace** "Outside vendor mode the Go command
 matches a directory pattern within one module." **with:**
 
 > A `...` pattern can match packages of more than one module, in vendor
 > mode and outside it.
 
-**S3. §9.4, within line 2590. Replace** "no version is part of a label."
+**S5. §9.4, within line 2590. Replace** "the module meant is then the one
+whose path sorts first among the modules of the packages that pattern
+matched, and the other packages are in `matched_packages`." **with:**
+
+> for the vendor rule below the module meant is then the one whose path
+> sorts first among the modules of the packages that pattern matched, and
+> the other packages are in `matched_packages`.
+
+**S6. §9.4, within line 2590. Replace** "no version is part of a label."
 **with:**
 
 > no version is part of a label's module path; the folder part of a `...`
 > pattern's label carries a folder's name as it is, which in a module cache
 > includes a version.
 
-**S4. §9.4, within line 2590. Replace** "A label's text after its prefix
+**S7. §9.4, within line 2590. Replace** "A label's text after its prefix
 names no folder of this machine: it is read from import paths, or, for a
 `...` pattern into a member's vendor directory in vendor mode, from the
 pattern below that directory, read lexically." **with:**
@@ -423,34 +578,44 @@ pattern below that directory, read lexically." **with:**
 > member's folder; and for a `...` pattern into a member's vendor directory
 > in vendor mode, from the pattern below that directory, read lexically.
 
-**S5. §9.4, within line 2590. Replace** "No pattern is refused for lying
+**S8. §9.4, within line 2590. Replace** "No pattern is refused for lying
 outside the analysis root; the refusal above is for the layout it names."
 **with:**
 
 > No pattern is refused for lying outside the analysis root. The refusal
 > above is for the layout it names, and a run stops, exit 2 with no result,
-> in these cases. A filesystem-path pattern outside the analysis root
+> in three more cases. A filesystem-path pattern outside the analysis root
 > matched a package that the Go command places in a module whose path the
 > package's import path is not within, by whole path elements: the
-> diagnostic names the pattern's position, the package and the module. The
-> Go command lists any other package so placed, one only imported included,
-> in any command: the diagnostic names the package and the module, and the
-> check is made after collection and configuration validation succeed and
-> before a result is returned, once over every listing the run took. For a
-> `...` pattern named by the folder it starts in: a folder its label
-> depends on does not exist, or leads somewhere else than it did before the
-> Go command listed the packages; no reported module folder and no listed
-> workspace member holds the folder it starts in; or the Go command places
-> a package it matched in a main module that is not among the listed
-> workspace members. Each diagnostic says what DepMag observed, attributes
-> it to no one, and says that something changed while DepMag ran only where
-> two of its own observations establish it. DepMag uses the package and
-> module information the Go command supplies and does not compare a vendor
+> diagnostic names the pattern's position, the package and the module.
+> Neither a module folder the Go command reports nor a workspace member
+> holds the folder a `...` pattern outside the analysis root starts in: the
+> diagnostic names the pattern's position and that folder. Patterns are
+> taken in typed order and the first that stops ends the run; within one
+> pattern the first of these two comes first. The Go command lists any
+> other package placed in a module whose path its import path is not
+> within, one only imported included, in any command: the diagnostic names
+> the package and the module, the first in byte order of import path, and
+> the check is made after collection and every validation of the
+> configuration succeed and before a result is returned, once over every
+> listing the run took. A package listed only as a copy built for a test is
+> compared by the import path of the package it copies; a generated test
+> program and a package of external tests are not compared. No diagnostic
+> attributes what it reports. DepMag uses the package and module
+> information the Go command supplies and does not compare a vendor
 > directory or a module cache with any other source: where the Go command
 > reports a package under a module whose path its import path is within,
-> DepMag uses that module.
+> DepMag uses that module. The project and its paths are assumed not to
+> change while DepMag runs.
 
-**S6. §2.1, line 118. Replace** "no other filesystem-path pattern that
+**S9. §9.4, within line 2590. Replace** "Paths are read as spelled, not
+through symbolic links:" **with:**
+
+> Paths are read as spelled, not through symbolic links, except where a
+> `...` pattern outside the analysis root is named by the folder it starts
+> in, below:
+
+**S10. §2.1, line 118. Replace** "no other filesystem-path pattern that
 resolves outside the analysis root is refused for where it lies, and each
 is recorded by a label, however far its rendering climbs" **with:**
 
@@ -458,24 +623,21 @@ is recorded by a label, however far its rendering climbs" **with:**
 > is refused for where it lies, however far its rendering climbs, and each
 > is recorded by a label unless the run stops as §9.4 says
 
-**S7. §9.1.1, the order block at lines 2453-2461. After the line** "->
+**S11. §9.1.1, the order block at lines 2453-2461. After the line** "->
 read and hash the selected configuration, once" **add:**
 
 > -> name each target pattern outside the analysis root, in typed order
 >    (§9.4); the first that cannot be named stops the run
 
-**and after the last step add:**
+**S12. §9.1.1, after the paragraph that begins at line 2487,**
+"Graph-dependent validation of the configuration (§4.6) runs after this",
+**add a paragraph:**
 
-> -> check every listed package's module against its import path (§9.4)
+> After graph-dependent validation succeeds and before a result is
+> returned, every package the run's listings hold is checked against the
+> module the Go command places it in (§9.4).
 
-**S8. §9.4, within line 2590. Replace** "Paths are read as spelled, not
-through symbolic links:" **with:**
-
-> Paths are read as spelled, not through symbolic links, except where a
-> `...` pattern outside the analysis root is named by the folder it starts
-> in, below:
-
-**S9. §9.4, within line 2588. Replace** "Outside it, one is shown only as a
+**S13. §9.4, within line 2588. Replace** "Outside it, one is shown only as a
 target: as the relative path written beside the label of a target outside
 the analysis root" **with:**
 
@@ -484,43 +646,63 @@ the analysis root" **with:**
 > as the relative path written beside the label of a target outside the
 > analysis root
 
-**S10. §11, line 2825, third cell. Replace** "other than a target's
+**S14. §11, line 2825, third cell. Replace** "other than a target's
 relative path beside its label and a suggested command's target (§9.4)"
 **with:**
 
 > other than the folder part of a `...` pattern's label, a target's
 > relative path beside its label and a suggested command's target (§9.4)
 
-**S11. §16, principle 27, line 3522. After** "beside the label of a target
+**S15. §16, principle 27, line 3522. After** "beside the label of a target
 outside it, however far that path climbs;" **add:**
 
 > below a module's or a member's folder, in the label of a `...` pattern
 > outside it;
 
-**S12. §11, new rows:**
+**S16. §11, new rows:**
 
-> | a `...` pattern outside the analysis root, outside a member's vendor directory | label by starting folder | exit 0; `module:` and the path below the folder of the matched module that holds the starting folder, else below the workspace member's; a pattern above every matched module's folder takes the member's form; letter case and versions kept |
-> | a package the Go command places in a module its import path is not within | stop | exit 2 with no result in every command: named with its pattern where a pattern outside the analysis root matched it, otherwise after configuration validation; a package only imported, and one listed only as a copy built for a test, included; the generated test program and external test packages not compared |
-> | a folder or workspace record a `...` pattern's label depends on changes during the run | stop | exit 2 with no result, saying what was observed; a run with no such pattern is not checked |
+> | a `...` pattern outside the analysis root, outside a member's vendor directory | label by starting folder | exit 0; `module:` and the path below the folder of the matched module that holds the starting folder, else below the innermost workspace member's that holds it as written; a pattern above every matched module's folder takes the member's form; letter case and versions kept |
+> | a filesystem-path pattern outside the analysis root that matched a package the Go command places in a module its import path is not within | stop | exit 2 with no result, in every command and test mode, for a pattern naming one directory and for a `...` pattern, one the vendor row labels included; the diagnostic names the pattern's position, the package and the module; patterns in typed order |
+> | any other listed package the Go command places in a module its import path is not within | stop | exit 2 with no result in every command, after every validation of the configuration; a package only imported, and one listed only as a copy built for a test, included; the generated test program and external test packages not compared |
+> | a `...` pattern outside the analysis root whose starting folder no reported module folder and no workspace member holds | stop | exit 2 with no result; the diagnostic names the pattern's position and the folder, and claims no change |
 
-**S13. §11, lines 2881, 2882 and 2885:** each keeps its cell; "for a target
-the vendor-refusal row does not refuse" becomes "for a target that neither
-the vendor-refusal row nor a stop of §9.4 ends".
+**S17. §11, lines 2881 and 2882.** In each third cell, **replace** "for a
+target the vendor-refusal row does not refuse" **with:**
+
+> for a target that neither the vendor-refusal row nor a stop of §9.4 ends
+
+**S18. §11, line 2884, third cell. Replace** "exit 0; `vendor:` and the
+pattern below that directory" **with:**
+
+> exit 0, unless a package it matched is placed in a module its import path
+> is not within (the stop's row); `vendor:` and the pattern below that
+> directory
+
+Line 2885 keeps its cell whole. Its last clause, "nor for a pattern naming
+one directory, which keeps §9.4's import-path rule", stays true.
 
 <!-- END PROPOSED TEXT -->
 
-Other places of the specification that state or depend on what changes are
-in the search results below with the change each needs. Their wording is
-not drafted in this round; it follows from S1 to S13 once the owner has
-ruled on the open questions.
+Sentences of line 2590 checked against the rule and left as they are
+(repair of round 1's A8 and P2; the line was read whole, sentence by
+sentence): the re-basing sentences; "A pattern naming one directory is
+written as the import path the Go command gives the package it matched";
+the vendor rule's two sentences and its refusal; "Each pattern is labelled
+from the packages it matched itself"; the `std:` sentence, whose example
+names one directory; "A label contains `:`"; the `target_locations`
+sentences. The examples `module:example.com/dep:q/vendor/...` and
+`module:example.com/olib:VENDOR/example.com/dep/...` are `...` labels
+outside the vendor rule; the folder rule gives the same text where the
+module's or the member's folder holds the start folder (**inferred**; the
+fixture's cases with those labels are unchanged and pass).
 
 ## Changes to Accepted ADRs (proposed, not applied)
 
 Each Accepted ADR would gain a dated amendment paragraph, as ADR-0001 and
 ADR-0003 did for ADR-0011, and the lines below would be marked as amended
 by this record. The lines are those of D69's list (DEFECTS.md:4017-4072,
-checked by the search: all 26 ADR-0011 items and all 18 ADR-0012 items are
-still at the lines given) together with the places the search adds.
+checked by the search: all 25 ADR-0011 items and all 18 ADR-0012 items are
+still at the lines given; round 1 wrote 26, miscounted) together with the places the search adds.
 
 | Record | Lines | What changes |
 |---|---|---|
@@ -528,23 +710,26 @@ still at the lines given) together with the places the search adds.
 | ADR-0001 | 257-268 | The acquisition order gains the naming step and the final check; "No second collection is required" stays. |
 | ADR-0003 | 260-261; 896-900; 1417-1430 | "recorded by its label": unless the run stops as §9.4 says. |
 | ADR-0003 | 360-366 | An absolute `...` pattern outside the root is governed by §9.4's naming too. |
-| ADR-0011 | D69's 26 items; and 293-299, 348-350, 363-369, 470-480, 502-528, 535-568, 576-600, 646-659, 866-868, 960, 978, 1004-1006, 1016-1018 | The `...` label is formed from folders, not import paths; a pattern can match several modules outside vendor mode; a label can carry a version and the cache's escapes in its folder part; links are followed for the comparison; a run can stop. |
+| ADR-0011 | D69's 25 items; and 293-299, 348-350, 363-369, 470-480, 502-528, 535-568, 576-600, 646-659, 866-868, 960, 978, 1004-1006, 1016-1018 | The `...` label is formed from folders, not import paths; a pattern can match several modules outside vendor mode; a label can carry a version and the cache's escapes in its folder part; links are followed for the comparison; a run can stop. |
 | ADR-0011 | 1188-1291 (fixture runs 8 to 22) | Runs with a `...` pattern (13, 19) are re-derived under the rule; runs naming one directory are unchanged. |
-| ADR-0012 | D69's 18 items; and 46-50, 345, 535-551, 598, 622-623, 719-721, 778-780, 946-953 | "Outside vendor mode … within one module" is false; "Patterns outside vendor mode are unchanged" no longer holds for `...` patterns; lines 946-953 expect a label for a package whose import path is not within its module (`example.com/dep/p` in module `example.com/de`), which B′ now stops. |
+| ADR-0012 | D69's 18 items; and 46-50, 345, 535-551, 598, 622-623, 719-721, 778-780, 946-953 | "Outside vendor mode … within one module" is false; "Patterns outside vendor mode are unchanged" no longer holds for `...` patterns; lines 946-953 expect a label for a pattern that matched a package whose import path is not within its module (`example.com/dep/p` in module `example.com/de`), which B now stops (the package is matched, so the stop is B, at naming; round 1 wrote B′). |
 | ADR-0012 | 875, 889, 896, 913 (V9, V23, V30, V46) | `...` patterns at an outside member, not vendor-labelled: named by the new rule; the expected labels are unchanged where the member's folder names them. |
 
 ## The search D69 calls for
 
-Five read-only agents searched, each with the same brief, and this
-candidate spot-checked nine quotations against the files (all nine found at
-the lines given). Everything in this section is **relayed** from their
-reports except where marked. Categories: (a) an outside target is recorded
-by a label; (b) no target is refused; (c) how a label is formed; (d) how
-many modules a pattern matches; (e) machine-local paths, versions and the
-module cache in output; (f) links and spellings; (g) the package-in-module
-condition; (h) the acquisition order and the two listings; (i) workspace
-members and files changing during a run; (j) §11 rows and their tests; (k)
-lists that read as complete.
+In round 1 five read-only agents searched, each with the same brief, and
+this candidate spot-checked nine quotations against the files (all nine
+found at the lines given). In round 2 two more searched: one read ADR-0004,
+0005 and 0007 to 0010 whole, and one searched the tests by behaviour.
+Everything in this section is **relayed** from their reports except where
+marked. Categories: (a) an outside target is recorded by a label; (b) no
+target is refused; (c) how a label is formed; (d) how many modules a
+pattern matches; (e) machine-local paths, versions and the module cache in
+output; (f) links and spellings; (g) the package-in-module condition; (h)
+the acquisition order and the two listings; (j) §11 rows and their tests;
+(k) lists that read as complete. Round 1's category (i), workspace members
+and files changing during a run, drops out with the second ruling, and the
+places found only for it are no longer listed.
 
 ### `spec/depmag_spec.md` (read whole by two agents, lines 1-3532)
 
@@ -577,8 +762,9 @@ variants), 2804, 2806, 2851, 2867-2879, 2883, 2988-2993, 3013-3020,
 
 Absences: §11 has no row for D68's stop, which is in the code, nor for any
 `...` label outside vendor mode. No sentence of the specification is a
-complete list of DepMag's exit-2 conditions. Nothing in it mentions a
-folder or `go.work` changing during a run, or trust in vendor metadata.
+complete list of DepMag's exit-2 conditions. Nothing in it mentions trust
+in vendor metadata, or states that a project is assumed stable during a
+run.
 
 ### ADR-0011 and ADR-0012 (each read whole by one agent)
 
@@ -600,45 +786,96 @@ and not for one a `...` pattern matched); ADR-0002:67-79, 298-319, 428-429,
 ADR-0006:54-60, 143-144, 211-212 (the list of every package load; no load
 is added). README.md:12-14 requires the index row this candidate adds.
 
-ADR-0004, 0005, 0007, 0008, 0009 and 0010 were **not read whole**: the
-agent read their headings, ran two keyword sweeps and read each hit's
-section. It found only quotations and adjacent text (ADR-0008:451-460 and
-1524-1527, on a failure after `who` starts enumerating, is the nearest:
-B′ runs before a result is returned, so before any output). A place in
-those six worded unlike the sweep's terms is not found.
+ADR-0004, 0005, 0007, 0008, 0009 and 0010 were read whole in round 2
+(8,492 lines; ADR-0004, 0005 and 0007 by one agent, ADR-0010 by a second,
+ADR-0008 and 0009 by a third; the first spot-checked 17 of the others' line
+ranges, all matching, and did not check their "no hits" claims). None of
+the six states rule (a), (b), (c), (d) or (f), none holds a complete list
+of exit-2 conditions, and no `module:`, `std:` or `vendor:` label, outside
+pattern or symbolic link appears in them. Round 1's sentence that the six
+hold "only quotations and adjacent text" was too wide; the live places are:
+
+- (h), output order, which B′ must meet and does, since it runs before a
+  result is returned: ADR-0008:451-460 ("So enumeration completes before
+  any byte of the document is written."), 466-467 ("E7's requirement
+  applies to every exit of 2"), 561-564, 827-829, 1524-1527;
+  ADR-0010:33 and 1364-1366 ("A run that exits 2 has no result and, with
+  `--json`, writes no document").
+- (e), principle 27 quoted or relied on, all about the `producer` member
+  and not about targets, so true as written: ADR-0010:427-428 (a
+  quotation of the specification at `0393107`), 793-794, 1262-1265,
+  2603-2605 ("§11, §14.6, principles 25, 27 and 33", "Checked for
+  consistency and not amended": checked against the principle as it then
+  read). ADR-0009:155-156 and 365-367 record a replacement directory
+  outside the analysis root withheld from output, the nearest precedent.
+- (g), borderline: ADR-0004:187-196, 224-231 and 237, 253 depend on each
+  matched package having one module, as the Go command gives it;
+  ADR-0007:183-190 defines the package path a test variant stands for, the
+  subject of (e) in "Where B′ runs".
+- Byte-pinned baselines (ADR-0008:1379-1381, 1573-1575; ADR-0009:757-766)
+  use targets inside the analysis root only, so pin no label.
+
+No line of the six needs an amendment (**inferred** from the above).
 
 ### `docs/decisions/PENDING-DECISIONS.md`, lines 2083-2095
 
-D69 names line 2091 as not read. **Finding:** the paragraph is the
-resolution note of entry O8, whose heading (line 1845) is marked "Resolved
-(§§2.1, 4.6, 8.4, 9.4, 11 and 16)"; it opens "**Resolved**" and summarises
-the rulings of 2026-11-25 to 2026-11-27, with the sentence "a target typed
-as a folder outside the analysis root is recorded by a label naming its
-module and folder, or `std:` and its import path for standard-library
-code". It is history, written in the present tense. It needs a dated
-annotation at most, not a rewrite. Lines 2105-2110, in the open entry O9,
-quote §9.4's condition on one `target` per analysis and depend on S8. The
-rest of the file was not read.
+D69 names line 2091 as not read. **Read** by this candidate at `b533899`:
+the paragraph is the resolution note of entry O8, whose heading (line 1845,
+relayed) is marked "Resolved (§§2.1, 4.6, 8.4, 9.4, 11 and 16)". It opens
+"**Resolved** by the owner's ruling of 2026-11-25" and holds the sentence
+"a target typed as a folder outside the analysis root is recorded by a
+label naming its module and folder, or `std:` and its import path for
+standard-library code". It is history, written in the present tense.
+
+**Proposed, not applied** (this candidate does not edit the file): on
+acceptance of this record, a dated annotation after line 2095, saying that
+since ADR-0013 the label of a `...` pattern outside the analysis root is
+formed from folders, and that a run stops in the three cases §9.4 names
+instead of recording a label. Lines 2105-2110, in the open entry O9, quote
+§9.4's condition on one `target` per analysis and depend on S9 (relayed).
+The rest of the file was not read.
 
 ### Tests
 
-Tests whose expectations the rule or a stop reaches, all in the search's
-report with their lines: `cmd/depmag/outsidemodule_test.go` (D68's two
-tests; one expectation changes, below); `cmd/depmag/outsidetarget_test.go`
-runs 8 to 24 (labels of one-directory patterns, unchanged; runs 13 and 19
-use `...` patterns into a workspace member, where the member's folder names
-them and the label is the same); `cmd/depmag/vendorlabel_test.go` vendor
-cases 9, 23, 30, 46 and 49 (non-vendor `...` labels, same reason);
-`internal/collect/rebase_test.go:260-316`, which builds records with a
-module path and no module folder, and no folder on disk: every `...` case
-there needs the label formed from import paths alone, and its member list
-is `nil`, which is E1's condition; and RB:299-303, a record whose import
-path is not within its module's path. `internal/docs/matrix_test.go:551-567`
-registers §11's five outside-target rows; a new §11 row must be registered
-or that test fails (MX:590-597). No test pins D68's stop against a
-configuration error or against graph-dependent validation, a folder or
-`go.work` changing during a run, or the `...` variant of main's message
-(`internal/collect/outsidemodule.go:32-35`).
+Searched in round 2 by behaviour, not by the rule's words: labels of
+outside targets, the one-directory stop, the two internal invariants this
+record fixes, and the exit codes of outside patterns. **Method** (relayed):
+165 test files under `cmd` and `internal`, the two files this candidate
+adds left out, were searched with `grep -nE` for label prefixes
+(`module:`, `std:`, `vendor:`), the invariants' and the stops' phrases,
+`labelError`, `outsideModuleError`, `ErrVendorMember`, `renderTarget(`,
+`RawModule`, `Patterns:`, `target_locations`, `../` and the exit-code
+names; 73 files had a hit. `outsidemodule_test.go`, `outsidetarget_test.go`
+and `rebase_test.go` were read whole, `vendorlabel_test.go` from line 150;
+eleven more files around their hits; about 45 files were classified from
+their `grep` lines alone. Nothing was run.
+
+What the rule or a stop reaches:
+
+- `cmd/depmag/outsidemodule_test.go`: D68's two tests. One expectation
+  changes (below). Neither is registered in `internal/docs/matrix_test.go`.
+- `cmd/depmag/outsidetarget_test.go`, runs 8 to 24: labels of patterns
+  naming one directory, unchanged; runs 13 and 19 use `...` patterns into a
+  workspace member, where the member's folder names them and the label is
+  the same (**measured**: `TestOutsideTargetsAndTypedPathsFixture` passes
+  at the tip, on main's code; the rule's effect on them is inferred).
+- `cmd/depmag/vendorlabel_test.go`, vendor cases: `vendor:` labels are the
+  vendor rule's and unchanged; the non-vendor `...` labels (cases 9, 23,
+  30, 46, 49) keep their text for the same reason as above.
+- `internal/collect/rebase_test.go:256-336`,
+  `TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs`: the one test
+  that feeds `renderTarget` records built with a module path and no module
+  folder (`mod(p)` at line 260, 13 records). Its `...` cases need the label
+  formed from import paths alone, and its member list is `nil`: under the
+  rule that is the fallback error's condition. Lines 299-303 are a record
+  whose import path is not within its module's path, which the pattern
+  matched: stop B.
+- `internal/docs/matrix_test.go:551-567` registers §11's five
+  outside-target rows; a new §11 row must be registered or that test fails
+  (MX:590-597).
+- No test asserts either internal invariant's text for a target, and
+  `labelError`, `outsideModuleError` and "cannot label it and stops" appear
+  in no test other than this candidate's change.
 
 **Inferred, for the code round:** `rebase_test.go`'s unit cases cannot keep
 passing unchanged under a rule that reads folders; their expectations stay,
@@ -653,18 +890,17 @@ Comments that state a rule this record changes (relayed):
 the Go command matches a directory pattern within one module."), `328-329,
 400-403` (member roots exist only in workspace vendor mode today),
 `469-483`; `internal/collect/collect.go:3-5, 198-203` ("§9.4's one
-refusal"), `377-380`; `internal/collect/reported.go:150-168`;
+refusal"), `377-380`; `internal/collect/reported.go:150-164`;
 `internal/report/surface.go:257-259`. By the earlier record's section 4.4,
 kept, the code round corrects each comment it makes false.
 
 ### Not searched
 
-- ADR-0004, 0005, 0007 to 0010 beyond headings, sweeps and hit sections.
 - `PENDING-DECISIONS.md` outside lines 2060-2110.
-- `internal/collect/collect.go` and `reported.go` comments beyond keyword
-  hits; other non-test Go files likewise; 86 of the test files beyond a
-  grep; `internal/corpusownership` and `internal/corpusreport` tests not at
-  all; `internal/docs/matrix_test.go:601-1031`.
+- Non-test Go code beyond the comments above, which are keyword hits.
+- Test fixtures' contents beyond five `go.work` files; the committed golden
+  captures under `cmd/depmag/testdata`, for `module:` strings; about 45
+  test files beyond their `grep` lines; `internal/docs/matrix_test.go:601-1031`.
 - `DEFECTS.md` other than D69, `README.md` at the repository root,
   `docs/` outside `docs/decisions`, `GOVERNANCE.md` and `ai-governance/`.
 - A search by reading and by phrase can miss a place worded otherwise.
@@ -673,25 +909,32 @@ kept, the code round corrects each comment it makes false.
 
 All in `cmd/depmag`. Layouts are the earlier candidates', built offline
 from a file-system proxy under each test's own directory, each built once
-where cases share it (D18).
+where cases share it (D18). No test changes a layout while DepMag runs.
 
 | Check | Test | Nearest case that differs |
 |---|---|---|
-| 1, 10: naming on clean projects; ties; links; letter case | `dotsroute_test.go`: `TestTheDotsRouteOnAModuleCacheInsideAMember`, `…ThroughLinks` (with P3's layout LMEM-LDEEP-LMC), `…InVendorMode`, `…ThroughReplacementsAndNestedMembers`, `…KeepsTheTypedLetterCase` | In each layout, a pattern naming one directory, and `TestTheDotsRouteReportsTheGoCommandsRefusal` (17 layouts the Go command refuses, which pass at main) |
-| 2: B on one directory | `TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw` (main's, wording changed by D9.3) | `TestAPackageWithinItsModuleOutsideTheRootIsLabelled` (main's, unchanged; **measured**: its listings hold no package outside its module, so B′ does not reach it) |
-| 3, 9: B on `...`; order | `TestAPackageAPatternMatchedOutsideItsModuleStops` | `EDIT-nearest-patterns-that-do-not-stop` |
-| 4, 5(a): B′ in every command; after validation | `TestAnyListedPackageOutsideItsModuleStopsEveryCommand` | The same commands on the layout as vendored |
-| 5(b), 5(c): both listings, once | `TestBPrimeCoversBothListingsOnce` | `--tests=exclude` on the same layout |
-| 6: D53 | `TestAPackageListedOnlyAsATestCopyIsRecognised` | The layout as vendored, in the three test modes |
-| 7: C and F | `TestAFolderTheLabelDependsOnThatIsGoneStops`, `…ThatLeadsElsewhereStops` | `MC-q-removed-below-the-start`, `intact`, `replacement-link-re-pointed-is-not-caught` |
-| 8: E1, E2 | `TestWorkspaceRecordsTheLabelDependsOnThatDisagreeStop` | `imported-only-member-with-no-pattern-outside-the-root` |
-| 11: EDITP | `TestTheParentModuleAssignmentTheGoCommandReportsIsUsed` | `TestAPackageAPatternMatchedOutsideItsModuleStops/EDIT` |
+| 1, 10: naming on stable projects; links; letter case | `dotsroute_test.go`: `TestTheDotsRouteOnAModuleCacheInsideAMember`, `…ThroughLinks` (with P3's layout LMEM-LDEEP-LMC), `…InVendorMode`, `…ThroughReplacementsAndNestedMembers`, `…KeepsTheTypedLetterCase` | In each layout, a pattern naming one directory; and `TestTheDotsRouteReportsTheGoCommandsRefusal` (17 layouts the Go command refuses, which pass at main) |
+| 2: B on one directory | `TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw` (main's, wording changed by D9.3); `TestAPackageAPatternMatchedOutsideItsModuleStops`: `EDIT` (through the module cache) and `through-a-replacement` | `TestAPackageWithinItsModuleOutsideTheRootIsLabelled` (main's, unchanged); the replacement as vendored |
+| 3, 9: B on `...`, the vendor rule's included; typed order | the same test: `EDIT`, `EDIT-every-command-and-test-mode`, `EDIT-two-stopping-patterns`, `EDIT-two-packages`, `a-vendor-rule-pattern` | `EDIT-nearest-patterns-that-do-not-stop`; `../o/vendor/corp.example/y/...` |
+| 4, 5(a), 5(d): B′ in every command; after validation; byte order | `TestAnyListedPackageOutsideItsModuleStopsEveryCommand` | The same commands, and the same configuration, on the layout as vendored |
+| 5(b): the listing with tests | `TestBPrimeCoversTheListingWithTests` | `--tests=exclude`; the layout as vendored in the three modes |
+| 5(e): a naming error before B′ | `EDIT-two-packages`, last assertion | |
+| 6: D53 | `TestAPackageListedOnlyAsATestCopyIsRecognised`; `TestTestProgramsAndExternalTestPackagesAreNotCompared` | The layout as vendored, in the three test modes |
+| 7 (boundary only) | `TestAPatternAboveEveryMemberIsTheGoCommandsRefusal` | `../x/o/...`, named by its member |
+| 8: a reported folder that does not exist | `TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget` | |
+| 11: EDITP | `TestTheParentModuleAssignmentTheGoCommandReportsIsUsed` | the owner as vendored, `dep.example/q`; `TestAPackageAPatternMatchedOutsideItsModuleStops/EDIT` |
 
-5(c) has no layout at rest that separates the two listings, since the
-listing with tests holds every package the other holds. The test changes
-`vendor/modules.txt` between the two listings with a `go` wrapper on
-`PATH`. A unit test with controlled records would need product code, which
-this phase does not write.
+**Not met by a test in this round**, each needing a unit test with
+controlled records, which needs product code: check 5(c) (B′ once over two
+successful listings that differ); check 7 and F4 (the fallback naming
+error, its message claiming no change, and its counterexample where a
+member holds the start folder); check 9's second case (B before the
+fallback error on one pattern); F1 (the choice among several folders). The
+code round adds them.
+
+`TestTheDotsRouteKeepsTheTypedLetterCase` checks on disk, with
+`os.SameFile`, whether its two spellings reach one folder; where they do
+not it skips and says why (the owner's answer 3).
 
 Expectations that differ from the earlier candidates' or from main's, each
 with the ruling that changes it:
@@ -699,42 +942,57 @@ with the ruling that changes it:
 | Case | Before | Now | Ruling |
 |---|---|---|---|
 | `TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw` (main) | "DepMag cannot label it and stops" | "DepMag stops" | D9.3, kept by the approved list |
-| `MC-q-removed-below-the-start` (four patterns) | stop C | the member's label | 2026-12-11, third paragraph |
-| `MCOL-olink-removed` (three patterns) | stop C | label or stop C (Q1) | 2026-12-11, third paragraph; open |
-| `imported-only-member-with-no-pattern-outside-the-root` | stop E2 | exit 0 | the owner's answer on E2 |
-| EDITP | a stop of the vendor check | exit 0, the Go command's assignment used | 2026-12-11, second paragraph |
-| every stop | whole messages | what a stop names and must not say | the wording is not approved |
+| EDITP | a stop of the vendor check | exit 0, the Go command's assignment used | first ruling, second paragraph |
+| a replacement directory that does not exist | stop C | the member's label | second ruling |
+| B | what the stop names | the whole message | the owner's answer 1 |
+| every test, case and wrapper of round 1 that changed a layout during a run | stop C, F, E1 or E2 | removed | second ruling |
+
+Removed in round 2: `TestAFolderTheLabelDependsOnThatIsGoneStops`,
+`TestAFolderTheLabelDependsOnThatLeadsElsewhereStops`,
+`TestWorkspaceRecordsTheLabelDependsOnThatDisagreeStop`, the case
+`EDIT-B-before-C`, the wrapper case of `TestBPrimeCoversBothListingsOnce`
+(the test is renamed `TestBPrimeCoversTheListingWithTests`), and the `go`
+wrapper on `PATH` itself. Their stable layouts are already among the
+controls of `dotsroute_test.go` (MC, MCOL, REPV, the vendored MC).
 
 Not carried from the earlier candidates' tests: everything for the deferred
 checks (the vendor comparison, `--check-dependency-edits`, `go mod verify`,
-the notes line), the write-evidence tests, and the route builders of the
-one-directory stop through a replacement and through the module cache,
-which the layouts above cover for `...` patterns only. That last is a
-narrowing of coverage and is named as a residual risk.
+the notes line) and the write-evidence tests.
 
-## The carry-over list (approved by the owner, 2026-12-11)
+## The carry-over list
 
-- **Kept:** D1, D2, D5; D3, D4, D7, D8, D9.1, D13, D39 and P3's fixture;
-  D9.2's "compare in Go's own order"; D12 and D26's §11 rows; D14 whole;
-  D20's limit; D22's four tests with expectations re-derived; D6, D9.7,
-  D18, D42; D11; D25; section 4.4.
-- **Narrowed:** D9.3 and D17 (one message, no hand edit, a change said only
-  where established); D9.4, D24, D27 and D37 (only the facts a label
-  depends on); D22's layouts as controls; D31 (process); D35 (two notes);
-  D53; D54; D55.
+Approved by the owner on 2026-12-11 with the three corrections, then
+changed by the second ruling of that day as the handoff reads it (above).
+As it now stands:
+
+- **Kept:** D1, D2 (but for the fallback error's condition), D5; D3, D4,
+  D7, D8, D9.1, D13, D39 and P3's fixture; D9.2's "compare in Go's own
+  order"; D9.3 and its typed order among B stops; D11; D12 and D26's §11
+  rows; D14's first four items; D17 without its clause on a change during
+  the run; D6, D9.7, D18, D42; D25; D31 (process); D35 (two notes); D53;
+  D55; section 4.4. R4's order within one pattern is B, then the fallback
+  naming error.
+- **Became an assumption:** D20's limit.
+- **Dropped by the second ruling:** D9.4, D14's fifth item, D22's tests,
+  D24's stops, D27's lookups, D37, D54's order and limit.
+- **Added by the second ruling:** the fallback naming error.
 - **Deferred:** D28 to D30, D32 to D34, D36, D38, D40, D41, D43, D44, D49
   to D52, D56, D60, P2.
-- **Transferred to the separate record of write evidence:** D45 to D48,
-  D57 to D59, D23.
+- **The owner's separate items, outside this candidate:** D45 to D48 and
+  D57 to D59 (write evidence; no record filed yet); D23 (the owner's defect
+  about test time).
 - **History, not carried:** D9.5, D9.6's ban, D10, D15, D16, D19, D21, P1.
 
 ## For the code round
 
 Not started. It needs the owner's explicit approval of the semantics and
-the messages. Non-test Go files it would change:
+of the two draft messages. Non-test Go files it would change:
 `internal/collect/collect.go`, `internal/collect/target.go`,
 `internal/collect/outsidemodule.go` (the earlier record's D6) and
 `internal/collect/reported.go` (this record, (c) above). It would add no Go
 command: the member list, the module folders and `GOROOT` come from the
 commands DepMag already runs (`go env`, `go list -m -json`, `go list
--deps`).
+-deps`). It adds the unit tests named above, changes the records of
+`rebase_test.go`'s unit cases, registers the new §11 rows in
+`internal/docs/matrix_test.go`, and corrects each code comment it makes
+false.

@@ -63,7 +63,10 @@ func outsideModuleTree(t *testing.T) {
 // under corp.example/y, begins with that module's path as text but not as a
 // path, and the message must be true of it (the owner's ruling of
 // 2026-12-01); at 09447c0 it said the import path "does not begin with that
-// module's path", which this rejects.
+// module's path", which this rejects. The message is the one a `...` pattern
+// gets too (the owner's decision of 2026-12-06, D9.3 of the records
+// ADR-0013 cites, whose wording the owner approved): "DepMag stops", where
+// b533899 says "DepMag cannot label it and stops".
 func TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw(t *testing.T) {
 	outsideModuleTree(t)
 	said := func(n, pkg string) string {
