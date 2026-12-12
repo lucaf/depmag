@@ -251,6 +251,27 @@ func drLabels(t *testing.T, args []string, want ...string) {
 	}
 }
 
+// drMatched asserts that surface with args exits 0 and that
+// matched_packages is exactly want.
+func drMatched(t *testing.T, args []string, want ...string) {
+	t.Helper()
+	args = append([]string{"surface", "--json"}, args...)
+	var out, errb bytes.Buffer
+	if got := run(args, &out, &errb); got != exitOK || errb.Len() != 0 {
+		t.Errorf("depmag %q: exit %d, want %d and nothing on stderr\nstderr: %s", args, got, exitOK, errb.String())
+		return
+	}
+	var doc struct {
+		Matched []string `json:"matched_packages"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Matched, want) {
+		t.Errorf("depmag %q: matched_packages %v, want %v", args, doc.Matched, want)
+	}
+}
+
 // drLabel is drLabels for one pattern typed alone.
 func drLabel(t *testing.T, pattern, want string) {
 	t.Helper()
@@ -333,9 +354,11 @@ func drGoroot(t *testing.T) string {
 }
 
 // TestTheDotsRouteOnAModuleCacheInsideAMember: layout MC and the layouts that
-// change only its module paths, versions or folder names. Above every
-// matched module's folder the member's form names the start folder (step
-// 2); inside a module's folder, that module (step 1, comparison a).
+// change only its module paths, versions or folder names. A start folder
+// that is a package the pattern matched is named by that package (step 1).
+// Otherwise, inside a matched module's folder, that module names it (step 2,
+// comparison a), and above every matched module's folder the member's form
+// does (step 3).
 func TestTheDotsRouteOnAModuleCacheInsideAMember(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	t.Run("MC", func(t *testing.T) {
@@ -488,10 +511,14 @@ func TestTheDotsRouteOnAModuleCacheInsideAMember(t *testing.T) {
 
 // TestTheDotsRouteThroughLinks: links on the module cache, on a member, on
 // the working directory, on go.work's path, inside members and inside
-// replacements, and on GOROOT. A main module's folder is compared as written
-// only; every other module's folder, and the standard library's, through the
-// Go command's four comparisons; a label carries the name reached through a
-// link (D3).
+// replacements, and on GOROOT. A start folder that is a package the pattern
+// matched is named by that package, whose directory the Go command may
+// report through a link (step 1). The patterns ending in s... or x... match
+// no package in their start folder, so the folder rule names them (step 2):
+// a main module's folder is compared as written only; every other module's
+// folder, and the standard library's, through the Go command's four
+// comparisons, each of b, c and d reached here; a label carries the name
+// reached through a link (D3).
 func TestTheDotsRouteThroughLinks(t *testing.T) {
 	t.Run("MCOL-MCOLD", func(t *testing.T) {
 		dir := drBuild(t, drLayout{links: [][2]string{{"olink", "o"}, {"o/mcl", "modcache"}}})
@@ -499,11 +526,16 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 		drLabel(t, "../o/...", "module:example.com/o:...")
 		drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
 		drLabel(t, "../o/modcache/dep.example/...", "module:example.com/o:modcache/dep.example/...")
-		// Comparison c: the folder resolved, the start folder as written.
+		// The start folder is q's own package, or sub's (step 1).
 		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
 		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/sub/...", "module:dep.example/q:sub/...")
-		// Comparison d: both resolved.
 		drLabel(t, "../o/mcl/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		// s... matches sub alone, so no package is the start folder's own
+		// and the folder rule decides. Comparison c: the folder resolved,
+		// the start folder as written.
+		drLabel(t, "../o/modcache/dep.example/q@v1.0.0/s...", "module:dep.example/q:s...")
+		// Comparison d: both resolved.
+		drLabel(t, "../o/mcl/dep.example/q@v1.0.0/s...", "module:dep.example/q:s...")
 		drLabel(t, "../o/mcl/...", "module:example.com/o:mcl/...")
 	})
 	t.Run("MCLK-ATLNK", func(t *testing.T) {
@@ -521,8 +553,11 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 		drLabel(t, "../o/...", "module:example.com/o:...")
 		drLabel(t, "../o/mc/...", "module:example.com/o:mc/...")
 		drLabel(t, "../o/mc/dep.example/...", "module:example.com/o:mc/dep.example/...")
-		// Comparison b: the start folder resolved, the folder as written.
+		// The start folder is q's own package, or sub's (step 1).
 		drLabel(t, "../o/mc/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
+		// s... matches sub alone: the folder rule, by comparison b, the
+		// start folder resolved and the folder as written.
+		drLabel(t, "../o/mc/dep.example/q@v1.0.0/s...", "module:dep.example/q:s...")
 		drLabel(t, "../o/mc/dep.example/q@v1.0.0/sub/...", "module:dep.example/q:sub/...")
 		drLabel(t, "../o/mc2/...", "module:example.com/o:mc2/...")
 		drLabel(t, "../o/mc2/dep.example/q@v1.0.0/...", "module:dep.example/q:...")
@@ -597,6 +632,10 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 		drLabel(t, "../o/r/q@v1/lnk/x/...", "module:dep.example/q:sub/x/...")
 		drLabel(t, "../o/r/q@v1/lnk/...", "module:dep.example/q:sub/...")
 		drLabel(t, "../o/r/q@v1/...", "module:dep.example/q:...")
+		// x... matches sub/x alone: the folder rule, by comparison b, which
+		// supplies the path below the folder, sub, where the pattern
+		// spells lnk.
+		drLabel(t, "../o/r/q@v1/lnk/x...", "module:dep.example/q:sub/x...")
 		drNoMatch(t, "../o/r/...")
 	})
 	t.Run("LREPX", func(t *testing.T) {
@@ -607,6 +646,9 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 		drLabel(t, "../o/third/q@v1/lnk/...", "module:dep.example/q:lnk/...")
 		drLabel(t, "../o/third/q@v1/sub/x/...", "module:dep.example/q:sub/x/...")
 		drLabel(t, "../o/third/q@v1/...", "module:dep.example/q:...")
+		// x... matches lnk/x alone: the folder rule, by comparison c, which
+		// comes before d; d first would give sub/x....
+		drLabel(t, "../o/third/q@v1/lnk/x...", "module:dep.example/q:lnk/x...")
 	})
 	t.Run("REPLNK", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", files: repFiles("o/third/q@v1"),
@@ -647,8 +689,9 @@ func TestTheDotsRouteThroughLinks(t *testing.T) {
 		if got := drFail(t, []string{g + "/errors/..."}); !strings.Contains(got, "own no module") {
 			t.Errorf("depmag surface %s: stderr\n%s\nwant §4.3.1's stop", g+"/errors/...", got)
 		}
-		// GRTR: GOROOT as the Go command sets it; the link reached by
-		// comparison b.
+		// GRTR: GOROOT as the Go command sets it; errors is the start
+		// folder's own package, whose directory the Go command reports
+		// through the link.
 		t.Setenv("GOROOT", "")
 		drLabels(t, []string{"./m", g + "/errors/..."}, "./m", "std:errors/...")
 	})
@@ -670,6 +713,26 @@ func TestTheDotsRouteInVendorMode(t *testing.T) {
 		// A pattern naming one directory keeps the import path the Go
 		// command gives its package (R0).
 		drLabel(t, q+"/sub", "module:dep.example/q:sub")
+	})
+	// A vendor tree made by hand: w/vendor/dep.example/q/sub is replaced by
+	// a link to q's folder in the module cache. The Go command accepts it
+	// and reports sub in the vendor directory, with no folder for its
+	// module (measured, ADR-0013). Following that reported directory through
+	// the link would make dep.example/q/sub look like the start folder's own
+	// package and give module:dep.example/q:sub/.... A vendored record is
+	// compared by its module's folder only, there is none, and the pattern
+	// keeps the member's form, as in MCV.
+	t.Run("MCV-a-vendor-copy-linked-by-hand", func(t *testing.T) {
+		dir := drBuild(t, drLayout{vendor: true})
+		v := filepath.Join(dir, "w", "vendor", "dep.example", "q", "sub")
+		if err := os.RemoveAll(v); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(dir, "o", "modcache", "dep.example", "q@v1.0.0"), v); err != nil {
+			t.Fatal(err)
+		}
+		drLabel(t, "./m", "./m")
+		drLabel(t, q+"/...", "module:example.com/o:modcache/dep.example/q@v1.0.0/...")
 	})
 	t.Run("MCAV", func(t *testing.T) {
 		drBuild(t, drLayout{vendor: true, oMod: "a.example/o"})
@@ -1022,59 +1085,120 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 	})
 }
 
-// drTwoFolders builds the layouts of ADR-0013's section "Two module folders
-// that hold one start folder": m requires a.example/x and b.example/y, each
-// replaced by a directory below o, and links joins the two directories, so
-// that one `...` pattern matches a package of each module and both modules'
-// reported folders hold the folder the pattern starts in. With real, x holds
-// a real directory named vendor.
-func drTwoFolders(t *testing.T, real bool, link [2]string) {
+// drTwo is one layout of ADR-0013's section "Two module folders that hold
+// one start folder".
+type drTwo struct {
+	name   string
+	real   bool      // x holds a real directory named vendor
+	link   [2]string // the link joining the two modules' directories
+	start  string    // the folder the pattern starts in, as typed
+	path   string    // the start folder's own package, below a.example/x
+	sub    string    // the other package the `...` pattern matches
+	vendor bool      // go work vendor in w
+	tests  bool      // a test file in each package a start folder can be
+}
+
+var drTwos = []drTwo{
+	{name: "V1", link: [2]string{"o/third/x@v1/vendor", "../../other/y@v1/c"}, start: "../o/third/x@v1/vendor", path: "vendor", sub: "b.example/y/c/p"},
+	{name: "V3", link: [2]string{"o/third/x@v1/a/vendor", "../../../other/y@v1/c"}, start: "../o/third/x@v1/a/vendor", path: "a/vendor", sub: "b.example/y/c/p"},
+	{name: "V4", link: [2]string{"o/other/y@v1/k", "../../third/x@v1/real/vendor"}, start: "../o/other/y@v1/k", path: "real/vendor", sub: "b.example/y/k/p"},
+	{name: "V5", real: true, link: [2]string{"o/other/y@v1/k", "../../third/x@v1/vendor"}, start: "../o/other/y@v1/k", path: "vendor", sub: "b.example/y/k/p"},
+}
+
+// drTwoFolders builds one of those layouts: m requires a.example/x and
+// b.example/y, each replaced by a directory below o, and the link joins the
+// two directories, so that one `...` pattern matches a package of each module
+// and both modules' reported folders hold the folder the pattern starts in.
+// m imports the two packages the pattern matches: in vendor mode the Go
+// command refuses a pattern matching a package the vendor directory lacks.
+func drTwoFolders(t *testing.T, c drTwo) {
 	t.Helper()
+	const test = "\n\nimport \"testing\"\n\nfunc TestIt(t *testing.T) {}\n"
 	files := map[string]string{
 		"o/third/x@v1/go.mod": "module a.example/x\n\ngo 1.25\n", "o/third/x@v1/x.go": "package x\n",
 		"o/other/y@v1/go.mod": "module b.example/y\n\ngo 1.25\n", "o/other/y@v1/y.go": "package y\n",
 		"o/other/y@v1/c/c.go": "package c\n", "o/other/y@v1/c/p/p.go": "package p\n",
 		"o/third/x@v1/real/vendor/v.go": "package vendor\n", "o/third/x@v1/real/vendor/p/p.go": "package p\n",
 	}
-	if real {
+	if c.real {
 		files["o/third/x@v1/vendor/v.go"] = "package vendor\n"
 		files["o/third/x@v1/vendor/p/p.go"] = "package p\n"
 	}
-	drBuild(t, drLayout{mods: []drMod{}, noTidy: true, cache: "gmc", files: files, links: [][2]string{link},
+	if c.tests {
+		files["o/other/y@v1/c/c_test.go"] = "package c" + test
+		files["o/third/x@v1/real/vendor/v_test.go"] = "package vendor" + test
+	}
+	drBuild(t, drLayout{mods: []drMod{}, noTidy: true, vendor: c.vendor, cache: "gmc", files: files, links: [][2]string{c.link},
 		require:  []string{"a.example/x v0.0.0", "b.example/y v0.0.0"},
-		imports:  []string{"a.example/x", "b.example/y"},
+		imports:  []string{"a.example/x", "b.example/y", "a.example/x/" + c.path, c.sub},
 		modExtra: "\nreplace a.example/x => ../../o/third/x@v1\n\nreplace b.example/y => ../../o/other/y@v1\n"})
 }
 
-// TestTheStartFoldersOwnPackageNamesThePattern: the owner's decision of
+// TestTheStartFoldersOwnPackageNamesThePattern: the owner's decisions of
 // 2026-12-12. In each layout the pattern matched one package of a.example/x
-// and one of b.example/y, and both modules' reported folders hold the start
-// folder, one as written and one through the link (measured, ADR-0013). The
-// start folder's own package, which the Go command places in a.example/x in
-// all four, names the pattern, and the pattern naming that one directory
-// gets the same module and path. A start folder that is no package, as
-// ../o/modcache/... in the layouts above, is named by the folder rule and
-// then by the member, as before. In V3 the folder rule alone would name
-// b.example/y, whose folder is nearer; in V4 and V5 the Go command reports
-// the package's directory as the link's target, not as the start folder is
-// typed.
+// and one of b.example/y, which the test asserts, and both modules' reported
+// folders hold the start folder, one as written and one through the link
+// (measured, ADR-0013). The start folder's own package, which the Go command
+// places in a.example/x in all four, names the pattern, and the pattern
+// naming that one directory gets the same module and path.
+//
+// In module mode the Go command reports the package's directory: as typed in
+// V1 and V3, as the link's target in V4 and V5. In vendor mode it reports the
+// package in w/vendor and no folder for the module itself, and the folder
+// compared is the replacement's directory joined with the package's path
+// within the module. In V3 and V4 the folder rule alone would name
+// b.example/y, whose folder is nearer.
+//
+// These layouts do not test the folder rule's choice among several folders,
+// and a.example/x also sorts first in byte order: that step 1 decides before
+// that choice is the code round's unit test (ADR-0013).
 func TestTheStartFoldersOwnPackageNamesThePattern(t *testing.T) {
-	for _, c := range []struct {
-		name  string
-		real  bool
-		link  [2]string
-		start string
-		path  string
-	}{
-		{"V1", false, [2]string{"o/third/x@v1/vendor", "../../other/y@v1/c"}, "../o/third/x@v1/vendor", "vendor"},
-		{"V3", false, [2]string{"o/third/x@v1/a/vendor", "../../../other/y@v1/c"}, "../o/third/x@v1/a/vendor", "a/vendor"},
-		{"V4", false, [2]string{"o/other/y@v1/k", "../../third/x@v1/real/vendor"}, "../o/other/y@v1/k", "real/vendor"},
-		{"V5", true, [2]string{"o/other/y@v1/k", "../../third/x@v1/vendor"}, "../o/other/y@v1/k", "vendor"},
-	} {
+	for _, vendor := range []bool{false, true} {
+		for _, c := range drTwos {
+			c.vendor = vendor
+			name := c.name
+			if vendor {
+				name += "-vendor-mode"
+			}
+			t.Run(name, func(t *testing.T) {
+				drTwoFolders(t, c)
+				own := "a.example/x/" + c.path
+				drLabel(t, c.start+"/...", "module:a.example/x:"+c.path+"/...")
+				drMatched(t, []string{c.start + "/..."}, own, c.sub)
+				drLabel(t, c.start, "module:a.example/x:"+c.path)
+				drMatched(t, []string{c.start}, own)
+			})
+		}
+	}
+}
+
+// TestWhichRecordsCountForTheStartFoldersOwnPackage: a record counts only
+// where that specific pattern matched the package itself and the record is
+// no copy built for a test (the owner's decision of 2026-12-12: "Use only
+// packages matched by that specific pattern").
+func TestWhichRecordsCountForTheStartFoldersOwnPackage(t *testing.T) {
+	for _, c := range []drTwo{drTwos[1], drTwos[2]} {
+		c.tests = true
 		t.Run(c.name, func(t *testing.T) {
-			drTwoFolders(t, c.real, c.link)
-			drLabel(t, c.start+"/...", "module:a.example/x:"+c.path+"/...")
-			drLabel(t, c.start, "module:a.example/x:"+c.path)
+			drTwoFolders(t, c)
+			// With tests the Go command lists the start folder's package
+			// twice, the second a copy built for its test, with the same
+			// directory and the same pattern in Match (measured, ADR-0013).
+			// Counting the copy would leave no unique answer, and the
+			// folder rule would name b.example/y.
+			for _, mode := range []string{"--tests=include", "--tests=only"} {
+				drLabels(t, []string{mode, c.start + "/..."}, "module:a.example/x:"+c.path+"/...")
+			}
+			// Typed together, the start folder's package is matched by the
+			// one-directory pattern only, and p... by the package below it
+			// only. p... is named from the package it matched itself, in
+			// b.example/y; counting a package another pattern matched would
+			// name a.example/x. So one start folder is named by a.example/x
+			// with /... and by b.example/y with p....
+			below := strings.TrimSuffix(strings.TrimPrefix(c.sub, "b.example/y/"), "/p")
+			drLabels(t, []string{c.start, c.start + "/p..."},
+				"module:a.example/x:"+c.path, "module:b.example/y:"+below+"/p...")
+			drLabel(t, c.start+"/p...", "module:b.example/y:"+below+"/p...")
 		})
 	}
 }

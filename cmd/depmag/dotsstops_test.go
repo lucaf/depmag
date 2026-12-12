@@ -108,8 +108,8 @@ func drRuns(args []string) (int, string, string) {
 	return got, out.String(), errb.String()
 }
 
-// drListedSaid is stop B's message for a package no outside pattern
-// matched: B's words for the same relationship, with no pattern named, since
+// drListedSaid is the message of stop B', for a package no outside pattern
+// need have matched: B's words for the same relationship, with no pattern named, since
 // the package need not have been matched by one (the owner's decision of
 // 2026-12-12: "Approve with B's verb. Use the same wording for the same
 // package-to-module relationship.").
@@ -229,6 +229,13 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
 		moveToModule(t, vd, "dep.example/q", "dep.example/r", "q")
 		drOutside(t, []string{"surface", "../o/modcache/dep.example/q@v1.0.0/..."}, "1", "dep.example/q", "dep.example/r")
+	})
+	t.Run("EDIT-two-unrelated-packages", func(t *testing.T) {
+		// dep.example/a/z and dep.example/b are placed in r. Neither path
+		// begins the other, and the first in byte order, a/z, is the
+		// longer: the shortest path first would name b.
+		drUnrelated(t)
+		drOutside(t, []string{"surface", "../o/modcache/dep.example/..."}, "1", "dep.example/a/z", "dep.example/r")
 	})
 	// The one-directory stop through a directory replacement: q is replaced
 	// by the directory third/q@v1. As vendored, the directory is labelled;
@@ -360,6 +367,12 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 		moveToModule(t, vd, "dep.example", "dep.example/r", "dep")
 		drListed(t, []string{"surface", "./m"}, "dep.example", "dep.example/r")
 	})
+	t.Run("two-unrelated-packages", func(t *testing.T) {
+		// As EDIT-two-unrelated-packages, for B': a/z, the longer path, is
+		// first in byte order.
+		drUnrelated(t)
+		drListed(t, []string{"surface", "./m"}, "dep.example/a/z", "dep.example/r")
+	})
 	// B' comes before impact and who handle their subjects, which they do
 	// after collection returns. On the layout as vendored each rejects the
 	// subject; on EDIT each stops with B'.
@@ -386,6 +399,14 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
 			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error and not the stop", got, stderr)
 		}
+		// A configuration error comes before stop B too, on a pattern
+		// naming one directory and on a `...` pattern.
+		for _, p := range []string{"../o/modcache/dep.example/q@v1.0.0/sub", "../o/modcache/dep.example/q@v1.0.0/..."} {
+			got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m", p})
+			if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+				t.Errorf("with %s: exit %d, stderr\n%q\nwant the configuration's error and not the stop", p, got, stderr)
+			}
+		}
 	})
 	t.Run("a-finding-of-graph-dependent-validation-comes-first", func(t *testing.T) {
 		const cfg = `{"ownership":{"external":["example.com/m"]}}` + "\n"
@@ -410,6 +431,24 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 		drOutside(t, []string{"surface", "--config", "./cfg.json", "./m", "../o/modcache/dep.example/q@v1.0.0/..."},
 			"2", "dep.example/q/sub", "dep.example/r")
 	})
+}
+
+// drUnrelated builds a vendored MC whose m imports dep.example/a,
+// dep.example/a/z, dep.example/b and dep.example/r, and whose
+// vendor/modules.txt then lists a/z and b under r. It leaves the working
+// directory in w.
+func drUnrelated(t *testing.T) {
+	t.Helper()
+	dir := drBuild(t, drLayout{vendor: true, oMod: "a.example/o", mods: []drMod{
+		{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
+		{"dep.example/a", "v1.0.0", "", map[string]string{"a.go": "package a\n", "z/z.go": "package z\n"}},
+		{"dep.example/b", "v1.0.0", "", map[string]string{"b.go": "package b\n"}}},
+		require: []string{"dep.example/a v1.0.0", "dep.example/b v1.0.0", "dep.example/r v1.0.0"},
+		imports: []string{"dep.example/a", "dep.example/a/z", "dep.example/b", "dep.example/r"}})
+	drExitsZero(t, "surface", "./m")
+	vd := filepath.Join(dir, "w", "vendor")
+	moveToModule(t, vd, "dep.example/a/z", "dep.example/r", "z")
+	moveToModule(t, vd, "dep.example/b", "dep.example/r", "b")
 }
 
 // drTestOnlyDep builds a vendored MC whose m imports dep.example/t from a
