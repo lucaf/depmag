@@ -14,20 +14,29 @@ import (
 )
 
 // ADR-0013 (Proposed) and its rule for a `...` pattern outside the analysis
-// root that the vendor rule does not label: DepMag names the folder where
-// the pattern starts. Step 1: the reported module folder of a matched
-// package's module, or the standard library's source folder, that holds it,
-// compared by the Go command's four comparisons in the Go command's order (a
-// main module's folder as written only), names it by that module and the
-// path below the folder. Step 2: otherwise the workspace member whose folder
-// holds it as written, the innermost where members nest. This file pins the
-// labels on stable projects and the Go command's own refusals;
-// dotsstops_test.go pins the stops. Every layout is built here, offline,
-// from a file-system proxy under the test's own directory, and no test
-// changes a layout while DepMag runs (the owner's ruling of 2026-12-11:
-// "Assume the project and its paths stay stable during a DepMag run"). The
-// layouts and their names are those of the two earlier candidates for
-// DEFECTS.md D69, whose records ADR-0013 cites.
+// root that the vendor rule does not label. The folder where the pattern
+// starts is the directory before its first element containing `...`.
+//
+//  1. Where exactly one package the pattern matched itself has that folder
+//     as its directory, that package names the pattern, by its import path
+//     as the Go command reports it (the owner's decision of 2026-12-12).
+//  2. Otherwise, among the reported module folders of the matched packages'
+//     modules, and the standard library's source folder, that hold the
+//     start folder under the Go command's four comparisons in the Go
+//     command's order (a main module's folder as written only), the one
+//     with the fewest path elements below it names the pattern, then the
+//     module path first in byte order, by that module and the path below
+//     its folder.
+//  3. Otherwise the workspace member whose folder holds it as written, the
+//     innermost where members nest.
+//
+// This file pins the labels on stable projects and the Go command's own
+// refusals; dotsstops_test.go pins the stops. Every layout is built here,
+// offline, from a file-system proxy under the test's own directory, and no
+// test changes a layout while DepMag runs (the owner's ruling of
+// 2026-12-11: "Assume the project and its paths stay stable during a DepMag
+// run"). The layouts and their names are those of the two earlier
+// candidates for DEFECTS.md D69, whose records ADR-0013 cites.
 //
 // The branch's base is main, whose code has none of the rule: until the code
 // round, each assertion of a label that main does not give fails. ADR-0013
@@ -48,7 +57,7 @@ var (
 		"sub/sub.go": "package sub\n"}}
 )
 
-// drLayout is one layout. By default it is ADR-0013's MC: a workspace w using
+// drLayout is one layout. By default it is the layout called MC: a workspace w using
 // ./m and ../o, m (example.com/m) requiring dep.example/q v1.0.0, a module zip
 // without go.mod holding q.go, q_test.go and sub/sub.go, and importing q and
 // q/sub, o (example.com/o) holding o.go and o_test.go, and the module cache at
@@ -1011,4 +1020,61 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 		drRefused(t, []string{"../gmc/..."}, "does not contain modules listed in go.work")
 		drRefused(t, []string{"../o/..."}, "does not contain modules listed in go.work")
 	})
+}
+
+// drTwoFolders builds the layouts of ADR-0013's section "Two module folders
+// that hold one start folder": m requires a.example/x and b.example/y, each
+// replaced by a directory below o, and links joins the two directories, so
+// that one `...` pattern matches a package of each module and both modules'
+// reported folders hold the folder the pattern starts in. With real, x holds
+// a real directory named vendor.
+func drTwoFolders(t *testing.T, real bool, link [2]string) {
+	t.Helper()
+	files := map[string]string{
+		"o/third/x@v1/go.mod": "module a.example/x\n\ngo 1.25\n", "o/third/x@v1/x.go": "package x\n",
+		"o/other/y@v1/go.mod": "module b.example/y\n\ngo 1.25\n", "o/other/y@v1/y.go": "package y\n",
+		"o/other/y@v1/c/c.go": "package c\n", "o/other/y@v1/c/p/p.go": "package p\n",
+		"o/third/x@v1/real/vendor/v.go": "package vendor\n", "o/third/x@v1/real/vendor/p/p.go": "package p\n",
+	}
+	if real {
+		files["o/third/x@v1/vendor/v.go"] = "package vendor\n"
+		files["o/third/x@v1/vendor/p/p.go"] = "package p\n"
+	}
+	drBuild(t, drLayout{mods: []drMod{}, noTidy: true, cache: "gmc", files: files, links: [][2]string{link},
+		require:  []string{"a.example/x v0.0.0", "b.example/y v0.0.0"},
+		imports:  []string{"a.example/x", "b.example/y"},
+		modExtra: "\nreplace a.example/x => ../../o/third/x@v1\n\nreplace b.example/y => ../../o/other/y@v1\n"})
+}
+
+// TestTheStartFoldersOwnPackageNamesThePattern: the owner's decision of
+// 2026-12-12. In each layout the pattern matched one package of a.example/x
+// and one of b.example/y, and both modules' reported folders hold the start
+// folder, one as written and one through the link (measured, ADR-0013). The
+// start folder's own package, which the Go command places in a.example/x in
+// all four, names the pattern, and the pattern naming that one directory
+// gets the same module and path. A start folder that is no package, as
+// ../o/modcache/... in the layouts above, is named by the folder rule and
+// then by the member, as before. In V3 the folder rule alone would name
+// b.example/y, whose folder is nearer; in V4 and V5 the Go command reports
+// the package's directory as the link's target, not as the start folder is
+// typed.
+func TestTheStartFoldersOwnPackageNamesThePattern(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		real  bool
+		link  [2]string
+		start string
+		path  string
+	}{
+		{"V1", false, [2]string{"o/third/x@v1/vendor", "../../other/y@v1/c"}, "../o/third/x@v1/vendor", "vendor"},
+		{"V3", false, [2]string{"o/third/x@v1/a/vendor", "../../../other/y@v1/c"}, "../o/third/x@v1/a/vendor", "a/vendor"},
+		{"V4", false, [2]string{"o/other/y@v1/k", "../../third/x@v1/real/vendor"}, "../o/other/y@v1/k", "real/vendor"},
+		{"V5", true, [2]string{"o/other/y@v1/k", "../../third/x@v1/vendor"}, "../o/other/y@v1/k", "vendor"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			drTwoFolders(t, c.real, c.link)
+			drLabel(t, c.start+"/...", "module:a.example/x:"+c.path+"/...")
+			drLabel(t, c.start, "module:a.example/x:"+c.path)
+		})
+	}
 }
