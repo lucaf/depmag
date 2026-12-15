@@ -300,7 +300,9 @@ func TestTheParentModuleAssignmentTheGoCommandReportsIsUsed(t *testing.T) {
 	moveToModule(t, filepath.Join(root, "vendor"), "dep.example/q/sub", "dep.example", "sub")
 	owner(t, "dep.example")
 	drLabel(t, "./m", "./m")
-	drLabel(t, "../o/...", "module:example.com/o:...")
+	// ../o/... starts above the module cache and matched the cached
+	// modules' packages: the cache stop, which names the first in byte order.
+	drCacheStop(t, []string{"surface", "../o/..."}, "1", "../o/...", "dep.example", "dep.example v1.0.0")
 	drLabel(t, "../o/modcache/...", "module:example.com/o:modcache/...")
 	drLabel(t, q+"/sub", "module:dep.example:q/sub")
 }
