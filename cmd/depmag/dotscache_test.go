@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -21,14 +24,19 @@ import (
 // folder that is the cache, or lies inside it, does not stop; neither does a
 // pattern naming one directory, nor a dependency that is only imported.
 //
-// Order (ADR-0013, proposed for the owner's approval): today's early errors
-// and configuration discovery; then stop B and naming, patterns in typed
-// order; then the cache stop, patterns in typed order; then graph-dependent
-// validation; then stop B'.
+// Order (the owner's answer Q3 of 2026-12-15: "Check for the cache overlap
+// before configuration discovery. Keep the earlier Go and target eligibility
+// checks first."): the Go command's refusals, the reserved and unanchored
+// spellings, the per-pattern zero-match check, the vendor refusal and the
+// check that the matched packages do not all belong to no module; then the
+// cache stop, patterns in typed order; then configuration discovery; then
+// stop B and naming; then graph-dependent validation; then stop B'.
 //
-// The message is a draft for the owner's approval. It is pinned whole
-// through drCacheSaid, with nothing on standard output, so that a change of
-// wording is made in one place.
+// The message carries one fix-it line (the owner's answer Q2 of 2026-12-15),
+// after a blank line, as the zero-match diagnostic's second line does. Its
+// final wording goes back to the owner. It is pinned whole through
+// drCacheSaid, with nothing on standard output, so that a change of wording
+// is made in one place.
 //
 // The branch's base is main, whose code has no such stop: until the code
 // round each stop asserted here fails. Inside the analysis root main exits 0
@@ -36,12 +44,14 @@ import (
 // fails with an internal invariant (measured, ADR-0013).
 
 // drCacheSaid is the cache stop's draft message for typed pattern n, as
-// typed, the package named and its module and version, with the module
-// cache the Go command uses.
+// typed and quoted, the package named and its module and version, with the
+// module cache the Go command uses, and the fix-it line.
 func drCacheSaid(n, pattern, cache, pkg, dep string) string {
-	return "depmag: target pattern " + n + ", " + pattern + ", starts in a folder that holds the Go " +
-		"module cache, " + cache + ", and it matched package " + pkg + " of the dependency " + dep +
-		" itself: DepMag stops, because its result would count that dependency as the project's own code\n"
+	return "depmag: target pattern " + n + ", " + strconv.Quote(pattern) + ", starts in a folder that holds " +
+		"the Go module cache, " + cache + ", and it matched package " + pkg + " of the dependency " + dep +
+		" itself: DepMag stops, because its result would count that dependency as the project's own code\n" +
+		"\nmove the module cache outside that folder and set GOMODCACHE to its new location, " +
+		"or name the intended packages individually\n"
 }
 
 // drCacheStop asserts that depmag with args stops with exactly the cache
@@ -65,6 +75,38 @@ func drProxyEnv(dir, cache string) []string {
 		"GOFLAGS=-modcacherw", "GOSUMDB=off", "GONOPROXY=none", "GOPRIVATE=", "GOWORK=off", "GOMODCACHE=" + cache}
 }
 
+// drExternal asserts that surface --json with args exits 0 with nothing on
+// standard error and reports module as external: not among
+// first_party_modules, and listed with class external.
+func drExternal(t *testing.T, args []string, module string) {
+	t.Helper()
+	args = append([]string{"surface", "--json"}, args...)
+	got, out, stderr := drRuns(args)
+	if got != exitOK || stderr != "" {
+		t.Errorf("depmag %q: exit %d, want %d and nothing on stderr\nstderr: %s", args, got, exitOK, stderr)
+		return
+	}
+	var doc struct {
+		First   []string `json:"first_party_modules"`
+		Modules []struct {
+			Module string `json:"module"`
+			Class  string `json:"class"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	class := ""
+	for _, m := range doc.Modules {
+		if m.Module == module {
+			class = m.Class
+		}
+	}
+	if slices.Contains(doc.First, module) || class != "external" {
+		t.Errorf("depmag %q: first_party_modules %v, class of %s %q, want it external", args, doc.First, module, class)
+	}
+}
+
 // drOwnModule builds MC with member o requiring dep.example/q itself: o
 // imports q and q/sub and holds the package app/sub. The module cache is
 // o/modcache unless l names another. It returns the layout's directory and
@@ -85,6 +127,15 @@ func drOwnModule(t *testing.T, l drLayout) string {
 	// below it ("should not have @version").
 	writeFiles(t, dir, map[string]string{"o/go.sum": readFile(t, filepath.Join(dir, "w", "m", "go.sum"))})
 	return dir
+}
+
+// drFromAlone makes the module at dir the working directory with the
+// workspace off, so that no go.work in a folder above the test's own
+// directory can change the analysis root.
+func drFromAlone(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("GOWORK", "off")
+	drFrom(t, dir)
 }
 
 // drVendoredAlone builds o as a module of its own, outside any workspace,
@@ -117,7 +168,7 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// From member o, which no go.work lies above: the analysis root is
 		// o. At main both exit 0 with dep.example/q first-party (measured).
 		dir := drOwnModule(t, drLayout{})
-		drFrom(t, filepath.Join(dir, "o"))
+		drFromAlone(t, filepath.Join(dir, "o"))
 		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", q, dep)
 		drCacheStop(t, []string{"surface", "./.../sub"}, "1", "./.../sub", sub, dep)
 		// Another pattern that names the cache does not prevent the stop,
@@ -196,6 +247,29 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		drCacheStop(t, []string{"surface", "../o/.../dep.example/..."}, "1", "../o/.../dep.example/...", q, dep)
 		drCacheStop(t, []string{"surface", "../o/.../r@v1.0.0"}, "1", "../o/.../r@v1.0.0", "dep.example/r", "dep.example/r v1.0.0")
 	})
+	t.Run("byte-order-and-not-the-shortest-path", func(t *testing.T) {
+		// The pattern matched dep.example/a/long and dep.example/z, in
+		// that listing order or the other: the first in byte order is
+		// named, though the other's import path is shorter.
+		drBuild(t, drLayout{mods: []drMod{drQ,
+			{"dep.example/z", "v1.5.0", "", map[string]string{"z.go": "package z\n"}},
+			{"dep.example/a/long", "v1.5.0", "", map[string]string{"long.go": "package long\n"}}},
+			require: []string{"dep.example/q v1.0.0", "dep.example/z v1.5.0", "dep.example/a/long v1.5.0"},
+			imports: []string{"dep.example/q", "dep.example/q/sub", "dep.example/z", "dep.example/a/long"}})
+		const p = "../o/.../...@v1.5.0"
+		drCacheStop(t, []string{"surface", p}, "1", p, "dep.example/a/long", "dep.example/a/long v1.5.0")
+	})
+	t.Run("a-pattern-the-vendor-rule-labels", func(t *testing.T) {
+		// Workspace vendor mode with the module cache inside member o's
+		// own vendor directory. The vendor rule labels ../o/vendor/...
+		// (main: vendor:..., exit 0, dep.example/q first-party); the
+		// pattern starts above the cache and matched q, so it stops.
+		// Beside it, the pattern that starts at the cache is labelled.
+		drBuild(t, drLayout{vendor: true, cache: "o/vendor/mc"})
+		drCacheStop(t, []string{"surface", "../o/vendor/..."}, "1", "../o/vendor/...", q, dep)
+		drCacheStop(t, []string{"surface", "../o/vendor/m.../sub"}, "1", "../o/vendor/m.../sub", sub, dep)
+		drLabel(t, "../o/vendor/mc/...", "vendor:mc/...")
+	})
 	t.Run("a-module-replaced-by-a-version", func(t *testing.T) {
 		// dep.example/q is replaced by dep.example/q2 v1.0.0, a version and
 		// no directory: the dependency is named by the module required.
@@ -230,7 +304,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 	t.Run("inside-the-analysis-root", func(t *testing.T) {
 		dir := drOwnModule(t, drLayout{})
-		drFrom(t, filepath.Join(dir, "o"))
+		drFromAlone(t, filepath.Join(dir, "o"))
 		// The cache named itself, and o's packages named one by one: the
 		// dependency is then only imported.
 		drLabel(t, "./modcache/...", "./modcache/...")
@@ -270,11 +344,31 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			drLabel(t, "../o/...", "module:example.com/o:...")
 			drLabel(t, "../o/.../sub", "module:example.com/o:.../sub")
 			drMatched(t, []string{"../o/..."}, "example.com/o", "example.com/o/app/sub")
-			drFrom(t, filepath.Join(dir, "o"))
+			drFromAlone(t, filepath.Join(dir, "o"))
 			drLabel(t, "./...", "./...")
 			drLabel(t, "./.../sub", "./.../sub")
 		})
 	}
+	t.Run("one-directory-that-holds-the-cache", func(t *testing.T) {
+		// A vendored module of its own whose module cache lies below the
+		// vendored package's folder, o/vendor/dep.example/q/mc. The
+		// pattern naming that folder as one directory matched q, a
+		// versioned dependency, and its folder holds the cache: it is not
+		// a `...` pattern and is not stopped. Beside it, the `...`
+		// patterns that start there, or above it in vendor/, stop.
+		const dep = "dep.example/q v1.0.0"
+		dir := drOwnModule(t, drLayout{cache: "gmc"})
+		o := filepath.Join(dir, "o")
+		goIn(t, o, []string{"GOWORK=off"}, "mod", "vendor")
+		cache := filepath.Join(o, "vendor", "dep.example", "q", "mc")
+		goIn(t, o, append(drProxyEnv(dir, cache), "GOFLAGS=-modcacherw -mod=mod"), "mod", "download")
+		t.Setenv("GOMODCACHE", cache)
+		drFromAlone(t, o)
+		drLabel(t, "./vendor/dep.example/q", "./vendor/dep.example/q")
+		drMatched(t, []string{"./vendor/dep.example/q"}, "dep.example/q")
+		drCacheStop(t, []string{"surface", "./vendor/dep.example/q/..."}, "1", "./vendor/dep.example/q/...", "dep.example/q", dep)
+		drCacheStop(t, []string{"surface", "./vendor/..."}, "1", "./vendor/...", "dep.example/q", dep)
+	})
 	t.Run("a-dependency-replaced-by-a-directory", func(t *testing.T) {
 		// dep.example/z is replaced by the directory o/third/z@v1, which
 		// holds the module cache. The pattern matched z's package alone,
@@ -292,42 +386,103 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 }
 
-// TestTheCacheStopsPlaceAmongTheErrors: one case for each pair the proposed
-// order ranks, each beside the run that shows the other error alone.
+// TestTheCacheStopsPlaceAmongTheErrors: one case for each pair the order
+// ranks (the owner's answer Q3 of 2026-12-15), each beside the run that
+// shows the other error alone.
 func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	const r, rDep = "dep.example/r", "dep.example/r v1.0.0"
+	const bPkg, bMod = "dep.example/q/sub", "dep.example/r"
 	// The pattern matched dep.example/r in the cache and nothing else.
 	const above = "../o/.../r@v1.0.0"
 	clean := drVendored(t, "a.example/o")
 	edit := drVendored(t, "a.example/o")
-	moveToModule(t, filepath.Join(edit, "vendor"), "dep.example/q/sub", "dep.example/r", "sub")
+	moveToModule(t, filepath.Join(edit, "vendor"), bPkg, bMod, "sub")
 	cacheOf := func(root string) string { return filepath.Join(filepath.Dir(root), "o", "modcache") }
-	t.Run("an-early-error-comes-first", func(t *testing.T) {
+	t.Run("the-earlier-checks-of-the-target-come-first", func(t *testing.T) {
 		drFrom(t, clean)
 		t.Setenv("GOMODCACHE", cacheOf(clean))
 		drCacheStop(t, []string{"surface", above}, "1", above, r, rDep)
-		// A configuration that cannot be read.
-		got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", above})
-		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
-			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error and not the cache stop", got, stderr)
-		}
-		// A pattern that matches no package, typed after the stopping one.
-		if got := drFail(t, []string{above, "../o/modcache/cache/..."}); !strings.Contains(got, "matches no package") {
-			t.Errorf("stderr\n%s\nwant the zero-match diagnostic and not the cache stop", got)
+		for _, c := range [][2]string{
+			// A reserved name and an unanchored wildcard.
+			{"all", "reserved name"},
+			{"...", "unanchored wildcard"},
+			// A pattern that matches no package (the per-pattern check).
+			{"../o/modcache/cache/...", "matches no package"},
+			// The Go command's own refusal: a directory outside every
+			// member.
+			{"../nowhere", "nowhere"},
+		} {
+			got := drFail(t, []string{above, c[0]})
+			if !strings.Contains(got, c[1]) || strings.Contains(got, "module cache") {
+				t.Errorf("depmag surface %s %s: stderr\n%s\nwant the earlier check's error, holding %s, and not the cache stop", above, c[0], got, c[1])
+			}
 		}
 	})
-	t.Run("B-comes-first", func(t *testing.T) {
+	t.Run("the-vendor-refusal-comes-first", func(t *testing.T) {
+		// A third member's root lies inside member o's vendor directory,
+		// which also holds the module cache: ../o/vendor/... is refused
+		// for the layout (ADR-0012, D4) before the cache stop is reached.
+		// Without that member the same pattern is the cache stop's
+		// (a-pattern-the-vendor-rule-labels).
+		drBuild(t, drLayout{vendor: true, cache: "o/vendor/mc", work: "use ./m\nuse ../o\nuse ../o/vendor/x\n",
+			files: map[string]string{"o/vendor/x/go.mod": "module example.com/x\n\ngo 1.25\n", "o/vendor/x/x.go": "package x\n"}})
+		got := drFail(t, []string{"../o/vendor/..."})
+		if !strings.Contains(got, "target is refused: it lies in a workspace member's vendor directory") {
+			t.Errorf("depmag surface ../o/vendor/...: stderr\n%s\nwant the vendor refusal and not the cache stop", got)
+		}
+	})
+	t.Run("before-an-unreadable-configuration", func(t *testing.T) {
+		drFrom(t, clean)
+		t.Setenv("GOMODCACHE", cacheOf(clean))
+		// The configuration's error alone.
+		got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m"})
+		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error", got, stderr)
+		}
+		drCacheStop(t, []string{"surface", "--config", "./nope.json", above}, "1", above, r, rDep)
+		drCacheStop(t, []string{"surface", "--config", "./nope.json", "./m", above}, "2", above, r, rDep)
+	})
+	t.Run("before-a-configuration-in-the-matched-cached-module", func(t *testing.T) {
+		// Inside the analysis root, from member o. A .depmag.json in the
+		// cached module ./... matched is a configuration candidate (§4.6):
+		// malformed, or in conflict with a second one at o's root, it would
+		// be reported by discovery. The cache stop comes first. Beside it,
+		// ./modcache/..., which names the cache, still reports the broken
+		// configuration.
+		const dep = "dep.example/q v1.0.0"
+		dir := drOwnModule(t, drLayout{})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		inCache := filepath.Join("modcache", "dep.example", "q@v1.0.0", ".depmag.json")
+		writeFiles(t, o, map[string]string{inCache: "{not json\n"})
+		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", "dep.example/q", dep)
+		if got := drFail(t, []string{"./modcache/..."}); !strings.Contains(got, "not a valid configuration") {
+			t.Errorf("depmag surface ./modcache/...: stderr\n%s\nwant the configuration's error", got)
+		}
+		// A valid one there and a second at o's root: a conflict.
+		const cfg = `{"ownership":{}}` + "\n"
+		writeFiles(t, o, map[string]string{inCache: cfg, ".depmag.json": cfg})
+		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", "dep.example/q", dep)
+		if got := drFail(t, []string{".", "./modcache/..."}); !strings.Contains(got, "more than one ownership configuration applies") {
+			t.Errorf("depmag surface . ./modcache/...: stderr\n%s\nwant the conflict", got)
+		}
+	})
+	t.Run("before-B", func(t *testing.T) {
 		drFrom(t, edit)
 		t.Setenv("GOMODCACHE", cacheOf(edit))
-		// On one pattern: ../o/... matched q/sub, which the Go command
-		// places in dep.example/r, and starts above the cache.
-		drOutside(t, []string{"surface", "../o/..."}, "1", "dep.example/q/sub", "dep.example/r")
-		// B on a later-typed pattern, the cache stop on an earlier one: B
-		// and naming take every pattern before the cache stop takes any.
-		drCacheStop(t, []string{"surface", above}, "1", above, r, rDep)
-		drOutside(t, []string{"surface", above, q + "/sub"}, "2", "dep.example/q/sub", "dep.example/r")
-		drOutside(t, []string{"surface", above, q + "/..."}, "2", "dep.example/q/sub", "dep.example/r")
+		// B alone, on a pattern naming one directory and on a `...`
+		// pattern that starts inside the cache.
+		drOutside(t, []string{"surface", q + "/sub"}, "1", bPkg, bMod)
+		drOutside(t, []string{"surface", q + "/..."}, "1", bPkg, bMod)
+		// B on pattern 1 and the cache stop on pattern 2: the cache stop.
+		drCacheStop(t, []string{"surface", q + "/sub", above}, "2", above, r, rDep)
+		drCacheStop(t, []string{"surface", q + "/...", above}, "2", above, r, rDep)
+		// B and the cache stop on one pattern: ../o/... matched q/sub,
+		// which the Go command places in dep.example/r, and starts above
+		// the cache. The cache stop names the first package of a versioned
+		// dependency in byte order, which is not the package B would name.
+		drCacheStop(t, []string{"surface", "../o/..."}, "1", "../o/...", "dep.example", "dep.example v1.0.0")
 	})
 	t.Run("before-a-finding-of-graph-dependent-validation", func(t *testing.T) {
 		const cfg = `{"ownership":{"external":["example.com/m"]}}` + "\n"
@@ -346,7 +501,78 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 		drFrom(t, edit)
 		t.Setenv("GOMODCACHE", cacheOf(edit))
 		// ./m only imports q/sub: B' alone.
-		drListed(t, []string{"surface", "./m"}, "dep.example/q/sub", "dep.example/r")
+		drListed(t, []string{"surface", "./m"}, bPkg, bMod)
 		drCacheStop(t, []string{"surface", "./m", above}, "2", above, r, rDep)
+	})
+	t.Run("a-target-whose-packages-belong-to-no-module", func(t *testing.T) {
+		// A control, not an order case: such a target matched no versioned
+		// module, so it cannot meet the cache stop. From member o, whose
+		// folder holds the cache, §4.3.1's stop is unchanged.
+		dir := drOwnModule(t, drLayout{})
+		drFromAlone(t, filepath.Join(dir, "o"))
+		if got := drFail(t, []string{"errors"}); !strings.Contains(got, "own no module") {
+			t.Errorf("depmag surface errors: stderr\n%s\nwant §4.3.1's stop", got)
+		}
+	})
+}
+
+// TestTheCacheStopsTwoRemedies: the two remedies the fix-it line names, in
+// module mode and in vendor mode, in a module of its own and in a
+// workspace. Each exits 0 and reports dep.example/q as external. Beside
+// them, GOMODCACHE changed alone, with the old cache left inside the
+// scanned folder, is no remedy: the Go command refuses the run.
+func TestTheCacheStopsTwoRemedies(t *testing.T) {
+	const dep = "dep.example/q v1.0.0"
+	const q = "dep.example/q"
+	// moved moves the fixture's own module cache out of the scanned folder
+	// and sets GOMODCACHE to its new location.
+	moved := func(t *testing.T, dir string) {
+		t.Helper()
+		to := filepath.Join(dir, "moved")
+		if err := os.Rename(filepath.Join(dir, "o", "modcache"), to); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GOMODCACHE", to)
+	}
+	// alone sets GOMODCACHE to an empty folder outside the scanned one and
+	// leaves the old cache where it is.
+	alone := func(t *testing.T, dir string) {
+		t.Helper()
+		to := filepath.Join(dir, "elsewhere")
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GOMODCACHE", to)
+	}
+	t.Run("a-module-of-its-own", func(t *testing.T) {
+		dir := drOwnModule(t, drLayout{})
+		drFromAlone(t, filepath.Join(dir, "o"))
+		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", q, dep)
+		drExternal(t, []string{".", "./app/sub"}, q)
+		moved(t, dir)
+		drExternal(t, []string{"./..."}, q)
+	})
+	t.Run("a-vendored-module-of-its-own", func(t *testing.T) {
+		o := drVendoredAlone(t, true)
+		dir := filepath.Dir(o)
+		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", q, dep)
+		drExternal(t, []string{".", "./app/sub"}, q)
+		old := os.Getenv("GOMODCACHE")
+		alone(t, dir)
+		drRefused(t, []string{"./..."}, "outside main module or its selected dependencies")
+		t.Setenv("GOMODCACHE", old)
+		moved(t, dir)
+		drExternal(t, []string{"./..."}, q)
+	})
+	t.Run("workspace-vendor-mode", func(t *testing.T) {
+		dir := drBuild(t, drLayout{vendor: true})
+		drCacheStop(t, []string{"surface", "./m", "../o/..."}, "2", "../o/...", q, dep)
+		drExternal(t, []string{"./m", "../o"}, q)
+		old := os.Getenv("GOMODCACHE")
+		alone(t, dir)
+		drRefused(t, []string{"./m", "../o/..."}, "not one of the workspace modules")
+		t.Setenv("GOMODCACHE", old)
+		moved(t, dir)
+		drExternal(t, []string{"./m", "../o/..."}, q)
 	})
 }

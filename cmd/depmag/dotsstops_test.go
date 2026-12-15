@@ -157,11 +157,16 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		drFrom(t, edit)
 		// The last is a pattern naming one directory, reached through the
 		// module cache.
-		for _, p := range []string{"../o/...", "../o/modcache/...", q + "/...", q + "/sub"} {
+		for _, p := range []string{"../o/modcache/...", q + "/...", q + "/sub"} {
 			drOutside(t, []string{"surface", p}, "1", "dep.example/q/sub", "dep.example/r")
 		}
+		// ../o/... starts above the module cache and matched versioned
+		// dependencies: the cache stop comes before B (the owner's answer
+		// Q3 of 2026-12-15), alone and typed second.
+		drCacheStop(t, []string{"surface", "../o/..."}, "1", "../o/...", "dep.example", "dep.example v1.0.0")
+		drCacheStop(t, []string{"surface", "../o/modcache/dep.example/r@v1.0.0/...", "../o/..."}, "2", "../o/...", "dep.example", "dep.example v1.0.0")
 		// The position counts every typed pattern.
-		drOutside(t, []string{"surface", "../o/modcache/dep.example/r@v1.0.0/...", "../o/..."}, "2", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "../o/modcache/dep.example/r@v1.0.0/...", "../o/modcache/..."}, "2", "dep.example/q/sub", "dep.example/r")
 		drOutside(t, []string{"surface", "./m", "dep.example/r", q + "/sub"}, "3", "dep.example/q/sub", "dep.example/r")
 	})
 	t.Run("EDIT-every-command-and-test-mode", func(t *testing.T) {
@@ -183,8 +188,13 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		// is the first typed pattern's, in each order. EDIT-two-packages
 		// below gives each pattern its own package.
 		drFrom(t, edit)
-		drOutside(t, []string{"surface", "../o/modcache/...", "../o/..."}, "1", "dep.example/q/sub", "dep.example/r")
-		drOutside(t, []string{"surface", "../o/...", "../o/modcache/..."}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", "../o/modcache/...", q + "/..."}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", q + "/...", "../o/modcache/..."}, "1", "dep.example/q/sub", "dep.example/r")
+		// With ../o/..., which starts above the module cache, the cache
+		// stop comes before B in each order (the owner's answer Q3 of
+		// 2026-12-15) and names its own pattern's position.
+		drCacheStop(t, []string{"surface", "../o/modcache/...", "../o/..."}, "2", "../o/...", "dep.example", "dep.example v1.0.0")
+		drCacheStop(t, []string{"surface", "../o/...", "../o/modcache/..."}, "1", "../o/...", "dep.example", "dep.example v1.0.0")
 	})
 	t.Run("EDIT-nearest-patterns-that-do-not-stop", func(t *testing.T) {
 		// On the same layout, a pattern that matched none of the packages

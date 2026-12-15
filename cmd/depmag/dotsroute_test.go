@@ -17,12 +17,17 @@ import (
 // root that the vendor rule does not label. The folder where the pattern
 // starts is the directory before its first element containing `...`.
 //
-//  1. Where exactly one package the pattern matched itself has that folder
-//     as its directory, that package names the pattern, by its import path
-//     as the Go command reports it (the owner's decisions of 2026-12-12).
-//     For a pattern ending in a whole "/...", it does so only where every
-//     other package the pattern matched in the same module has that import
-//     path or one below it; otherwise there is no reliable starting package.
+//  1. Only where the pattern's text after that folder is exactly `...`
+//     (the owner's answer Q4 of 2026-12-15: "Use the starting-package step
+//     only for exact folder/..."): where exactly one package the pattern
+//     matched itself has that folder as its directory, that package names
+//     the pattern, by its import path as the Go command reports it (the
+//     owner's decisions of 2026-12-12). It does so only where every other
+//     package the pattern matched itself, copies built for a test apart,
+//     that the Go command places in that package's module has that import
+//     path or one below it, the standard library's packages counting as
+//     one group; otherwise there is no reliable starting package. Every
+//     other `...` pattern goes to step 2.
 //  2. Otherwise, among the reported module folders of the matched packages'
 //     modules, and the standard library's source folder, that hold the
 //     start folder under the Go command's four comparisons in the Go
@@ -1206,8 +1211,8 @@ func drTwoFolders(t *testing.T, c drTwo) {
 // b.example/y, whose folder is nearer.
 //
 // These layouts do not test the folder rule's choice among several folders,
-// and a.example/x also sorts first in byte order: that step 1 decides before
-// that choice is the code round's unit test (ADR-0013).
+// and a.example/x also sorts first in byte order: NEST2, NEST2T and STEP1Z
+// below pin that choice and step 1 deciding before it.
 func TestTheStartFoldersOwnPackageNamesThePattern(t *testing.T) {
 	for _, vendor := range []bool{false, true} {
 		for _, c := range drTwos {
@@ -1361,13 +1366,41 @@ func TestWhereNoStartingPackageIsReliableAFolderOrTheMemberNames(t *testing.T) {
 			// The pattern naming the start folder as one directory keeps
 			// the import path the Go command gives its package.
 			drLabel(t, "../o/t/q@1/k/c", "module:ex.example/q/k:c")
-			// The safeguard is for a whole "/..." only. x... matches
-			// q/k/c/x alone, the one record that leads to the start folder,
-			// and is named by it: the limit the owner's choice states.
-			drLabel(t, "../o/t/q@1/k/c/x...", "module:ex.example/q/k:c/x/x...")
+			// Step 1 is for exact folder/... only (the owner's answer Q4
+			// of 2026-12-15: "Other wildcards go to D14, then the
+			// workspace member"). Each pattern below matched q/k/c/x, the
+			// record that leads back to the start folder, and is not named
+			// by it; no reported module folder holds the start folder, so
+			// the member names each.
+			for _, rest := range []string{"x...", ".../...", "x.../..."} {
+				drLabel(t, "../o/t/q@1/k/c/"+rest, "module:example.com/o:t/q@1/k/c/"+rest)
+			}
 			drMatched(t, []string{"../o/t/q@1/k/c/x..."}, "ex.example/q/k/c/x")
+			drMatched(t, []string{"../o/t/q@1/k/c/.../..."}, "ex.example/q/k/c/x", "ex.example/q/k/c/y")
 		})
 	}
+	// NEST3-below: the safeguard's "or one below it". ex.example/q/k/c is a
+	// third replacement, at o/d, so the package at the start folder is in
+	// another module than q/k/c/x, whose reported folder is the link back
+	// to the start folder. The one other match in x's module, q/k/c/x/z,
+	// lies below x: x is a reliable starting package and names the pattern.
+	// A safeguard that rejected every other match in the module would give
+	// the member's form.
+	t.Run("NEST3-below", func(t *testing.T) {
+		drNested(t, false, [][2]string{{"ex.example/q", "o/t/q@1"}, {"ex.example/q/k", "o/n@2"}, {"ex.example/q/k/c", "o/d"}},
+			[]string{"ex.example/q"},
+			[][2]string{{"o/n@2/c/x", "../../t/q@1/k/c"}, {"o/t/q@1/k/c/z", "../../../../zreal"}},
+			map[string]string{
+				"o/t/q@1/go.mod": "module ex.example/q\n\ngo 1.25\n", "o/t/q@1/q.go": "package q\n",
+				"o/t/q@1/k/go.mod": "module ex.example/q/k\n\ngo 1.25\n",
+				"o/t/q@1/k/c/c.go": "package c\n", "o/t/q@1/k/c/x/x.go": "package x\n",
+				"o/t/q@1/k/c/x/z/z.go": "package z\n", "o/zreal/z.go": "package z\n",
+				"o/n@2/go.mod": "module ex.example/q/k\n\ngo 1.25\n",
+				"o/d/go.mod":   "module ex.example/q/k/c\n\ngo 1.25\n", "o/d/c.go": "package c\n",
+			})
+		drLabel(t, "../o/t/q@1/k/c/...", "module:ex.example/q/k:c/x/...")
+		drMatched(t, []string{"../o/t/q@1/k/c/..."}, "ex.example/q/k/c", "ex.example/q/k/c/x", "ex.example/q/k/c/x/z")
+	})
 	// FORK. ex.example/q is replaced by o/third/q@1, whose folder k holds a
 	// go.mod, and ex.example/q/k by another directory, o/other/k@2. The
 	// pattern into the first k matches the packages of the second, whose
@@ -1441,8 +1474,8 @@ func TestWhereNoStartingPackageIsReliableAFolderOrTheMemberNames(t *testing.T) {
 	// start folder once links are resolved, and b.example/y/v/w/p, which the
 	// Go command places in module b.example. x's package is the one
 	// candidate, and no other match is in its module: it names the pattern,
-	// although x's module path sorts after b.example and x's folder is not
-	// the nearest.
+	// although under the folder rule b.example's folder and x's both hold
+	// the start folder three elements above it, and b.example sorts first.
 	t.Run("STEP1Z", func(t *testing.T) {
 		drNested(t, false, [][2]string{{"b.example", "o/t"}, {"b.example/x", "o/t/x@1"}, {"b.example/y", "o/t/b@2"}},
 			[]string{"b.example/x"}, [][2]string{{"o/t/b@2/v/w", "../../x@1/a/real/vendor"}}, map[string]string{
