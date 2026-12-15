@@ -41,7 +41,8 @@ import (
 // The branch's base is main, whose code has no such stop: until the code
 // round each stop asserted here fails. Inside the analysis root main exits 0
 // and counts the dependency as the project's own code; outside it main
-// fails with an internal invariant (measured, ADR-0013).
+// fails with an internal invariant, exits 0 with a label, or gives B, by
+// the layout (measured, ADR-0013, "The defect at main").
 
 // drCacheSaid is the cache stop's draft message for typed pattern n, as
 // typed and quoted, the package named and its module and version, with the
@@ -210,6 +211,26 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		drCacheStop(t, []string{"surface", "../o/.../sub", "../o/..."}, "1", "../o/.../sub", sub, dep)
 		drCacheStop(t, []string{"surface", "../o/...", "../o/.../sub"}, "1", "../o/...", q, dep)
 		drCacheStop(t, []string{"surface", "./m", "../o/modcache/...", "../o/..."}, "3", "../o/...", q, dep)
+		// The position counts every typed pattern, an import path
+		// included (the review of round 6).
+		drCacheStop(t, []string{"surface", "example.com/m", "../o/..."}, "2", "../o/...", q, dep)
+	})
+	t.Run("the-go-commands-default-cache", func(t *testing.T) {
+		// GOMODCACHE is not set: the cache is the Go command's default,
+		// GOPATH's pkg/mod, here a GOPATH inside the fixture. The stop
+		// reads the cache the Go command reports, not the variable. At
+		// main: exit 0 with dep.example/q first-party (measured).
+		dir := drOwnModule(t, drLayout{cache: "o/gp/pkg/mod"})
+		drFromAlone(t, filepath.Join(dir, "o"))
+		t.Setenv("GOMODCACHE", "")
+		t.Setenv("GOPATH", filepath.Join(dir, "o", "gp"))
+		got, out, stderr := drRuns([]string{"surface", "./..."})
+		if got != exitError || out != "" {
+			t.Errorf("depmag surface ./...: exit %d, %d bytes on stdout, want exit %d and none", got, len(out), exitError)
+		}
+		if want := drCacheSaid("1", "./...", filepath.Join(dir, "o", "gp", "pkg", "mod"), q, dep); stderr != want {
+			t.Errorf("depmag surface ./...: stderr\n%q\nwant\n%q", stderr, want)
+		}
 	})
 	t.Run("vendor-mode-inside-the-analysis-root", func(t *testing.T) {
 		// The Go command reports q's packages in o/vendor, with no folder
@@ -402,6 +423,7 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 	t.Run("the-earlier-checks-of-the-target-come-first", func(t *testing.T) {
 		drFrom(t, clean)
 		t.Setenv("GOMODCACHE", cacheOf(clean))
+		writeFiles(t, filepath.Dir(clean), map[string]string{"elsewhere/e.go": "package e\n"})
 		drCacheStop(t, []string{"surface", above}, "1", above, r, rDep)
 		for _, c := range [][2]string{
 			// A reserved name and an unanchored wildcard.
@@ -409,9 +431,11 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 			{"...", "unanchored wildcard"},
 			// A pattern that matches no package (the per-pattern check).
 			{"../o/modcache/cache/...", "matches no package"},
-			// The Go command's own refusal: a directory outside every
-			// member.
-			{"../nowhere", "nowhere"},
+			// The same check for a folder that does not exist.
+			{"../nowhere", "matches no package"},
+			// The Go command's own refusal: a folder that exists outside
+			// every member.
+			{"../elsewhere/...", "directory prefix ../elsewhere does not contain modules listed in go.work"},
 		} {
 			got := drFail(t, []string{above, c[0]})
 			if !strings.Contains(got, c[1]) || strings.Contains(got, "module cache") {
@@ -428,7 +452,7 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 		drBuild(t, drLayout{vendor: true, cache: "o/vendor/mc", work: "use ./m\nuse ../o\nuse ../o/vendor/x\n",
 			files: map[string]string{"o/vendor/x/go.mod": "module example.com/x\n\ngo 1.25\n", "o/vendor/x/x.go": "package x\n"}})
 		got := drFail(t, []string{"../o/vendor/..."})
-		if !strings.Contains(got, "target is refused: it lies in a workspace member's vendor directory") {
+		if !strings.Contains(got, "target is refused: it lies in a workspace member's vendor directory") || strings.Contains(got, "module cache") {
 			t.Errorf("depmag surface ../o/vendor/...: stderr\n%s\nwant the vendor refusal and not the cache stop", got)
 		}
 	})

@@ -438,8 +438,10 @@ it, taken with the directory the pattern was typed in.
      command lets only a trailing `/...` match the start folder's own
      directory. For every other wildcard a package whose folder is the
      start folder can only be one the Go command found below the start
-     folder and reports through a link that leads back to it, which is the
-     case the safeguard rejects.
+     folder and reports through a link that leads back to it. By Q4 such
+     a pattern never takes step 1; for `folder/...` the safeguard accepts
+     a link-back package only where its import path is the candidate's or
+     below it (NEST3-below).
    - The listing identifies the start folder's own package where there is
      a candidate and the safeguard does not reject it. It gives **no
      reliable unique answer** where no counting record's folder is the
@@ -785,7 +787,6 @@ stop asserted at the previous draft (relayed).
   and with two. The rows are in the same table.
 
 ### The stops
-### The stops
 
 Each is exit 2 with nothing on standard output and no result.
 
@@ -885,7 +886,10 @@ module of its own and in workspace vendor mode:
   to its new location, then `./...` (`./m ../o/...` in the workspace)
   exits 0 and lists `dep.example/q` with class `external`;
 - GOMODCACHE set to another folder while the old cache stays inside the
-  scanned folder is no remedy: the Go command refuses the run, exit 2. In
+  scanned folder is no remedy in the two vendor-mode layouts, the ones
+  tested for it: the Go command refuses the run, exit 2. (In the module
+  of its own it is refused too, by the fixture review of round 6,
+  relayed and not pinned.) In
   the vendored module of its own: "pattern ./...: directory
   modcache/dep.example/q@v1.0.0 outside main module or its selected
   dependencies". In workspace vendor mode: "directory
@@ -1042,9 +1046,11 @@ or by the tests of B and B′, with the run that shows the other error
 alone beside it:
 
 - a reserved name (`all`), an unanchored wildcard (`...`), a pattern that
-  matches no package and a directory the Go command refuses, each typed
-  after a pattern that meets the cache stop, give the earlier check's
-  error; so does the Go command's refusal of an unused cached version
+  matches no package, a folder that does not exist (`../nowhere`,
+  DepMag's zero-match too) and a folder outside every member that the Go
+  command refuses (`../elsewhere/...`, "directory prefix ../elsewhere does
+  not contain modules listed in go.work"), each typed after a pattern that
+  meets the cache stop, give the earlier check's error; so does the Go command's refusal of an unused cached version
   (STALE);
 - the vendor refusal comes first: with a third member's root inside
   member `o`'s vendor directory, which also holds the cache,
@@ -1219,12 +1225,23 @@ The answers are quoted with the rulings. What each settles here:
 
 - The cache stop's message with its fix-it line, in "Messages".
 - The hashed proposed text as revised.
-- One consequence the answers do not speak of, stated so that it is seen
-  and not chosen here: `./vendor/...` stops where the module cache lies
-  below `vendor/` ("The cache stop", above). It follows from the owner's
-  words of 2026-12-13, "every filesystem pattern containing ...", read
-  with both conditions; the nearest case that stays allowed by those
-  words is a pattern whose start folder is the cache or lies inside it.
+- One consequence the answers do not speak of: `./vendor/...` stops where
+  the module cache lies below `vendor/` ("The cache stop", above). It
+  follows from the owner's words of 2026-12-13, "every filesystem pattern
+  containing ...", read with both conditions; the nearest case that stays
+  allowed by those words is a pattern whose start folder is the cache or
+  lies inside it. The hashed text states it as the rule (S9 and S12 with
+  no exception, S21's last sentence) and two assertions pin it
+  (`one-directory-that-holds-the-cache`), so approving the hash approves
+  it. Against it (the semantic review of round 6, relayed): in vendor
+  mode the packages `./vendor/...` matched there are the vendored ones,
+  the same as with the cache beside `vendor/`, so the cache adds no
+  package and the run stops for where the cache lies alone; S9's "without
+  the pattern naming it" does not describe that run; and Accepted
+  ADR-0003:570-576 gives "the legitimate case of a repository auditing
+  its own vendored tree" as a reason not to refuse `./vendor/...`. An
+  exception for it would be a product choice, which this candidate does
+  not make.
 
 ## Two recommendations of a checker, and what this record does with each
 
@@ -1279,10 +1296,10 @@ Measured at this candidate's tip by running the added and changed tests on
 main's code (the candidate changes no product code, so its tree runs
 main's code): one run of `go test -v` over the 23 top-level tests named in
 "The tests this candidate adds", go1.27.1 on macOS. 18 failed and 5
-passed. They have 133 leaf cases (a test or subtest with no subtest of its
-own): 90 failed and 43 passed. A leaf's result counts the assertions a
+passed. They have 134 leaf cases (a test or subtest with no subtest of its
+own): 91 failed and 43 passed. A leaf's result counts the assertions a
 parent test makes outside its subtests with the parent, not as leaves.
-Failed runs, 290, by what main does; a failed run is one invocation of
+Failed runs, 292, by what main does; a failed run is one invocation of
 the CLI whose exit status, output or message is not what the test
 expects:
 
@@ -1291,10 +1308,10 @@ expects:
 | Internal invariant, "a matched package's directory is not below the pattern's" | a label, or the packages a pattern matched | 113 |
 | The same invariant | stop B | 15 |
 | The same invariant | the cache stop | 18 |
-| Internal invariant, "a matched package's import path is shorter than its directory" | the cache stop | 44 |
+| Internal invariant, "a matched package's import path is shorter than its directory" | the cache stop | 45 |
 | False stop, "DepMag cannot label it and stops", which says that the import path of the directory the pattern starts in is not within a module's path | a label | 9 |
 | Wrong label, exit 0, naming a module whose folder does not hold the start folder, as `module:dep.example/q:...` for `../o/modcache/...` | another label | 30 |
-| Exit 0 with a result | the cache stop: inside the analysis root, in vendor mode, on a pattern the vendor rule labels, and on `./vendor/...` above the cache | 20 |
+| Exit 0 with a result | the cache stop: inside the analysis root, the Go command's default cache included; in vendor mode; in MCA, outside the root in module mode; on a pattern the vendor rule labels; and on `./vendor/...` above the cache | 21 |
 | Exit 0 with a result | B on a `...` pattern, or B′ | 16 |
 | A configuration's error: an unreadable `--config`, or a malformed or conflicting `.depmag.json` in the matched cached module | the cache stop first | 4 |
 | The subject's error of `impact` or `who` | B′ first (2), the cache stop first (1) | 3 |
@@ -1543,7 +1560,7 @@ through symbolic links:" **with:**
 applied after resolution and not by the two stages below:" **to** "and each
 is recorded by a label, however far its rendering climbs." **with:**
 
-> Those two are among the grounds on which DepMag itself refuses a target,
+> The two stages are among the grounds on which DepMag itself refuses a target,
 > each exit 2 with no result. The grounds are: a reserved name, and an
 > unanchored pattern, by the two stages below; a pattern that matches no
 > package, checked for each pattern (§4.3.1); a target whose matched
@@ -1698,12 +1715,15 @@ For ADR-0011:
 > rule. "A
 > directory pattern matches within one module" does not hold for a `...`
 > pattern: the Go command matches packages of several modules where a
-> replacement's folder, a nested module without a go.mod or a module cache
-> lies below the starting folder. R2's "No refusal of DepMag's own for an
-> outside target, but one" becomes: ADR-0012's refusal, and the three
-> stops of ADR-0013, two for the module the Go command places a package
-> in and one for a `...` pattern that starts above the module cache; no
-> pattern is refused merely for lying outside the analysis root. "No
+> module cache that holds a module's files without a `go.mod` lies below
+> the starting folder. R2's "No refusal of
+> DepMag's own for an outside target, but one" becomes: ADR-0012's
+> refusal, and the two refusals of a target that ADR-0013 adds to §2.1's
+> list, one for the module the Go command places a matched package in and
+> one for a `...` pattern that starts above the module cache; ADR-0013's
+> check of every listed package is a check on the collected build and not
+> a refusal of a target; no pattern is refused merely for lying outside
+> the analysis root. "No
 > `std:` label ends in
 > `...`" does not hold where `GOROOT` lies inside a workspace member.
 
@@ -2140,12 +2160,11 @@ which need product code: B′ once over two successful listings that differ;
 an error met only in the second collection of `--tests=only`; the guard's
 message, that it claims no change, and B before it on one pattern; `std`
 counted in D14's byte-order tie; the safeguard rejecting a
-standard-library candidate; the cache stop where the Go command's default
-module cache is in use and GOMODCACHE is not set, which no test may read
-(every test here sets the variable, so a test cannot tell an
-implementation that reads the variable from one that asks the Go
-command); the cache stop's comparison where only one of the two paths
-resolves; and the cache stop beside a listing with two records under one
+standard-library candidate; that the cache stop's message quotes the
+typed pattern as `strconv.Quote` does, which no pattern the tests type
+tells apart from plain quotation marks; the cache stop's comparison where
+only one of the two paths resolves; and the cache stop beside a listing
+with two records under one
 ID (D60).
 
 The module-mode runs made in member `o` set `GOWORK=off`, so that no
@@ -2189,9 +2208,20 @@ the safeguard (measured, above). The 32 assertions of the rows from MC's
 first to EDITP are the ones the cache stop changed from a label to the
 stop. The answers of 2026-12-15 change ten assertions, in the rows
 from "an unreadable `--config`" on, and the message in every assertion of
-the cache stop. No expectation was changed toward what main does: each
-changed assertion fails at main before and after (measured for the eight
-of Q3 and the two of Q4 in the runs of "The defect at main").
+the cache stop. No expectation was changed toward what main does. Nine of
+the ten failed at main before and fail after; the tenth, the unreadable
+`--config`, passed at main before, where main reports the configuration's
+error, and fails now, by Q3's words (measured by the fixture review of
+round 6 at `7eec8b6`, relayed; the nine measured in the runs of "The
+defect at main").
+
+The Go command's default cache is pinned by
+`…ThatMatchedADependencyStops/the-go-commands-default-cache`: GOMODCACHE
+is empty and GOPATH lies inside the fixture, so the cache the Go command
+reports is `o/gp/pkg/mod` and no real cache is read (a layout the
+semantic review of round 6 measured). The position among typed patterns
+counts an import-path pattern too (`example.com/m ../o/...`, position
+2, in `outside-the-analysis-root`).
 
 Not carried from the earlier candidates' tests: everything for the deferred
 checks (the vendor comparison, `--check-dependency-edits`, `go mod verify`,
