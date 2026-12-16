@@ -102,16 +102,35 @@ func drVendoredCacheAt(t *testing.T, l drLayout, rel string) string {
 
 // drCacheStop asserts that depmag with args stops with exactly the cache
 // stop's message, exit 2 with nothing on standard output. The cache named is
-// GOMODCACHE as the test set it.
+// GOMODCACHE as the test set it, which is a cleaned absolute path in every
+// test that calls this.
 func drCacheStop(t *testing.T, args []string, n, pattern, pkg, dep string) {
+	t.Helper()
+	drCacheStopNaming(t, args, n, pattern, os.Getenv("GOMODCACHE"), pkg, dep)
+}
+
+// drCacheStopNaming is drCacheStop with the module cache's path given: the
+// path the message names is GOMODCACHE cleaned by text as the Go command
+// cleans it (the owner's decisions 18 and 21 of 2026-12-16), which a test
+// that sets an uncleaned or a relative GOMODCACHE states itself.
+func drCacheStopNaming(t *testing.T, args []string, n, pattern, cache, pkg, dep string) {
 	t.Helper()
 	got, out, stderr := drRuns(args)
 	if got != exitError || out != "" {
 		t.Errorf("depmag %q: exit %d, %d bytes on stdout, want exit %d and none", args, got, len(out), exitError)
 	}
-	if want := drCacheSaid(n, pattern, os.Getenv("GOMODCACHE"), pkg, dep); stderr != want {
+	if want := drCacheSaid(n, pattern, cache, pkg, dep); stderr != want {
 		t.Errorf("depmag %q: stderr\n%q\nwant\n%q", args, stderr, want)
 	}
+}
+
+// drTestsOnlySaid is a failure of the load without tests that --tests=only
+// takes, as main reports it (internal/collect/reported.go): said, a whole
+// message of DepMag's, follows the load's own words.
+func drTestsOnlySaid(said string) string {
+	return "depmag: --tests=only reports the surface this target reaches only because tests are enabled, " +
+		"which needs the same target loaded without its tests, and that load failed: " +
+		strings.TrimPrefix(said, "depmag: ")
 }
 
 // drProxyEnv is the environment of a Go command that fills a module cache
@@ -542,6 +561,133 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		}
 		drCacheStop(t, []string{"surface", "--allow-download", "./..."}, "1", "./...", q, dep)
 	})
+	t.Run("a-cache-path-the-go-command-cleans", func(t *testing.T) {
+		// The module cache's path is GOMODCACHE cleaned by text, as the
+		// Go command cleans it, before any link is followed (the
+		// owner's decision 18 of 2026-12-16), and the message names
+		// that path (decision 21). The Go command read the cache at
+		// o/modcache in each leaf and ./... matched q in it; at main
+		// each exits 0 with dep.example/q first-party (measured).
+		build := func(t *testing.T) (string, string) {
+			dir := drOwnModule(t, drLayout{})
+			o := filepath.Join(dir, "o")
+			drFromAlone(t, o)
+			return dir, o
+		}
+		for _, beside := range []bool{false, true} {
+			name := "dot-dot-after-a-link-with-nothing-beside-its-target"
+			if beside {
+				name = "dot-dot-after-a-link-with-a-folder-beside-its-target"
+			}
+			t.Run(name, func(t *testing.T) {
+				// o/lnk leads to far/a/b, and GOMODCACHE is the string
+				// <o>/lnk/../modcache, not cleaned. Followed through the
+				// link it names far/a/modcache, which does not exist in
+				// the first leaf and is an empty folder in the second.
+				dir, o := build(t)
+				if err := os.MkdirAll(filepath.Join(dir, "far", "a", "b"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Join(dir, "far", "a", "b"), filepath.Join(o, "lnk")); err != nil {
+					t.Skip("cannot create a symlink here:", err)
+				}
+				if beside {
+					if err := os.MkdirAll(filepath.Join(dir, "far", "a", "modcache"), 0o755); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Setenv("GOMODCACHE", o+"/lnk/../modcache")
+				drCacheStopNaming(t, []string{"surface", "./..."}, "1", "./...", filepath.Join(o, "modcache"), q, dep)
+			})
+		}
+		t.Run("a-trailing-slash", func(t *testing.T) {
+			_, o := build(t)
+			t.Setenv("GOMODCACHE", filepath.Join(o, "modcache")+"/")
+			drCacheStopNaming(t, []string{"surface", "./..."}, "1", "./...", filepath.Join(o, "modcache"), q, dep)
+		})
+	})
+	t.Run("vendor-mode-a-relative-cache-path", func(t *testing.T) {
+		// GOMODCACHE is the relative path vendor/mc, which the Go
+		// command accepts in vendor mode and reads from the folder it
+		// ran in: a relative path counts from there (decision 18), so
+		// the cache is o/vendor/mc, as in
+		// vendor-mode-a-narrower-wildcard-beside-the-cache, and
+		// ./vendor/dep... stops, the message naming the cleaned
+		// absolute path. At main it exits 0 with dep.example/q
+		// first-party. ./vendor/m.../sub the Go command refuses with
+		// this spelling, and the refusal is passed on, at main too
+		// (both measured).
+		dir := drVendoredCacheAt(t, drLayout{}, "vendor/mc")
+		t.Setenv("GOMODCACHE", "vendor/mc")
+		drCacheStopNaming(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...",
+			filepath.Join(dir, "o", "vendor", "mc"), q, dep)
+		drRefused(t, []string{"./vendor/m.../sub"}, "outside main module or its selected dependencies")
+	})
+	t.Run("vendor-mode-a-cache-path-that-does-not-resolve-for-another-reason", func(t *testing.T) {
+		// The module cache's path lies below vendor/ and cannot be
+		// resolved, for a reason that does not confirm the cache
+		// absent: the cleaned paths are then compared as written (the
+		// owner's decisions 15 and 19 of 2026-12-16), o/vendor holds
+		// the cache's path and ./vendor/dep..., which matched the
+		// vendored q and q/sub and is not exempt, stops. At main each
+		// exits 0 with dep.example/q first-party (measured).
+		t.Run("a-loop-of-links", func(t *testing.T) {
+			dir := drVendoredCacheAt(t, drLayout{}, "")
+			vendor := filepath.Join(dir, "o", "vendor")
+			if err := os.Symlink(filepath.Join(vendor, "_b"), filepath.Join(vendor, "_a")); err != nil {
+				t.Skip("cannot create a symlink here:", err)
+			}
+			if err := os.Symlink(filepath.Join(vendor, "_a"), filepath.Join(vendor, "_b")); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GOMODCACHE", filepath.Join(vendor, "_a", "cache"))
+			drCacheStop(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...", q, dep)
+		})
+		t.Run("a-folder-without-permission", func(t *testing.T) {
+			dir := drVendoredCacheAt(t, drLayout{}, "")
+			locked := filepath.Join(dir, "o", "vendor", "_locked")
+			cache := filepath.Join(locked, "cache")
+			if err := os.MkdirAll(cache, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(locked, 0o755) })
+			if _, err := os.Lstat(cache); !os.IsPermission(err) {
+				t.Skipf("a folder of mode 000 does not deny this user the path below it (%v), as when the tests run as root", err)
+			}
+			t.Setenv("GOMODCACHE", cache)
+			drCacheStop(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...", q, dep)
+		})
+	})
+	t.Run("a-first-download-with-tests-only", func(t *testing.T) {
+		// As a-first-download-into-an-empty-cache, with --tests=only,
+		// which takes two listings. The first, with tests, creates
+		// o/newcache and fills it, and ./... matched o's packages
+		// alone in it; the second, without tests, finds q in the cache
+		// and ./... matched it. The check follows each listing (the
+		// owner's decision 20 of 2026-12-16), so the second stops the
+		// run, through that load's own words. At main the run exits 0
+		// with a report (measured).
+		dir := drOwnModule(t, drLayout{cache: "gmc"})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		cache := filepath.Join(o, "newcache")
+		if _, err := os.Lstat(cache); !os.IsNotExist(err) {
+			t.Fatalf("the cache %s is to be absent before the run: %v", cache, err)
+		}
+		t.Setenv("GOMODCACHE", cache)
+		t.Setenv("GOPROXY", "file://"+filepath.ToSlash(filepath.Join(filepath.Dir(dir), "proxy")))
+		args := []string{"surface", "--allow-download", "--tests=only", "./..."}
+		got, out, stderr := drRuns(args)
+		if got != exitError || out != "" {
+			t.Errorf("depmag %q: exit %d, %d bytes on stdout, want exit %d and none", args, got, len(out), exitError)
+		}
+		if want := drTestsOnlySaid(drCacheSaid("1", "./...", cache, q, dep)); stderr != want {
+			t.Errorf("depmag %q: stderr\n%q\nwant\n%q", args, stderr, want)
+		}
+	})
 }
 
 // TestTheCacheStopDoesNotReachItsNearestCases: beside each stop, the nearest
@@ -834,8 +980,9 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	t.Run("vendor-mode-a-module-cache-that-does-not-exist", func(t *testing.T) {
 		// GOMODCACHE names a folder below vendor/ that does not exist,
 		// or a link below vendor/ to a folder that does not exist, the
-		// link's target being a path inside o, so that the link's text
-		// alone does not put the cache apart from the start folder.
+		// link's target being a path below vendor/ too, so that neither
+		// the link nor its text puts the cache apart from the start
+		// folder.
 		// ./vendor/dep... matched the vendored q and q/sub, and its text
 		// after the start folder is not exactly `...`; as written the
 		// start folder holds the cache's path. A module cache that is
@@ -852,7 +999,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			cache := filepath.Join(dir, "o", "vendor", "nocache")
 			if linked {
 				cache = filepath.Join(dir, "o", "vendor", "cache-link")
-				if err := os.Symlink(filepath.Join(dir, "o", "nowhere"), cache); err != nil {
+				if err := os.Symlink(filepath.Join(dir, "o", "vendor", "nowhere"), cache); err != nil {
 					t.Skip("cannot create a symlink here:", err)
 				}
 			}
@@ -862,6 +1009,83 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 				t.Errorf("the cache %s is to be absent after the run: %v", cache, err)
 			}
 		}
+	})
+	t.Run("vendor-mode-a-module-cache-path-that-is-no-folder", func(t *testing.T) {
+		// GOMODCACHE names a regular file below vendor/, or a path
+		// through one. The Go command accepts each in vendor mode and
+		// lists the vendored q and q/sub for ./vendor/dep... There is
+		// definitely no cache folder, so the cache is confirmed absent
+		// and the run is not stopped (the owner's decision 19 of
+		// 2026-12-16). Both results are main's (measured).
+		both := []string{"dep.example/q", "dep.example/q/sub"}
+		first := []string{"dep.example/q"}
+		for _, through := range []bool{false, true} {
+			dir := drVendoredCacheAt(t, drLayout{}, "")
+			cache := filepath.Join(dir, "o", "vendor", "afile")
+			if err := os.WriteFile(cache, []byte("not a folder\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if through {
+				cache = filepath.Join(cache, "cache")
+			}
+			t.Setenv("GOMODCACHE", cache)
+			drFirstParty(t, []string{"./vendor/dep..."}, both, first)
+		}
+	})
+	t.Run("vendor-mode-a-chain-of-links-that-ends-outside-the-start-folder", func(t *testing.T) {
+		// GOMODCACHE lies below vendor/ as written, through a chain of
+		// forty links that ends in a folder outside o. The operating
+		// system refuses to open the path for its number of links; S9
+		// resolves a path link by link, reaches the folder outside, and
+		// compares the resolved paths: the start folder does not hold
+		// the cache and the run is not stopped (the owner's decisions
+		// 12 and 19 of 2026-12-16). A check by one lookup of the whole
+		// path would take the cautious comparison and stop. The result
+		// is main's (measured). Beside it, a loop of links stops:
+		// vendor-mode-a-cache-path-that-does-not-resolve-for-another-reason.
+		dir := drVendoredCacheAt(t, drLayout{}, "")
+		vendor := filepath.Join(dir, "o", "vendor")
+		outside := filepath.Join(dir, "outside")
+		if err := os.MkdirAll(filepath.Join(outside, "cache"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		previous := outside
+		for i := 39; i >= 0; i-- {
+			link := filepath.Join(vendor, "_c"+string(rune('a'+i/26))+string(rune('a'+i%26)))
+			if err := os.Symlink(previous, link); err != nil {
+				t.Skip("cannot create a symlink here:", err)
+			}
+			previous = link
+		}
+		cache := filepath.Join(previous, "cache")
+		if _, err := os.Stat(cache); err == nil {
+			t.Skip("the operating system opens a path through forty links here, so the two ways of resolving it agree")
+		}
+		t.Setenv("GOMODCACHE", cache)
+		drFirstParty(t, []string{"./vendor/dep..."}, []string{"dep.example/q", "dep.example/q/sub"}, []string{"dep.example/q"})
+	})
+	t.Run("a-cache-path-the-go-command-refuses", func(t *testing.T) {
+		// Two spellings of GOMODCACHE the Go command refuses, whose
+		// refusal is passed on as main passes it on (measured; the
+		// owner's decision 18 of 2026-12-16): a relative path in module
+		// mode, and the cache's own folder in another letter case,
+		// where the file system folds case.
+		dir := drOwnModule(t, drLayout{})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		t.Setenv("GOMODCACHE", "modcache")
+		drRefused(t, []string{"./..."}, "GOMODCACHE entry is relative; must be absolute path")
+		upper := filepath.Join(o, "MODCACHE")
+		a, err := os.Stat(filepath.Join(o, "modcache"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.Stat(upper); err != nil || !os.SameFile(a, b) {
+			t.Logf("o/MODCACHE and o/modcache are not one folder here (%v): the letter-case spelling is not run", err)
+			return
+		}
+		t.Setenv("GOMODCACHE", upper)
+		drRefused(t, []string{"./..."}, "outside main module or its selected dependencies")
 	})
 	t.Run("workspace-vendor-mode-the-vendor-directory-beside-go-work", func(t *testing.T) {
 		// The workspace directory is itself a member, vendored, with the
