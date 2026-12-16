@@ -833,7 +833,9 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 	t.Run("vendor-mode-a-module-cache-that-does-not-exist", func(t *testing.T) {
 		// GOMODCACHE names a folder below vendor/ that does not exist,
-		// or a link below vendor/ to a folder that does not exist.
+		// or a link below vendor/ to a folder that does not exist, the
+		// link's target being a path inside o, so that the link's text
+		// alone does not put the cache apart from the start folder.
 		// ./vendor/dep... matched the vendored q and q/sub, and its text
 		// after the start folder is not exactly `...`; as written the
 		// start folder holds the cache's path. A module cache that is
@@ -850,7 +852,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			cache := filepath.Join(dir, "o", "vendor", "nocache")
 			if linked {
 				cache = filepath.Join(dir, "o", "vendor", "cache-link")
-				if err := os.Symlink(filepath.Join(dir, "nowhere"), cache); err != nil {
+				if err := os.Symlink(filepath.Join(dir, "o", "nowhere"), cache); err != nil {
 					t.Skip("cannot create a symlink here:", err)
 				}
 			}
