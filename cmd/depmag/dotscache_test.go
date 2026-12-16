@@ -16,8 +16,8 @@ import (
 // the owner's decision 5 of 2026-12-16, and this file states no condition
 // of its own: a comment here says what a layout holds and what S9 gives
 // for it. S9 rests on the owner's decision of 2026-12-13, the answers Q2
-// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 7, 8 and 10 of
-// 2026-12-16.
+// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12 and 13 of
+// 2026-12-16; decision 12 replaces decision 7.
 //
 // Order (the owner's answer Q3 of 2026-12-15: "Check for the cache overlap
 // before configuration discovery. Keep the earlier Go and target eligibility
@@ -298,7 +298,7 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 	})
 	t.Run("a-linked-start-folder", func(t *testing.T) {
 		// go.work uses ../olink, a link to o. As written olink does not
-		// hold o/modcache; with links resolved on both it does.
+		// hold o/modcache; with links resolved in both paths it does.
 		drBuild(t, drLayout{work: "use ./m\nuse ../olink\n", links: [][2]string{{"olink", "o"}}})
 		drCacheStop(t, []string{"surface", "../olink/..."}, "1", "../olink/...", q, dep)
 		drCacheStop(t, []string{"surface", "../olink/.../sub"}, "1", "../olink/.../sub", sub, dep)
@@ -402,7 +402,7 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 	})
 	t.Run("vendor-mode-a-link-to-the-vendor-directory", func(t *testing.T) {
 		// o/vlink links to o/vendor, which holds the module cache at
-		// vendor/mc. With links resolved on both, vlink holds the cache;
+		// vendor/mc. With links resolved in both paths, vlink holds the cache;
 		// as written, vlink is not the vendor directory and q's reported
 		// directory, vendor/dep.example/q, is not below vlink. Those two
 		// comparisons are made as written (the owner's decision 4 of
@@ -433,11 +433,63 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		drCacheStop(t, []string{"surface", "./vendor/..."}, "1", "./vendor/...", q, dep)
 	})
 	t.Run("a-module-replaced-by-a-version", func(t *testing.T) {
-		// dep.example/q is replaced by dep.example/q2 v1.0.0, a version and
-		// no directory: the dependency is named by the module required.
-		q2 := drMod{"dep.example/q2", "v1.0.0", "", drQ.files}
-		drBuild(t, drLayout{mods: []drMod{q2}, modExtra: "\nreplace dep.example/q => dep.example/q2 v1.0.0\n"})
+		// dep.example/q v1.0.0 is replaced by dep.example/q2 v1.3.0, a
+		// version and no directory. The Go command reports the package's
+		// module as dep.example/q v1.0.0 and the replacement beside it
+		// (measured), and the message names that module and that
+		// version, not the replacement's (the owner's decision 13 of
+		// 2026-12-16). At main: the internal invariant (measured).
+		q2 := drMod{"dep.example/q2", "v1.3.0", "", drQ.files}
+		drBuild(t, drLayout{mods: []drMod{q2}, modExtra: "\nreplace dep.example/q => dep.example/q2 v1.3.0\n"})
 		drCacheStop(t, []string{"surface", "../o/..."}, "1", "../o/...", q, dep)
+	})
+	t.Run("a-link-inside-the-cache-that-leads-above-it", func(t *testing.T) {
+		// The module cache is o/x/modcache, and o/x/modcache/up links to
+		// o/x. ./x/modcache/up/... starts, as written, inside the cache;
+		// with links resolved its start folder is o/x, which holds the
+		// cache, and the Go command lists for it the packages it lists
+		// for ./x/... (measured). The resolved paths decide (the owner's
+		// decision 12 of 2026-12-16), so both spellings stop. At main:
+		// exit 0 in both, with dep.example/q first-party (measured).
+		dir := drOwnModule(t, drLayout{cache: "o/x/modcache"})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		if err := os.Symlink("..", filepath.Join(o, "x", "modcache", "up")); err != nil {
+			t.Skip("cannot create a symlink here:", err)
+		}
+		drCacheStop(t, []string{"surface", "./x/modcache/up/..."}, "1", "./x/modcache/up/...", q, dep)
+		drCacheStop(t, []string{"surface", "./x/..."}, "1", "./x/...", q, dep)
+		// Beside them: the cache itself.
+		drFirstParty(t, []string{"./x/modcache/..."}, []string{q, sub}, []string{q})
+	})
+	t.Run("vendor-mode-the-cache-at-a-folder-that-holds-a-vendored-module", func(t *testing.T) {
+		// The module cache is vendor/dep.example, the folder that also
+		// holds the vendored q, so the Go command reports q and q/sub
+		// inside the cache. Each pattern starts above the cache and
+		// fails one condition of S9's exception: the first two by their
+		// text after the start folder, the third because vlink, a link
+		// to vendor, is as written not the vendor directory. At main:
+		// exit 0 in all three (measured). ./vendor/... in this layout
+		// is kept: TestTheCacheStopDoesNotReachItsNearestCases, the
+		// subtest of the same name.
+		dir := drVendoredCacheAt(t, drLayout{}, "vendor/dep.example")
+		drCacheStop(t, []string{"surface", "./vendor/.../sub"}, "1", "./vendor/.../sub", sub, dep)
+		drCacheStop(t, []string{"surface", "./vendor/d.../..."}, "1", "./vendor/d.../...", q, dep)
+		if err := os.Symlink("vendor", filepath.Join(dir, "o", "vlink")); err != nil {
+			t.Skip("cannot create a symlink here:", err)
+		}
+		drCacheStop(t, []string{"surface", "./vlink/..."}, "1", "./vlink/...", q, dep)
+	})
+	t.Run("vendor-mode-a-narrower-wildcard-beside-the-cache", func(t *testing.T) {
+		// The module cache is vendor/mc. ./vendor/dep... starts above it
+		// and its text after the start folder is not exactly `...`, so
+		// S9 stops it, though it matched the vendored q and q/sub that
+		// it matches with the cache elsewhere (measured). At main: exit
+		// 0 (measured). The same pattern with the cache reached through
+		// a link that leads out of vendor/ is kept:
+		// TestTheCacheStopDoesNotReachItsNearestCases.
+		drVendoredCacheAt(t, drLayout{}, "vendor/mc")
+		drCacheStop(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...", q, dep)
 	})
 }
 
@@ -637,34 +689,94 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 	t.Run("the-cache-spelled-through-a-link-inside-it", func(t *testing.T) {
 		// GOMODCACHE is spelled through a link that lies inside the
-		// cache and leads back to it. As written the start folder holds
-		// the cache one element below it; with links resolved on both it
-		// is the cache, or lies inside it. S9 says which answer governs
-		// (the owner's decision 7 of 2026-12-16): neither run stops. The
-		// result is main's (measured). Beside them, a link that puts the
-		// start folder above the cache when resolved, and nowhere near
-		// it as written, stops: through-a-link, in
-		// TestAPatternAboveTheModuleCacheThatMatchedADependencyStops.
+		// cache and leads back to it. As written the start folder of
+		// each pattern into the cache holds the cache one element below
+		// it; with links resolved in both paths it is the cache, or lies
+		// inside it. The resolved paths decide (the owner's decision 12
+		// of 2026-12-16): the run is not stopped. Typed in o, the result
+		// is main's (measured). Typed in the workspace directory the
+		// pattern is named, the first by member o and the second by the
+		// package of its start folder, which the Go command reports
+		// through the link; at main both fail with the internal
+		// invariant (measured). Beside them, ./... typed in o starts
+		// above the cache by both comparisons and stops; at main it
+		// exits 0 with dep.example/q first-party (measured).
 		both := []string{"dep.example/q", "dep.example/q/sub"}
 		first := []string{"dep.example/q"}
-		for _, c := range [][3]string{
+		for _, c := range [][5]string{
 			// The link is the cache's own folder: resolved, the start
 			// folder is the cache.
-			{"modcache/self", ".", "./modcache/..."},
+			{"modcache/self", ".", "./modcache/...", "../o/modcache/...", "module:example.com/o:modcache/..."},
 			// The link lies in q's cached folder and leads to the
 			// cache's root: resolved, the start folder is inside it.
-			{"modcache/dep.example/q@v1.0.0/up", "../..", "./modcache/dep.example/q@v1.0.0/..."},
+			{"modcache/dep.example/q@v1.0.0/up", "../..", "./modcache/dep.example/q@v1.0.0/...",
+				"../o/modcache/dep.example/q@v1.0.0/...", "module:dep.example/q:..."},
 		} {
 			dir := drOwnModule(t, drLayout{})
 			o := filepath.Join(dir, "o")
-			drFromAlone(t, o)
 			link := filepath.Join(o, filepath.FromSlash(c[0]))
 			if err := os.Symlink(filepath.FromSlash(c[1]), link); err != nil {
 				t.Skip("cannot create a symlink here:", err)
 			}
 			t.Setenv("GOMODCACHE", link)
+			drLabel(t, c[3], c[4])
+			drFromAlone(t, o)
 			drFirstParty(t, []string{c[2]}, both, first)
+			drCacheStop(t, []string{"surface", "./..."}, "1", "./...", "dep.example/q", "dep.example/q v1.0.0")
 		}
+	})
+	t.Run("a-link-inside-the-cache-to-the-module-root", func(t *testing.T) {
+		// o/modcache/up links to o, the main module's root. The Go
+		// command refuses a pattern typed through it, and DepMag passes
+		// the refusal through (measured at main). The link that leads
+		// to a folder below the root is accepted and stops:
+		// a-link-inside-the-cache-that-leads-above-it, in
+		// TestAPatternAboveTheModuleCacheThatMatchedADependencyStops.
+		dir := drOwnModule(t, drLayout{})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		if err := os.Symlink("..", filepath.Join(o, "modcache", "up")); err != nil {
+			t.Skip("cannot create a symlink here:", err)
+		}
+		got := drFail(t, []string{"./modcache/up/..."})
+		if want := "directory prefix modcache/up does not contain main module or its selected dependencies"; !strings.Contains(got, want) || strings.Contains(got, drCacheMark) {
+			t.Errorf("depmag surface ./modcache/up/...: stderr\n%s\nwant the Go command's refusal, %q, and not the cache stop", got, want)
+		}
+	})
+	t.Run("a-cache-link-that-leads-outside-the-start-folder", func(t *testing.T) {
+		// GOMODCACHE is spelled through a link below the start folder
+		// that leads to a cache outside it. As written the start folder
+		// holds the cache; with links resolved in both paths it does
+		// not, and the resolved paths decide (decision 12 of
+		// 2026-12-16): no stop. The walk does not follow the link, so
+		// the pattern matched nothing of the cache. Both results are
+		// main's (measured).
+		t.Run("module-mode", func(t *testing.T) {
+			dir := drOwnModule(t, drLayout{cache: "gmc"})
+			o := filepath.Join(dir, "o")
+			drFromAlone(t, o)
+			link := filepath.Join(o, "cache-link")
+			if err := os.Symlink(filepath.FromSlash("../gmc"), link); err != nil {
+				t.Skip("cannot create a symlink here:", err)
+			}
+			t.Setenv("GOMODCACHE", link)
+			drFirstParty(t, []string{"./..."}, []string{"example.com/o", "example.com/o/app/sub"}, []string{"example.com/o"})
+			drExternal(t, []string{"./..."}, "dep.example/q")
+		})
+		t.Run("vendor-mode", func(t *testing.T) {
+			// ./vendor/dep... is not exactly `...` after its start
+			// folder, so the exception would not keep it: it is kept
+			// because it does not start above the cache. With the cache
+			// physically at vendor/mc it stops:
+			// vendor-mode-a-narrower-wildcard-beside-the-cache.
+			dir := drVendoredCacheAt(t, drLayout{}, "")
+			link := filepath.Join(dir, "o", "vendor", "cache-link")
+			if err := os.Symlink(filepath.FromSlash("../../gmc"), link); err != nil {
+				t.Skip("cannot create a symlink here:", err)
+			}
+			t.Setenv("GOMODCACHE", link)
+			drFirstParty(t, []string{"./vendor/dep..."}, []string{"dep.example/q", "dep.example/q/sub"}, []string{"dep.example/q"})
+		})
 	})
 	t.Run("workspace-vendor-mode-the-vendor-directory-beside-go-work", func(t *testing.T) {
 		// The workspace directory is itself a member, vendored, with the
