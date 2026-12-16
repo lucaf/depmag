@@ -38,10 +38,10 @@ import (
 //  3. Otherwise the workspace member whose folder holds it as written, the
 //     innermost where members nest.
 //
-// A `...` pattern that starts above the Go module cache and matched a
-// package of a versioned dependency itself is not named: the run stops (the
-// owner's decision of 2026-12-13). dotscache_test.go pins that stop; the
-// layouts here whose pattern meets it assert it with drCacheStop.
+// A `...` pattern that meets the cache stop is not named: the run stops.
+// The stop's rule is S9 of ADR-0013's proposed text (§9.4), stated there
+// once. dotscache_test.go pins it; the layouts here whose pattern meets it
+// assert it with drCacheStop.
 //
 // This file pins the labels on stable projects and the Go command's own
 // refusals; dotsstops_test.go pins the stops about a package's module. Every layout is built here,
@@ -308,8 +308,9 @@ func drFail(t *testing.T, args []string) string {
 // with a failure containing fragment: the Go command's refusal, or, for
 // -mod=mod in a workspace, DepMag's own "conflicting module mode" stop, which
 // comes before the Go command lists packages. Each fragment is text only
-// that failure carries, and the failure is none of DepMag's own stops about
-// a target outside the analysis root, nor an internal invariant.
+// that failure carries, and the failure is none of DepMag's own stops, B, B'
+// and the cache stop, each of which says "DepMag stops", nor an internal
+// invariant.
 func drRefused(t *testing.T, args []string, fragment string) {
 	t.Helper()
 	got := drFail(t, args)
