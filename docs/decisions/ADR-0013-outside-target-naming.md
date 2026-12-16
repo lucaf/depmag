@@ -322,7 +322,9 @@ How far they reach is the handoff's reading and not the owner's words
   reads, and a package's reported directory against the start folder.
   The measured layout is a link `o/vlink` to `o/vendor` with the cache at
   `o/vendor/mc`. Comparisons with the module cache keep decision 1's
-  rule.
+  rule. (Superseded for the last sentence by decisions 8 and 12, below:
+  the one comparison with the module cache left is the start folder's,
+  and decision 12 governs it.)
 - Decision 4, third point, applies to the cache stop the owner's ruling
   of 2026-10-29 (read, `docs/implementation/DEFECTS.md:5827-5831`: "a
   conflict does not displace any other target finding its records
@@ -421,7 +423,11 @@ decisions". The two, in the handoff's words:
 > decides. Compare the resolved starting folder and module cache when
 > both paths resolve; otherwise compare them as written. The vendor
 > exception keeps its written-path comparisons. This replaces decision
-> 7, and with it the reading that either comparison is enough […].
+> 7, and with it the reading that either comparison is enough
+
+(the handoff then names the two readings replaced, the handoff's of
+2026-12-13 and the checker's applied in round 8, and asks that their
+quotes be kept and marked superseded, as they are above).
 
 > 13. Where another module at a version replaces the module, the
 > diagnostic names the module and version the Go command reports in the
@@ -456,9 +462,13 @@ is above the cache (measured), so no existing expectation changes
 (inferred). Two layouts that no test held get another outcome, and
 both are now pinned: the link that leads from inside the cache to a
 folder above it, which now stops
-(`a-link-inside-the-cache-that-leads-above-it`), and a cache link that
-leads out of the start folder, which no longer stops
-(`a-cache-link-that-leads-outside-the-start-folder`).
+(`a-link-inside-the-cache-that-leads-above-it`), and, in vendor mode, a
+cache link that leads out of the start folder, which no longer stops
+(the leaf `vendor-mode` of
+`a-cache-link-that-leads-outside-the-start-folder`). That subtest's
+leaf `module-mode` is a control and pins no rule: its pattern matched
+nothing of the dependency, so it exits 0 under every comparison (the
+fixture review of round 10, relayed).
 
 Which directions the tests pin, each with what the two comparisons
 give for the start folder:
@@ -468,21 +478,34 @@ give for the start folder:
 | not above the cache | above it | above: the stop | `a-linked-start-folder`, MCWL, MCOL, MCCW and GWL; `vendor-mode-a-link-to-the-vendor-directory` |
 | above the cache | the cache, or inside it | not above | `the-cache-spelled-through-a-link-inside-it` |
 | inside the cache | above it | above: the stop | `a-link-inside-the-cache-that-leads-above-it` |
-| above the cache | apart from it | not above | `a-cache-link-that-leads-outside-the-start-folder` |
+| above the cache | apart from it | not above | `a-cache-link-that-leads-outside-the-start-folder`, its leaf `vendor-mode` |
 | apart from the cache | the cache, or inside it | not above | MCOL, MCLK, MCWL, MCCW, the layouts of `TestTheDotsRouteThroughLinks` |
 
-A link inside the cache that leads to the main module's root is
-refused by the Go command (measured;
-`a-link-inside-the-cache-to-the-module-root`), so the third row is
-reachable only through a link to a folder that is not a module's root.
-Not reached by any layout measured: a start folder that is the cache
-as written and above it once resolved, which cannot occur, since one
-path cannot resolve to two folders. Where only one of the two paths
-resolves, the two runs that reach it (in
+The table has the directions the tests pin and not every one that
+can be built. A link inside the cache that leads to the main module's
+root is refused by the Go command (measured;
+`a-link-inside-the-cache-to-the-module-root`). So are links to a
+workspace member's root and to the root of a nested module that is not
+a member; a link to the root of a directory replacement is accepted,
+and S9 gives the stop for a pattern typed through it (the fixture
+review of round 10, relayed; not pinned). Two more directions are
+reachable and stopped by no rule this record has had: a start folder
+inside the cache as written that is the cache, or apart from it, once
+resolved (the same review, relayed; not pinned).
+
+Where only one of the two paths resolves, S9 compares the paths as
+written. The two runs of this candidate's tests that reach it (in
 `TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget`) have a
-start folder apart from the cache as written, which no rule stops: a
-case that tells the written comparison at work is owed to the code
-round's unit tests.
+start folder apart from the cache as written, which no rule stops. The
+case can be reached through the CLI with the Go command's own records
+(the two reviews of round 10, relayed): vendored alone, with GOMODCACHE
+naming a folder below `vendor/` that does not exist, the Go command
+lists the vendored q and q/sub for `./vendor/dep...`, main exits 0, and
+S9 gives the stop (inferred), with a diagnostic that names a module
+cache that is not there; with the missing folder outside `o` S9 gives
+exit 0. No test of this candidate pins either. The handoff leaves the
+case to the code round's unit tests; whether the stop on a cache that
+does not exist is meant goes to the owner ("Still for the owner").
 
 ### What the second ruling replaces (the handoff's reading, relayed)
 
@@ -991,12 +1014,13 @@ stop asserted at the previous draft (relayed).
   `internal/report`, `internal/reach` and `internal/scopecheck` (relayed).
   Since then the stop has been narrowed by the exception of decision 1
   of 2026-12-16 and by decision 8, and decision 12 changed its
-  comparison of a start folder with the cache, which gives another
-  answer only where a link lies on one of the two paths; no such
-  collection has one (inferred from the check recorded with decisions
-  12 and 13 for `cmd/depmag`; for the other packages from the search
-  agent's reading below). So a collection that did not meet it then
-  does not meet it now (inferred). A search agent found
+  comparison of a start folder with the cache, which can give another
+  answer only where a link lies on one of the two paths. Some of those
+  collections have one, and in none does the answer change: measured
+  for `cmd/depmag` by the check recorded with decisions 12 and 13, and
+  for six `internal` packages by the semantic review of round 10, over
+  523 pattern collections (relayed). So a collection that did not meet
+  it then does not meet it now (inferred). A search agent found
   the same by reading the 164 other test files (relayed): every other test
   keeps its module cache beside the project, and every cached module it
   builds has a go.mod.
@@ -1145,7 +1169,8 @@ the cache stop apply to their layouts. With the cache at
 a cached folder that `vendor/` does not also hold was refused by the Go
 command; the run it accepted matched the vendored packages alone, and
 S9 keeps it. Not pinned by any test: the comparison of a start folder
-with the module cache where only one of the two paths resolves.
+with the module cache where only one of the two paths resolves, in a
+case where the written paths put the start folder above the cache.
 
 **Why.** The module of a package a pattern matched is first-party (read,
 `spec/depmag_spec.md:724-725`: "The default first-party set is the set of
@@ -1232,8 +1257,9 @@ and the layouts of `dotsroute_test.go`):
   both with an internal invariant, measured). `./...` typed in `o` in
   the two layouts stops;
 - GOMODCACHE spelled through a link below the start folder that leads
-  to a cache outside it (decision 12): `./...` in module mode, with
-  `dep.example/q` external, and `./vendor/dep...` in vendor mode
+  to a cache outside it: `./vendor/dep...` in vendor mode, which
+  decision 12 keeps, and `./...` in module mode, with `dep.example/q`
+  external, which matched nothing of the dependency and is a control
   (`a-cache-link-that-leads-outside-the-start-folder`; both results are
   main's, measured);
 - a pattern naming one directory, into the cache or onto a folder that
@@ -1585,6 +1611,18 @@ The answers are quoted with the rulings. What each settles here:
 
 - The hashed proposed text as revised for decisions 8, 12 and 13 of
   2026-12-16.
+- Two points the reviews of round 10 raised, which no decision answers
+  and which this record does not settle:
+  - where the module cache's path does not resolve, S9 compares the
+    paths as written (decision 12), so in vendor mode a run can stop on
+    a GOMODCACHE that names a folder below `vendor/` that does not
+    exist, where the same command exits 0 once the folder is elsewhere;
+    whether that stop is meant;
+  - the approved message says that the pattern "starts in a folder that
+    holds the Go module cache". For a pattern typed through a link
+    inside the cache, as `./x/modcache/up/...`, that is true of the
+    folder the link leads to and not of the path as typed (decision 11
+    approved the message before decision 12).
 
 Settled on 2026-12-16: S9 has an exception in vendor mode, by which
 `./vendor/...` keeps working on the conditions S9 states (decision 1;
@@ -1674,7 +1712,7 @@ expects:
 | The same invariant | a label: the two patterns into a cache spelled through a link inside it, typed from the workspace directory | 2 |
 | False stop, "DepMag cannot label it and stops", which says that the import path of the directory the pattern starts in is not within a module's path | a label | 9 |
 | Wrong label, exit 0, naming a module whose folder does not hold the start folder, as `module:dep.example/q:...` for `../o/modcache/...` | another label | 30 |
-| Exit 0 with a result | the cache stop: inside the analysis root, the Go command's default cache included; in vendor mode; in MCA, outside the root in module mode; on a pattern the vendor rule labels; on `./vendor/m.../sub` above the cache; and on the seven vendor-mode runs added for decisions 1 and 4 of 2026-12-16 (`./vendor/dep.example/q/...` with a second vendored module, `./vendor/x/...`, `./vlink/...`, a member's own vendor folder typed two ways, `./vendor/dep.example/q/sub/...`, and `./vendor/m.../sub` typed second); and on the eight runs added for decisions 8 and 12 (`./x/modcache/up/...` and `./x/...`; `./...` in the two layouts with the cache spelled through a link inside it; `./vendor/.../sub`, `./vendor/d.../...` and `./vlink/...` with the cache at `vendor/dep.example`; `./vendor/dep...` with the cache at `vendor/mc`) | 36 |
+| Exit 0 with a result | the cache stop: inside the analysis root, the Go command's default cache included; in vendor mode; in MCA, outside the root in module mode; on a pattern the vendor rule labels; on `./vendor/m.../sub` above the cache; and on the seven vendor-mode runs added for decisions 1 and 4 of 2026-12-16 (`./vendor/dep.example/q/...` with a second vendored module, `./vendor/x/...`, `./vlink/...`, a member's own vendor folder typed two ways, `./vendor/dep.example/q/sub/...`, and `./vendor/m.../sub` typed second); and on the eight runs added in round 10, for decisions 8 and 12 and for the conservative stop in vendor mode (`./x/modcache/up/...` and `./x/...`; `./...` in the two layouts with the cache spelled through a link inside it; `./vendor/.../sub`, `./vendor/d.../...` and `./vlink/...` with the cache at `vendor/dep.example`; `./vendor/dep...` with the cache at `vendor/mc`) | 36 |
 | Exit 0 with a result | B on a `...` pattern, or B′ | 16 |
 | A configuration's error: an unreadable `--config`, or a malformed or conflicting `.depmag.json` in the matched cached module | the cache stop first | 4 |
 | The subject's error of `impact` or `who` | B′ first (2), the cache stop first (1) | 3 |
@@ -2060,8 +2098,9 @@ pattern (§4.3.1) rather than as a rejection." **add a paragraph:**
 > A `...` pattern can also match the packages of a downloaded
 > dependency, where the Go module cache lies below the folder the pattern
 > starts in, as `./...` typed in a module that keeps its cache in a
-> folder of its own. The enrolment is then not visible in the pattern,
-> and the cache stop ends the run, exit 2, where its conditions hold.
+> folder of its own. Where a pattern does so, the enrolment is not
+> visible in it. The cache stop ends a run, exit 2, where its conditions
+> hold, whether or not the cache supplied the packages.
 > The conditions, and the stop's one exception, which is in vendor mode,
 > are stated in §9.4 alone. `./modcache/...`, which starts at the cache,
 > is not ended by that stop and stays a valid target with
@@ -2218,7 +2257,7 @@ given) together with the places the searches add.
 | ADR-0012 | D69's 18 items; and 46-50, 345, 535-551, 598, 622-623, 719-721, 778-780, 946-953 | "Outside vendor mode … within one module" is false; "Patterns outside vendor mode are unchanged" no longer holds for `...` patterns; lines 946-953 expect a label for a pattern that matched a package whose import path is not within its module (`example.com/dep/p` in module `example.com/de`), which B now stops (the package is matched, so the stop is B, at naming). Re-read against decisions 1 and 4 (relayed, the same agent): 345, "Outside D1's scope, S1 leaves §9.4's `module:` rule as it is", is superseded for `...` patterns. 719-721, "it is read from import paths" and "no version is part of a label", are false where a folder names a `...` pattern. 404-405 and 587, "labelled from the packages that pattern matched": step 3's member need not be the module of a matched package. 808 is as ADR-0011:569-570. 622-623 quotes "No pattern is refused for lying outside the analysis root", which stays true; a run can still stop. 535-551's "its own packages, not every package loaded" agrees with decision 4. |
 | ADR-0001 | 368-369 | "a dependency carrying `.depmag.json` in the module cache is never a candidate": true of a dependency that is only reachable; a cached module a target matched is a candidate (the cache stop: relayed from the search, read by this candidate at the spec's line 2831). |
 | ADR-0003 | 338-340, 348-354, 368-377, 942-950, 956-966, 970-978, 1019-1026 | Rule 1's grounds, the table row "`./cmd/app`, `./...` … accepted", the lists of what stops working and the order with stage 2: each stays true of the spelling and is incomplete as a list of what ends a run; the cache stop is applied after resolution (relayed). |
-| ADR-0003 | 570-576 | The conclusion on `./vendor/...` stays, with the cache stop's exception in vendor mode, whose conditions are S9's (decision 1 of 2026-12-16, as decision 8 amends it); its argument against refusing "by destination" is narrowed: the cache stop is by what a pattern matched without naming it (relayed). |
+| ADR-0003 | 570-576 | The conclusion on `./vendor/...` stays, with the cache stop's exception in vendor mode, whose conditions are S9's (decision 1 of 2026-12-16, as decision 8 amends it); its argument against refusing "by destination" is narrowed: the cache stop is for what a pattern can match without naming it, on S9's conditions, which in vendor mode also end runs in which the cache supplied nothing (relayed, and "Limits, stated"). |
 | ADR-0011 | 359-369, 525-531, 972, 1022-1026, 1045-1046 | For the cache stop: R2's "but one" and "no command that works today becomes an error"; "A directory pattern matches within one module … outside vendor mode", which the stop's own case contradicts; N3, N11 and the row "no target is refused for lying outside the root" (relayed). 866-868, "No released command becomes an error", is false only if a released version gave such a run a result, which was not established. |
 | ADR-0012 | 18-21, 370-372, 638-643, 737, 747, 753, 759, 820, 826, 838 | For the cache stop: the order "before configuration discovery" gains the cache stop after the vendor refusal and before discovery, and the two other stops after discovery; "§9.4 adds a third"; "exit 0 … for a target the vendor-refusal row does not refuse" (relayed). |
 | ADR-0012 | 875, 889, 896, 913, 916 (V9, V23, V30, V46, V49) | `...` patterns not vendor-labelled: named by the new rule. V9, V23 and V30 have no package at the start folder and the member olib's folder names them; V46 is the start folder's own package; the labels are unchanged (measured with the probe of "Existing expectations under decisions 1 and 4 alone", and again through the model of "Existing expectations under the whole rule"). |
@@ -2564,8 +2603,11 @@ which need product code: B′ once over two successful listings that differ;
 an error met only in the second collection of `--tests=only`; the guard's
 message, that it claims no change, and B before it on one pattern; `std`
 counted in D14's byte-order tie; the safeguard rejecting a
-standard-library candidate; and the cache stop's comparison of a start
-folder with the module cache where only one of the two paths resolves.
+standard-library candidate. Also left to them, by the handoff of round
+10 and not because it needs controlled records: the cache stop's
+comparison of a start folder with the module cache where only one of
+the two paths resolves, which a CLI fixture can reach (above, with
+decisions 12 and 13).
 
 The module-mode runs made in member `o` set `GOWORK=off`, so that no
 `go.work` in a folder above the test's own directory can change the
@@ -2671,8 +2713,8 @@ main's (measured). Its subtest moved to
 `TestTheCacheStopDoesNotReachItsNearestCases` as
 `vendor-mode-the-cache-at-a-folder-that-holds-a-vendored-module`, with
 its two controls. New with these decisions, all passing at main
-(measured): the two layouts of decision 7
-(`the-cache-spelled-through-a-link-inside-it`); T1 and T2, where the Go
+(measured): the two layouts measured for decision 7, which decision 12
+now governs (`the-cache-spelled-through-a-link-inside-it`); T1 and T2, where the Go
 command refuses
 (`vendor-mode-the-cache-holds-what-the-vendor-directory-does-not`); and
 the layout of `a-package-in-the-cache-with-no-vendored-copy` with the
@@ -2699,7 +2741,7 @@ inferred:
 | the cache at `vendor/dep.example` | `./vendor/.../sub`; `./vendor/d.../...`; `./vlink/...` | the stop | exit 0 |
 | the cache at `vendor/mc` | `./vendor/dep...` | the stop | exit 0, q first-party |
 | the cache outside `o`, GOMODCACHE through `vendor/cache-link` | `./vendor/dep...` | exit 0 (decision 12) | the same result |
-| module mode, the cache outside `o`, GOMODCACHE through `o/cache-link` | `./...` | exit 0, `dep.example/q` external (decision 12) | the same result |
+| module mode, the cache outside `o`, GOMODCACHE through `o/cache-link` | `./...` | exit 0, `dep.example/q` external; a control, since no package qualifies under any comparison | the same result |
 
 The Go command's default cache is pinned by
 `…ThatMatchedADependencyStops/the-go-commands-default-cache`: GOMODCACHE

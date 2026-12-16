@@ -465,10 +465,11 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 	t.Run("vendor-mode-the-cache-at-a-folder-that-holds-a-vendored-module", func(t *testing.T) {
 		// The module cache is vendor/dep.example, the folder that also
 		// holds the vendored q, so the Go command reports q and q/sub
-		// inside the cache. Each pattern starts above the cache and
-		// fails one condition of S9's exception: the first two by their
-		// text after the start folder, the third because vlink, a link
-		// to vendor, is as written not the vendor directory. At main:
+		// inside the cache. Each pattern starts above the cache and is
+		// not kept by S9's exception: the first two by their text after
+		// the start folder; the third because vlink, a link to vendor,
+		// is as written not the vendor directory, nor are the packages
+		// reported at or below it. At main:
 		// exit 0 in all three (measured). ./vendor/... in this layout
 		// is kept: TestTheCacheStopDoesNotReachItsNearestCases, the
 		// subtest of the same name.
@@ -750,7 +751,9 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		// not, and the resolved paths decide (decision 12 of
 		// 2026-12-16): no stop. The walk does not follow the link, so
 		// the pattern matched nothing of the cache. Both results are
-		// main's (measured).
+		// main's (measured). The leaf vendor-mode pins the decision; in
+		// module-mode no package qualifies under any comparison, so
+		// that leaf is a control.
 		t.Run("module-mode", func(t *testing.T) {
 			dir := drOwnModule(t, drLayout{cache: "gmc"})
 			o := filepath.Join(dir, "o")
