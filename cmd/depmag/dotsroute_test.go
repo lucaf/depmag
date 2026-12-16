@@ -308,9 +308,8 @@ func drFail(t *testing.T, args []string) string {
 // with a failure containing fragment: the Go command's refusal, or, for
 // -mod=mod in a workspace, DepMag's own "conflicting module mode" stop, which
 // comes before the Go command lists packages. Each fragment is text only
-// that failure carries, and the failure is none of DepMag's own stops, B, B'
-// and the cache stop, each of which says "DepMag stops", nor an internal
-// invariant.
+// that failure carries, and the failure is none of B, B' and the cache
+// stop, each of which says "DepMag stops", nor an internal invariant.
 func drRefused(t *testing.T, args []string, fragment string) {
 	t.Helper()
 	got := drFail(t, args)

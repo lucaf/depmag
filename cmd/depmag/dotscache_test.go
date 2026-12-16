@@ -384,6 +384,35 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		drFirstParty(t, []string{"./vendor/..."}, []string{q, sub}, []string{q})
 		drFirstParty(t, []string{"./vendor/x/mc/..."}, []string{q, sub}, []string{q})
 	})
+	t.Run("vendor-mode-a-vendored-package-inside-the-cache", func(t *testing.T) {
+		// The module cache is vendor/dep.example, the folder that also
+		// holds the vendored q. ./vendor/... starts above the cache, and
+		// the Go command reports q and q/sub in vendor/dep.example/q,
+		// which is inside the cache: by S9 a package reported there is
+		// not exempt, and the run stops (decision 1 of 2026-12-16: "and
+		// outside the module cache"). At main: exit 0 (measured), q
+		// first-party (the semantic review of round 8, relayed).
+		drVendoredCacheAt(t, drLayout{}, "vendor/dep.example")
+		drCacheStop(t, []string{"surface", "./vendor/..."}, "1", "./vendor/...", q, dep)
+		// Beside it: the patterns that start at the cache and inside it.
+		drFirstParty(t, []string{"./vendor/dep.example/..."}, []string{q, sub}, []string{q})
+		drFirstParty(t, []string{"./vendor/dep.example/q/..."}, []string{q, sub}, []string{q})
+	})
+	t.Run("vendor-mode-a-package-of-the-same-module-outside-the-start-folder", func(t *testing.T) {
+		// The module cache lies below q/sub's vendored folder.
+		// ./vendor/dep.example/q/sub/... matched q/sub at its start
+		// folder and, through the cache, q, reported at
+		// vendor/dep.example/q, above the start folder. S9 judges each
+		// package alone and not each module: q is not exempt and is
+		// named, though q/sub of the same module is exempt (decision 1 of
+		// 2026-12-16). At main: exit 0 (measured), q first-party (the
+		// fixture review of round 8, relayed).
+		drVendoredCacheAt(t, drLayout{}, "vendor/dep.example/q/sub/mc")
+		const in = "./vendor/dep.example/q/sub/..."
+		drCacheStop(t, []string{"surface", in}, "1", in, q, dep)
+		// Beside it: q's own folder, which holds both packages.
+		drFirstParty(t, []string{"./vendor/dep.example/q/..."}, []string{q, sub}, []string{q})
+	})
 	t.Run("vendor-mode-a-link-to-the-vendor-directory", func(t *testing.T) {
 		// o/vlink links to o/vendor, which holds the module cache at
 		// vendor/mc. With links resolved on both, vlink holds the cache;
@@ -514,10 +543,9 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		drMatched(t, []string{"./vendor/dep.example/q"}, "dep.example/q")
 	})
 	t.Run("vendor-mode-at-or-below-the-vendor-directory", func(t *testing.T) {
-		// S9's vendor exception (the owner's decision 1 of 2026-12-16):
-		// ./vendor/... keeps working where the module cache lies below
-		// vendor/. The Go command reports q and q/sub in
-		// vendor/dep.example/q, outside the cache, in all three layouts;
+		// S9's vendor exception (the owner's decision 1 of 2026-12-16),
+		// in three layouts. The Go command reports q and q/sub in
+		// vendor/dep.example/q, outside the cache, in all three;
 		// the matched packages and the first-party set are those of the
 		// layout with the cache outside vendor/.
 		both := []string{"dep.example/q", "dep.example/q/sub"}
@@ -532,6 +560,14 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			// exception keeps it. In the first two it does not start
 			// above the cache and S9 does not reach it.
 			drFirstParty(t, []string{"./vendor/dep.example/q/..."}, both, first)
+			if rel != "vendor/mc" {
+				continue
+			}
+			// S9 reads the pattern in its canonical form: these
+			// spellings of ./vendor/... are kept as it is.
+			for _, p := range []string{"./vendor/.../", "./vendor/./...", "./vendor/dep.example/../..."} {
+				drFirstParty(t, []string{p}, both, first)
+			}
 		}
 		// The text after the start folder is not exactly `...`, so the
 		// exception does not apply: with the cache at vendor/mc the
@@ -539,6 +575,9 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		// cache outside vendor/ it matches nothing.
 		drVendoredCacheAt(t, drLayout{}, "vendor/mc")
 		drCacheStop(t, []string{"surface", "./vendor/m.../sub"}, "1", "./vendor/m.../sub", "dep.example/q/sub", "dep.example/q v1.0.0")
+		// Typed after ./vendor/..., whose packages are all exempt, it is
+		// the first pattern that stops, at position 2.
+		drCacheStop(t, []string{"surface", "./vendor/...", "./vendor/m.../sub"}, "2", "./vendor/m.../sub", "dep.example/q/sub", "dep.example/q v1.0.0")
 		drVendoredCacheAt(t, drLayout{}, "")
 		drNoMatch(t, "./vendor/m.../sub")
 	})
@@ -549,9 +588,8 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		// refuses the run; DepMag passes the refusal through, before any
 		// stop of its own. The refused record has no module and no
 		// directory, so this pins that the refusal passes through and not
-		// an order. S9's case of a package reported inside the cache
-		// needs a controlled record and is owed to the code round's unit
-		// test.
+		// an order. S9's case of a package reported inside the cache is
+		// pinned by vendor-mode-a-vendored-package-inside-the-cache.
 		r := drMod{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}}
 		l := drLayout{mods: []drMod{drQ, r},
 			require: []string{"dep.example/q v1.0.0", "dep.example/r v1.0.0"},
