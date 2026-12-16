@@ -16,8 +16,8 @@ import (
 // the owner's decision 5 of 2026-12-16, and this file states no condition
 // of its own: a comment here says what a layout holds and what S9 gives
 // for it. S9 rests on the owner's decision of 2026-12-13, the answers Q2
-// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12 and 13 of
-// 2026-12-16; decision 12 replaces decision 7.
+// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12, 13 and 15
+// of 2026-12-16; decision 12 replaces decision 7.
 //
 // Order (the owner's answer Q3 of 2026-12-15: "Check for the cache overlap
 // before configuration discovery. Keep the earlier Go and target eligibility
@@ -492,6 +492,56 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		drVendoredCacheAt(t, drLayout{}, "vendor/mc")
 		drCacheStop(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...", q, dep)
 	})
+	t.Run("a-first-download-into-an-empty-cache", func(t *testing.T) {
+		// GOMODCACHE names o/newcache, which does not exist, and the run
+		// may download from the fixture's own proxy. In the first run
+		// the Go command creates the cache and fills it, and ./...
+		// matched o's packages alone, q being listed as an import only:
+		// no package qualifies and the run exits 0 with q external,
+		// which is main's result (measured). In the second run the
+		// cache is there, ./... matched q in it and S9 stops the run;
+		// at main it exits 0 with dep.example/q first-party (measured).
+		dir := drOwnModule(t, drLayout{cache: "gmc"})
+		o := filepath.Join(dir, "o")
+		drFromAlone(t, o)
+		cache := filepath.Join(o, "newcache")
+		if _, err := os.Lstat(cache); !os.IsNotExist(err) {
+			t.Fatalf("the cache %s is to be absent before the first run: %v", cache, err)
+		}
+		t.Setenv("GOMODCACHE", cache)
+		t.Setenv("GOPROXY", "file://"+filepath.ToSlash(filepath.Join(filepath.Dir(dir), "proxy")))
+		args := []string{"surface", "--json", "--allow-download", "./..."}
+		got, out, stderr := drRuns(args)
+		if got != exitOK || stderr != "" {
+			t.Fatalf("depmag %q, first run: exit %d, want %d and nothing on stderr\nstderr: %s", args, got, exitOK, stderr)
+		}
+		var doc struct {
+			Matched []string `json:"matched_packages"`
+			First   []string `json:"first_party_modules"`
+			Modules []struct {
+				Module string `json:"module"`
+				Class  string `json:"class"`
+			} `json:"modules"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatal(err)
+		}
+		class := ""
+		for _, m := range doc.Modules {
+			if m.Module == q {
+				class = m.Class
+			}
+		}
+		if !slices.Equal(doc.Matched, []string{"example.com/o", "example.com/o/app/sub"}) ||
+			!slices.Equal(doc.First, []string{"example.com/o"}) || class != "external" {
+			t.Errorf("depmag %q, first run: matched_packages %v, first_party_modules %v, class of %s %q, want o's two packages, example.com/o and external",
+				args, doc.Matched, doc.First, q, class)
+		}
+		if _, err := os.Stat(filepath.Join(cache, "dep.example", "q@v1.0.0", "q.go")); err != nil {
+			t.Fatalf("the first run is to leave q in the cache: %v", err)
+		}
+		drCacheStop(t, []string{"surface", "--allow-download", "./..."}, "1", "./...", q, dep)
+	})
 }
 
 // TestTheCacheStopDoesNotReachItsNearestCases: beside each stop, the nearest
@@ -780,6 +830,36 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			t.Setenv("GOMODCACHE", link)
 			drFirstParty(t, []string{"./vendor/dep..."}, []string{"dep.example/q", "dep.example/q/sub"}, []string{"dep.example/q"})
 		})
+	})
+	t.Run("vendor-mode-a-module-cache-that-does-not-exist", func(t *testing.T) {
+		// GOMODCACHE names a folder below vendor/ that does not exist,
+		// or a link below vendor/ to a folder that does not exist.
+		// ./vendor/dep... matched the vendored q and q/sub, and its text
+		// after the start folder is not exactly `...`; as written the
+		// start folder holds the cache's path. A module cache that is
+		// confirmed not to exist does not stop the run (the owner's
+		// decision 15 of 2026-12-16). Both results are main's, and the
+		// cache is still absent after the run (measured). With the
+		// cache physically at vendor/mc the pattern stops:
+		// vendor-mode-a-narrower-wildcard-beside-the-cache, in
+		// TestAPatternAboveTheModuleCacheThatMatchedADependencyStops.
+		both := []string{"dep.example/q", "dep.example/q/sub"}
+		first := []string{"dep.example/q"}
+		for _, linked := range []bool{false, true} {
+			dir := drVendoredCacheAt(t, drLayout{}, "")
+			cache := filepath.Join(dir, "o", "vendor", "nocache")
+			if linked {
+				cache = filepath.Join(dir, "o", "vendor", "cache-link")
+				if err := os.Symlink(filepath.Join(dir, "nowhere"), cache); err != nil {
+					t.Skip("cannot create a symlink here:", err)
+				}
+			}
+			t.Setenv("GOMODCACHE", cache)
+			drFirstParty(t, []string{"./vendor/dep..."}, both, first)
+			if _, err := os.Stat(cache); !os.IsNotExist(err) {
+				t.Errorf("the cache %s is to be absent after the run: %v", cache, err)
+			}
+		}
 	})
 	t.Run("workspace-vendor-mode-the-vendor-directory-beside-go-work", func(t *testing.T) {
 		// The workspace directory is itself a member, vendored, with the
