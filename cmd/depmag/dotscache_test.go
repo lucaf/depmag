@@ -48,11 +48,57 @@ import (
 // typed and quoted, the package named and its module and version, with the
 // module cache the Go command uses, and the fix-it line.
 func drCacheSaid(n, pattern, cache, pkg, dep string) string {
-	return "depmag: target pattern " + n + ", " + strconv.Quote(pattern) + ", starts in a folder that holds " +
-		"the Go module cache, " + cache + ", and it matched package " + pkg + " of the dependency " + dep +
-		" itself: DepMag stops, because its result would count that dependency as the project's own code\n" +
+	return "depmag: target pattern " + n + ", " + strconv.Quote(pattern) + ", " + drCacheMark + ", " + cache +
+		": the Go command directly matched package " + pkg + " from module " + dep +
+		", which would count that module as first-party in this analysis\n" +
 		"\nmove the module cache outside that folder and set GOMODCACHE to its new location, " +
 		"or name the intended packages individually\n"
+}
+
+// drCacheMark is the part of the cache stop's message by which a test that
+// expects another error tells that the cache stop was not reported. It is
+// part of drCacheSaid, so the two change together.
+const drCacheMark = "starts in a folder that holds the Go module cache"
+
+// drFirstParty asserts that surface --json with args exits 0 with exactly
+// these matched packages and these first-party modules.
+func drFirstParty(t *testing.T, args []string, matched, first []string) {
+	t.Helper()
+	args = append([]string{"surface", "--json"}, args...)
+	got, out, stderr := drRuns(args)
+	if got != exitOK || stderr != "" {
+		t.Errorf("depmag %q: exit %d, want %d and nothing on stderr\nstderr: %s", args, got, exitOK, stderr)
+		return
+	}
+	var doc struct {
+		Matched []string `json:"matched_packages"`
+		First   []string `json:"first_party_modules"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Matched, matched) || !slices.Equal(doc.First, first) {
+		t.Errorf("depmag %q: matched_packages %v, first_party_modules %v, want %v and %v", args, doc.Matched, doc.First, matched, first)
+	}
+}
+
+// drVendoredCacheAt builds o as a vendored module of its own, as
+// drVendoredAlone does, and then fills a module cache at rel below o, or
+// leaves the cache outside o where rel is empty. It makes o the working
+// directory and returns the layout's directory.
+func drVendoredCacheAt(t *testing.T, l drLayout, rel string) string {
+	t.Helper()
+	l.cache = "gmc"
+	dir := drOwnModule(t, l)
+	o := filepath.Join(dir, "o")
+	goIn(t, o, []string{"GOWORK=off"}, "mod", "vendor")
+	if rel != "" {
+		cache := filepath.Join(o, filepath.FromSlash(rel))
+		goIn(t, o, append(drProxyEnv(dir, cache), "GOFLAGS=-modcacherw -mod=mod"), "mod", "download")
+		t.Setenv("GOMODCACHE", cache)
+	}
+	drFromAlone(t, o)
+	return dir
 }
 
 // drCacheStop asserts that depmag with args stops with exactly the cache
@@ -214,9 +260,13 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// The position counts every typed pattern, an import path
 		// included (the review of round 6).
 		drCacheStop(t, []string{"surface", "example.com/m", "../o/..."}, "2", "../o/...", q, dep)
+		// The typed pattern is quoted with Go's escapes: a pattern
+		// spelled through a folder named x"y, which need not exist.
+		drCacheStop(t, []string{"surface", `./../x"y/../o/...`}, "1", `./../x"y/../o/...`, q, dep)
 	})
 	t.Run("the-go-commands-default-cache", func(t *testing.T) {
-		// GOMODCACHE is not set: the cache is the Go command's default,
+		// GOMODCACHE is set to the empty string, which the Go command
+		// reads as not set: the cache is the Go command's default,
 		// GOPATH's pkg/mod, here a GOPATH inside the fixture. The stop
 		// reads the cache the Go command reports, not the variable. At
 		// main: exit 0 with dep.example/q first-party (measured).
@@ -375,9 +425,10 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		// vendored package's folder, o/vendor/dep.example/q/mc. The
 		// pattern naming that folder as one directory matched q, a
 		// versioned dependency, and its folder holds the cache: it is not
-		// a `...` pattern and is not stopped. Beside it, the `...`
-		// patterns that start there, or above it in vendor/, stop.
-		const dep = "dep.example/q v1.0.0"
+		// a `...` pattern and is not stopped. The exact folder/...
+		// patterns that start there, or above it in vendor/, are not
+		// stopped either (the owner's decision 1 of 2026-12-16): see
+		// vendor-mode-at-or-below-the-vendor-directory.
 		dir := drOwnModule(t, drLayout{cache: "gmc"})
 		o := filepath.Join(dir, "o")
 		goIn(t, o, []string{"GOWORK=off"}, "mod", "vendor")
@@ -387,8 +438,50 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		drFromAlone(t, o)
 		drLabel(t, "./vendor/dep.example/q", "./vendor/dep.example/q")
 		drMatched(t, []string{"./vendor/dep.example/q"}, "dep.example/q")
-		drCacheStop(t, []string{"surface", "./vendor/dep.example/q/..."}, "1", "./vendor/dep.example/q/...", "dep.example/q", dep)
-		drCacheStop(t, []string{"surface", "./vendor/..."}, "1", "./vendor/...", "dep.example/q", dep)
+	})
+	t.Run("vendor-mode-at-or-below-the-vendor-directory", func(t *testing.T) {
+		// The owner's decision 1 of 2026-12-16. In vendor mode an exact
+		// folder/... pattern whose start folder is the vendor directory
+		// the Go command reads, or lies below it, is not stopped for a
+		// matched package whose reported directory is at or below that
+		// start folder and outside the module cache: ./vendor/... keeps
+		// working where the cache lies below vendor/. The matched
+		// packages and the first-party set are those of the same layout
+		// with the cache outside vendor/.
+		both := []string{"dep.example/q", "dep.example/q/sub"}
+		first := []string{"dep.example/q"}
+		for _, rel := range []string{"", "vendor/mc", "vendor/dep.example/q/mc"} {
+			drVendoredCacheAt(t, drLayout{}, rel)
+			drFirstParty(t, []string{"./vendor/..."}, both, first)
+			// q's own directory is the start folder: at it, exempt.
+			drFirstParty(t, []string{"./vendor/dep.example/q/..."}, both, first)
+		}
+		// Not an exact folder/...: with the cache at vendor/mc it matched
+		// q/sub through the cache and stops; with the cache outside
+		// vendor/ it matches nothing.
+		drVendoredCacheAt(t, drLayout{}, "vendor/mc")
+		drCacheStop(t, []string{"surface", "./vendor/m.../sub"}, "1", "./vendor/m.../sub", "dep.example/q/sub", "dep.example/q v1.0.0")
+		drVendoredCacheAt(t, drLayout{}, "")
+		drNoMatch(t, "./vendor/m.../sub")
+	})
+	t.Run("a-package-in-the-cache-with-no-vendored-copy", func(t *testing.T) {
+		// dep.example/r is required and not imported, so it has no
+		// vendored copy; its files are in the cache at vendor/mc.
+		// ./vendor/... reaches r's cached folder and the Go command
+		// refuses the run; DepMag passes the refusal through, before any
+		// stop of its own. A package the Go command reports inside the
+		// cache is not exempt: that boundary needs a controlled record
+		// and is owed to the code round's unit test.
+		r := drMod{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}}
+		l := drLayout{mods: []drMod{drQ, r},
+			require: []string{"dep.example/q v1.0.0", "dep.example/r v1.0.0"},
+			files: map[string]string{"o/go.mod": "module example.com/o\n\ngo 1.25\n\nrequire (\n\tdep.example/q v1.0.0\n\tdep.example/r v1.0.0\n)\n",
+				"w/m/r.go": "package main\n\nimport _ \"dep.example/r\"\n"}}
+		drVendoredCacheAt(t, l, "vendor/mc")
+		got := drFail(t, []string{"./vendor/..."})
+		if !strings.Contains(got, "import lookup disabled by -mod=vendor") || strings.Contains(got, drCacheMark) {
+			t.Errorf("depmag surface ./vendor/...: stderr\n%s\nwant the Go command's refusal and not the cache stop", got)
+		}
 	})
 	t.Run("a-dependency-replaced-by-a-directory", func(t *testing.T) {
 		// dep.example/z is replaced by the directory o/third/z@v1, which
@@ -433,12 +526,13 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 			{"../o/modcache/cache/...", "matches no package"},
 			// The same check for a folder that does not exist.
 			{"../nowhere", "matches no package"},
-			// The Go command's own refusal: a folder that exists outside
-			// every member.
+			// The Go command's own refusal: a folder outside every member.
+			// The refusal is the same whether or not the folder exists
+			// (measured by a review); here it exists.
 			{"../elsewhere/...", "directory prefix ../elsewhere does not contain modules listed in go.work"},
 		} {
 			got := drFail(t, []string{above, c[0]})
-			if !strings.Contains(got, c[1]) || strings.Contains(got, "module cache") {
+			if !strings.Contains(got, c[1]) || strings.Contains(got, drCacheMark) {
 				t.Errorf("depmag surface %s %s: stderr\n%s\nwant the earlier check's error, holding %s, and not the cache stop", above, c[0], got, c[1])
 			}
 		}
@@ -452,7 +546,7 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 		drBuild(t, drLayout{vendor: true, cache: "o/vendor/mc", work: "use ./m\nuse ../o\nuse ../o/vendor/x\n",
 			files: map[string]string{"o/vendor/x/go.mod": "module example.com/x\n\ngo 1.25\n", "o/vendor/x/x.go": "package x\n"}})
 		got := drFail(t, []string{"../o/vendor/..."})
-		if !strings.Contains(got, "target is refused: it lies in a workspace member's vendor directory") || strings.Contains(got, "module cache") {
+		if !strings.Contains(got, "target is refused: it lies in a workspace member's vendor directory") || strings.Contains(got, drCacheMark) {
 			t.Errorf("depmag surface ../o/vendor/...: stderr\n%s\nwant the vendor refusal and not the cache stop", got)
 		}
 	})
@@ -527,6 +621,31 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 		// ./m only imports q/sub: B' alone.
 		drListed(t, []string{"surface", "./m"}, bPkg, bMod)
 		drCacheStop(t, []string{"surface", "./m", above}, "2", above, r, rDep)
+	})
+	t.Run("with-two-records-under-one-id", func(t *testing.T) {
+		// The listing with tests holds two different records under one
+		// ID (DEFECTS.md D60): the test program of cmd/m and the package
+		// cmd/m.test. The cache stop is one of the target's own findings:
+		// it is reported first and the conflict after it. Without tests
+		// there is no conflict and the cache stop stands alone.
+		dir := drOwnModule(t, drLayout{files: map[string]string{
+			"o/cmd/m/main.go":      "package main\n\nfunc main() {}\n",
+			"o/cmd/m/m_test.go":    "package main\n\nimport \"testing\"\n\nfunc TestM(t *testing.T) {}\n",
+			"o/cmd/m.test/main.go": "package main\n\nimport _ \"dep.example/q\"\n\nfunc main() {}\n",
+		}})
+		drFromAlone(t, filepath.Join(dir, "o"))
+		const dep = "dep.example/q v1.0.0"
+		drCacheStop(t, []string{"surface", "--tests=exclude", "./..."}, "1", "./...", "dep.example/q", dep)
+		const conflict = `the Go command listed two different packages with the ID "example.com/o/cmd/m.test"`
+		// The conflict alone, where no pattern meets the cache stop.
+		if got := drFail(t, []string{"--tests=include", "./cmd/..."}); !strings.Contains(got, conflict) || strings.Contains(got, drCacheMark) {
+			t.Errorf("depmag surface --tests=include ./cmd/...: stderr\n%s\nwant the conflict alone", got)
+		}
+		got := drFail(t, []string{"--tests=include", "./..."})
+		first, _, _ := strings.Cut(drCacheSaid("1", "./...", os.Getenv("GOMODCACHE"), "dep.example/q", dep), "\n")
+		if !strings.HasPrefix(got, first+"\n") || !strings.Contains(got[min(len(first), len(got)):], conflict) {
+			t.Errorf("depmag surface --tests=include ./...: stderr\n%s\nwant the cache stop's diagnostic first and the conflict after it", got)
+		}
 	})
 	t.Run("a-target-whose-packages-belong-to-no-module", func(t *testing.T) {
 		// A control, not an order case: such a target matched no versioned
