@@ -16,8 +16,8 @@ import (
 // the owner's decision 5 of 2026-12-16, and this file states no condition
 // of its own: a comment here says what a layout holds and what S9 gives
 // for it. S9 rests on the owner's decision of 2026-12-13, the answers Q2
-// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12, 13 and 15
-// of 2026-12-16; decision 12 replaces decision 7.
+// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12, 13, 15 and
+// 18 to 21 of 2026-12-16; decision 12 replaces decision 7.
 //
 // Order (the owner's answer Q3 of 2026-12-15: "Check for the cache overlap
 // before configuration discovery. Keep the earlier Go and target eligibility
@@ -110,9 +110,10 @@ func drCacheStop(t *testing.T, args []string, n, pattern, pkg, dep string) {
 }
 
 // drCacheStopNaming is drCacheStop with the module cache's path given: the
-// path the message names is GOMODCACHE cleaned by text as the Go command
-// cleans it (the owner's decisions 18 and 21 of 2026-12-16), which a test
-// that sets an uncleaned or a relative GOMODCACHE states itself.
+// path the message names is GOMODCACHE cleaned by text, a relative value
+// first counted from the folder the Go command ran in (the owner's
+// decisions 18 and 21 of 2026-12-16), which a test that sets an uncleaned
+// or a relative GOMODCACHE states itself.
 func drCacheStopNaming(t *testing.T, args []string, n, pattern, cache, pkg, dep string) {
 	t.Helper()
 	got, out, stderr := drRuns(args)
@@ -608,8 +609,8 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 	})
 	t.Run("vendor-mode-a-relative-cache-path", func(t *testing.T) {
 		// GOMODCACHE is the relative path vendor/mc, which the Go
-		// command accepts in vendor mode and reads from the folder it
-		// ran in: a relative path counts from there (decision 18), so
+		// command accepts in vendor mode. A relative path counts from
+		// the folder the Go command ran in (decision 18), so
 		// the cache is o/vendor/mc, as in
 		// vendor-mode-a-narrower-wildcard-beside-the-cache, and
 		// ./vendor/dep... stops, the message naming the cleaned
@@ -1034,7 +1035,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 	t.Run("vendor-mode-a-chain-of-links-that-ends-outside-the-start-folder", func(t *testing.T) {
 		// GOMODCACHE lies below vendor/ as written, through a chain of
-		// forty links that ends in a folder outside o. The operating
+		// sixty-four links that ends in a folder outside o. The operating
 		// system refuses to open the path for its number of links; S9
 		// resolves a path link by link, reaches the folder outside, and
 		// compares the resolved paths: the start folder does not hold
@@ -1050,7 +1051,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 			t.Fatal(err)
 		}
 		previous := outside
-		for i := 39; i >= 0; i-- {
+		for i := 63; i >= 0; i-- {
 			link := filepath.Join(vendor, "_c"+string(rune('a'+i/26))+string(rune('a'+i%26)))
 			if err := os.Symlink(previous, link); err != nil {
 				t.Skip("cannot create a symlink here:", err)
@@ -1059,7 +1060,7 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		}
 		cache := filepath.Join(previous, "cache")
 		if _, err := os.Stat(cache); err == nil {
-			t.Skip("the operating system opens a path through forty links here, so the two ways of resolving it agree")
+			t.Skip("the operating system opens a path through sixty-four links here, so the two ways of resolving it agree")
 		}
 		t.Setenv("GOMODCACHE", cache)
 		drFirstParty(t, []string{"./vendor/dep..."}, []string{"dep.example/q", "dep.example/q/sub"}, []string{"dep.example/q"})
