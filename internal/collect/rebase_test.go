@@ -257,7 +257,10 @@ func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 	if filepath.Separator != '/' {
 		t.Skip("unix paths")
 	}
-	mod := func(p string) *gotool.RawModule { return &gotool.RawModule{Path: p} }
+	// A module with the folder the Go command reports for it, "" for a
+	// vendored module, for which it reports none: a `...` pattern outside
+	// the vendor rule is named by folders (ADR-0013).
+	mod := func(p, dir string) *gotool.RawModule { return &gotool.RawModule{Path: p, Dir: dir} }
 	olib := []string{"/w/ws/app", "/w/olib"}
 	for _, c := range []struct {
 		root, match string
@@ -267,58 +270,60 @@ func TestATargetOutsideTheRootIsLabelledHoweverFarItClimbs(t *testing.T) {
 		members     []string
 	}{
 		{"/home/u/proj", "/opt/x/...", []gotool.RawPackage{
-			{ImportPath: "example.com/x/a", Dir: "/opt/x/a", Module: mod("example.com/x")},
+			{ImportPath: "example.com/x/a", Dir: "/opt/x/a", Module: mod("example.com/x", "/opt/x")},
 		}, "module:example.com/x:...", "./../../../opt/x/...", false, nil},
 		{"/a", "/b", []gotool.RawPackage{
-			{ImportPath: "example.com/b", Dir: "/b", Module: mod("example.com/b")},
+			{ImportPath: "example.com/b", Dir: "/b", Module: mod("example.com/b", "/b")},
 		}, "module:example.com/b:.", "./../b", false, nil},
 		{"/home/u/proj", "/home/u/outsider/...", []gotool.RawPackage{
-			{ImportPath: "example.com/outsider", Dir: "/home/u/outsider", Module: mod("example.com/outsider")},
+			{ImportPath: "example.com/outsider", Dir: "/home/u/outsider", Module: mod("example.com/outsider", "/home/u/outsider")},
 		}, "module:example.com/outsider:...", "./../outsider/...", false, nil},
 		{"/home/u/proj", "/opt/go/src/errors", []gotool.RawPackage{
 			{ImportPath: "errors", Dir: "/opt/go/src/errors", Standard: true},
 		}, "std:errors", "./../../../opt/go/src/errors", false, nil},
 		{"/home/u/proj", "/home/u/proj/cmd/app", []gotool.RawPackage{
-			{ImportPath: "example.com/proj/cmd/app", Dir: "/home/u/proj/cmd/app", Module: mod("example.com/proj")},
+			{ImportPath: "example.com/proj/cmd/app", Dir: "/home/u/proj/cmd/app", Module: mod("example.com/proj", "/home/u/proj")},
 		}, "./cmd/app", "", false, nil},
 		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
-			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep")},
+			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep", "")},
 		}, "module:example.com/dep:...", "./../olib/vendor/example.com/dep/...", true, olib},
 		// V1: a start above the module meant.
 		{"/w/ws", "/w/olib/vendor/...", []gotool.RawPackage{
-			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep")},
+			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/dep", "")},
 		}, "vendor:...", "./../olib/vendor/...", true, olib},
 		// V8: a nested vendor directory is a folder of its module.
 		{"/w/ws", "/w/olib/vendor/example.com/dep/q/vendor/...", []gotool.RawPackage{
-			{ImportPath: "example.com/dep/q/vendor/example.com/z", Dir: "/w/ws/vendor/example.com/dep/q/vendor/example.com/z", Module: mod("example.com/dep")},
+			{ImportPath: "example.com/dep/q/vendor/example.com/z", Dir: "/w/ws/vendor/example.com/dep/q/vendor/example.com/z", Module: mod("example.com/dep", "")},
 		}, "module:example.com/dep:q/vendor/...", "./../olib/vendor/example.com/dep/q/vendor/...", true, olib},
 		// V12: only the nested module's packages, whose root the start lies above.
 		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
-			{ImportPath: "example.com/dep/sub/s", Dir: "/w/ws/vendor/example.com/dep/sub/s", Module: mod("example.com/dep/sub")},
+			{ImportPath: "example.com/dep/sub/s", Dir: "/w/ws/vendor/example.com/dep/sub/s", Module: mod("example.com/dep/sub", "")},
 		}, "vendor:example.com/dep/...", "./../olib/vendor/example.com/dep/...", true, olib},
 		// The whole-element comparison, on a constructed input: example.com/de
-		// is a prefix of example.com/dep as text, not by elements.
+		// is a prefix of example.com/dep as text, not by elements. The
+		// package's import path is within its module's path, so §9.4's stop
+		// for a package outside its module does not end it (ADR-0013).
 		{"/w/ws", "/w/olib/vendor/example.com/dep/...", []gotool.RawPackage{
-			{ImportPath: "example.com/dep/p", Dir: "/w/ws/vendor/example.com/dep/p", Module: mod("example.com/de")},
+			{ImportPath: "example.com/de/p", Dir: "/w/ws/vendor/example.com/de/p", Module: mod("example.com/de", "")},
 		}, "vendor:example.com/dep/...", "./../olib/vendor/example.com/dep/...", true, olib},
 		// V23's comparison: VENDOR is not the vendor directory, byte for byte.
 		{"/w/ws", "/w/olib/VENDOR/example.com/dep/...", []gotool.RawPackage{
-			{ImportPath: "example.com/olib/VENDOR/example.com/dep/p", Dir: "/w/olib/VENDOR/example.com/dep/p", Module: mod("example.com/olib")},
+			{ImportPath: "example.com/olib/VENDOR/example.com/dep/p", Dir: "/w/olib/VENDOR/example.com/dep/p", Module: mod("example.com/olib", "/w/olib")},
 		}, "module:example.com/olib:VENDOR/example.com/dep/...", "./../olib/VENDOR/example.com/dep/...", true, olib},
 		// V30's comparison: vendored is not vendor, by whole elements.
 		{"/w/ws", "/w/olib/vendored/...", []gotool.RawPackage{
-			{ImportPath: "example.com/olib/vendored/y", Dir: "/w/olib/vendored/y", Module: mod("example.com/olib")},
+			{ImportPath: "example.com/olib/vendored/y", Dir: "/w/olib/vendored/y", Module: mod("example.com/olib", "/w/olib")},
 		}, "module:example.com/olib:vendored/...", "./../olib/vendored/...", true, olib},
 		// Run 13's unit half.
 		{"/tmp/ws", "/private/tmp/ws/app/...", []gotool.RawPackage{
-			{ImportPath: "example.com/app", Dir: "/private/tmp/ws/app", Module: mod("example.com/app")},
-			{ImportPath: "example.com/app/cmd/app", Dir: "/private/tmp/ws/app/cmd/app", Module: mod("example.com/app")},
+			{ImportPath: "example.com/app", Dir: "/private/tmp/ws/app", Module: mod("example.com/app", "/private/tmp/ws/app")},
+			{ImportPath: "example.com/app/cmd/app", Dir: "/private/tmp/ws/app/cmd/app", Module: mod("example.com/app", "/private/tmp/ws/app")},
 		}, "module:example.com/app:...", "./../../private/tmp/ws/app/...", false, nil},
 	} {
 		for i := range c.recs {
 			c.recs[i].Match = []string{c.match}
 		}
-		got, locs, err := renderTarget(c.root, c.root, []string{c.match}, c.recs, newVendorScope(c.vendor, c.members))
+		got, locs, err := renderTarget(c.root, c.root, []string{c.match}, c.recs, newVendorScope(c.vendor, c.members), naming{})
 		if err != nil {
 			t.Errorf("root %s, %s: %v; want no refusal", c.root, c.match, err)
 			continue

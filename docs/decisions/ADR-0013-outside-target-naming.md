@@ -6,10 +6,13 @@
 Would amend §§2.1, 9.1.1, 9.4, 11 and 16 and the Accepted ADR-0001,
 ADR-0003, ADR-0011 and ADR-0012 on acceptance. This record proposes the
 specification text and the amendment paragraphs, and lists the ADR lines
-that change. It applies none of them, and it changes no product code: this
-is phase 1 of the candidate `candidate/d69c`, which writes this draft, the
-search DEFECTS.md D69 calls for, and a focused set of regression tests, and
-then stops for the owner. One of its stops, the cache stop, covers `...`
+that change. It applies none of them. Phase 1 of the candidate
+`candidate/d69c` wrote this draft, the search DEFECTS.md D69 calls for, and
+a focused set of regression tests, and changed no product code. Phase 2,
+the code round, implements the proposed text the owner approved on
+2026-12-17 ("For the code round"). This record stays Proposed in the
+candidate: the specification text and the amendment paragraphs are applied
+by the owner's acceptance patch. One of its stops, the cache stop, covers `...`
 patterns inside the analysis root too (the owner's decision of 2026-12-13).
 Every measurement here used go1.27.1 and no other Go version, and the Go
 command's source was read at go1.27.1 only, most of it by the reviews,
@@ -199,8 +202,9 @@ not separate owner decisions; the owner's words govern:
 - "Configured Go module cache" is the cache the Go command uses, as `go env
   GOMODCACHE` reports it, the default included. (Superseded for "as
   `go env GOMODCACHE` reports it" by the owner's decision 18 of
-  2026-12-16, below: the path is the one the Go command uses, which is
-  that value cleaned.)
+  2026-12-16, below: the module cache's path is that value cleaned by
+  text. What the Go command reads at that path is no part of the rule,
+  by decision 22 of 2026-12-17.)
 - "Starts strictly above" holds compared as typed or with both paths
   resolved through symbolic links. (Superseded by the owner's decision
   12 of 2026-12-16, below: the resolved paths decide where both
@@ -622,8 +626,9 @@ the order stays that reading. After each listing: the starting folder
 and the cache's path are cleaned by text, a relative value of
 GOMODCACHE being first joined to the working directory as the Go
 command spells it and then cleaned (decision 22); symbolic links are
-resolved by Go's standard resolver, `filepath.EvalSymlinks` (decision
-22); the cache is confirmed absent, and there is no stop, where the
+resolved by Go's standard resolver (decision 22, whose words are "Go’s
+standard link resolver"; that it is `filepath.EvalSymlinks` is this
+record's identification); the cache is confirmed absent, and there is no stop, where the
 resolution reports that the path does not exist or that a component is
 not a directory, or where the resolved cache is not a directory; where
 the resolution fails for any other reason, as permission denied or too
@@ -632,7 +637,18 @@ fallback decision 22 applies where the resolver gives up; otherwise
 the resolved paths are compared. S9 states that order without naming a
 function. That function follows 255 links and fails at the next with
 the error it gives a loop (the semantic review of round 12, measured
-there, relayed); S9 says that a resolution which gives up on the
+there, relayed). The 255 count every link met in resolving one path,
+not the links of one chain: through one more link in the path before a
+chain, a chain of 254 resolves and one of 255 does not (the review of
+round 12b, measured there, relayed). "As the Go command spells it" is
+the spelling DepMag gives the Go command for its working directory,
+which follows the PWD variable DepMag is started with (that review,
+read there in main's code, relayed), so the code round needs no Go
+command to learn it. In the layout the review of round 12's repairs
+measured for its R4, the working directory spelled through a link and
+GOMODCACHE `../o/vendor/mc`, the joined and cleaned path names no
+folder, the cache is confirmed absent and the run exits 0 (inferred by
+the review of round 12b; pinned by the code round, below). S9 says that a resolution which gives up on the
 number of links has not resolved the path, so such a chain takes the
 comparison as written, by decision 19's "link error" and by decision
 22.
@@ -641,7 +657,11 @@ Their basis, as the handoff gives it (relayed; each layout measured
 again by this candidate, below):
 
 - Decision 18: `go env GOMODCACHE` prints the value as set, while the
-  Go command uses it cleaned. With GOMODCACHE `<o>/lnk/../modcache` it
+  Go command uses it cleaned. (Qualified by the review of round 12's
+  repairs, measured there, relayed: the folders below the cache's root
+  are read and written at the cleaned path, while the root itself is
+  made at the path as set; and for a relative value the Go command
+  reads no cache folder at all.) With GOMODCACHE `<o>/lnk/../modcache` it
   reads the cache at `<o>/modcache`, and main counts `dep.example/q`
   first-party. The Go command builds each cache folder by joining
   GOMODCACHE with the folder's name, which cleans the path (the Go
@@ -761,6 +781,46 @@ What it changes here:
   inferred there), and not the owner's words: S9's words already allow
   both answers, and the record settles the two corner cases. It is
   listed in "Still for the owner".
+
+**The owner's decision 23 of 2026-12-17** (relayed from the handoff of
+the code round). The owner's words, verbatim:
+
+> I'd choose A and approve this hash, with the approval explicitly
+> recording that an empty effective cache path means there's no cache to
+> check.
+
+What it settles, by the handoff (relayed):
+
+- "This hash" is the hash of the proposed text as decision 22 left it,
+  at the commit the review of round 12b read. The proposed text has not
+  changed since, and the code round may not change it.
+- "A" was the advisor's option: decision 22's two corner answers stay
+  in this record and not in S9, as decision 9 kept the order beside the
+  conflict in the record. Those answers are that a relative value is
+  joined to the working directory as the Go command spells it and then
+  cleaned, and that links are resolved by Go's standard resolver, with
+  the comparison as written where it gives up. It answers the first
+  finding of the review of round 12b, on the reach of decision 22.
+- An empty value of GOMODCACHE, as the Go command reports it, means
+  there is no module cache: no cache stop. It answers that review's
+  second finding. Basis, relayed from that review and measured there:
+  with HOME, GOPATH and GOMODCACHE unset, `go env GOMODCACHE` prints an
+  empty value, and in vendor mode the Go command still lists the
+  vendored packages. Measured again by this candidate, in the test
+  named next: the empty value, and exit 0 for both runs.
+
+What it changes here: nothing in the hashed text. The code round's
+check treats an empty value as no cache before it joins or cleans
+anything. Pinned by `vendor-mode-no-value-for-the-module-cache` in
+`TestTheCacheStopOnTheCasesCarriedToTheCodeRound`, which first asserts,
+with a `go env` of its own, that the value is empty, and then that
+`./vendor/dep...` typed in `o` and `../dep...` typed in `o/vendor/x`
+exit 0; and by the unit test `TestAnEmptyModuleCacheValueStopsNothing`.
+Joined to the working directory as a relative value is, the empty
+value would be that directory, and the second run would stop (measured:
+with the rule removed both tests fail). The nearest case that still
+stops is a relative value that names a folder that exists,
+`vendor-mode-a-relative-cache-path`.
 
 **Two sentences of the proposed text reworded for one claim.** S9 said
 until round 10 that a run with a qualifying package "would count a
@@ -1454,10 +1514,11 @@ the cache stop apply to their layouts. With the cache at
 `vendor/dep.example`, every run measured in which `./vendor/...` reached
 a cached folder that `vendor/` does not also hold was refused by the Go
 command; the run it accepted matched the vendored packages alone, and
-S9 keeps it. Not pinned by any test: the comparison of a start folder
-with the module cache where a path does not resolve for another reason
-than the cache's absence, in a case where the written paths put the
-start folder above the cache.
+S9 keeps it. The comparison of a start folder with the module cache
+where a path does not resolve for another reason than the cache's
+absence, in a case where the written paths put the start folder above
+the cache, is pinned since round 12 by the two leaves of
+`vendor-mode-a-cache-path-that-does-not-resolve-for-another-reason`.
 
 **Why.** The module of a package a pattern matched is first-party (read,
 `spec/depmag_spec.md:724-725`: "The default first-party set is the set of
@@ -1915,6 +1976,14 @@ The answers are quoted with the rulings. What each settles here:
 
 ## Still for the owner
 
+Answered by the owner's decision 23 of 2026-12-17, which approves the
+hashed proposed text and keeps decision 22's two corner answers in this
+record. Nothing of the proposed text is open. What is left for the
+owner is the acceptance itself: the specification text and S23's
+paragraphs are applied by the owner's acceptance patch, with the date
+of acceptance the owner confirms. The two items as they stood before
+that decision:
+
 - The hashed proposed text as revised for decisions 8, 12 to 15 and 18
   to 21 of 2026-12-16 and for decision 22 of 2026-12-17. It has one
   change that follows no decision in the owner's words: S10's list of
@@ -1958,7 +2027,7 @@ approved message stands, its "starts in" being the folder the scan
 starts in once links are followed (decision 16); a review's
 findings are sorted by whether they call the rule or its evidence into
 question (decision 17); the module cache's path is GOMODCACHE cleaned
-by text as the Go command cleans it (decision 18); a cache is
+by text, before any link is followed (decision 18); a cache is
 confirmed absent, with no stop, where its path is a missing folder, a
 link to one, a file or a path through a file, and a permission or link
 error keeps the comparison as written (decision 19, which amends
@@ -1970,7 +2039,9 @@ about where the Go command reads and writes the cache; for a relative
 GOMODCACHE the message names the absolute path; a relative value is
 joined to the working directory as the Go command spells it and then
 cleaned; and links are resolved by Go's standard resolver, with the
-comparison as written where it gives up.
+comparison as written where it gives up. By decision 23 the hashed
+proposed text is approved, those two answers stay in this record, and
+an empty value of GOMODCACHE means there is no module cache to check.
 
 ## Two recommendations of a checker, and what this record does with each
 
@@ -2000,7 +2071,8 @@ between double quotation marks with Go's escapes; C the module cache's
 path, which is GOMODCACHE cleaned by text, a
 relative value first counted from the folder the Go command ran in, so
 that C is absolute, and not the path its links lead to (decisions 18
-and 21 of 2026-12-16); V a
+and 21 of 2026-12-16; the absolute path for a relative value by
+decision 22 of 2026-12-17); V a
 module version.
 
 | Message | Status | Text |
@@ -2019,9 +2091,9 @@ function (`drCacheSaid`), so that a change of wording is made in one
 place; a test that expects another error tells the cache stop's absence
 by a part of that same text (`drCacheMark`). The quoting is pinned by a
 pattern spelled through a folder named `x"y`, which the message shows as
-`"./../x\"y/../o/..."`. The guard's message is pinned by no test of this candidate: no
-accepted layout reaches it, and its pin is owed to the code round's unit
-test.
+`"./../x\"y/../o/..."`. The guard's message is pinned by the code round's unit test,
+`TestTheGuardSaysThatDepMagCannotNameAPatternTheGoCommandAccepted`, on
+controlled records: no accepted layout reaches it.
 §9.4 permits an error message to show a path (read, within
 `spec/depmag_spec.md:2588`: "An error message may show any of these paths,
 whole or rewritten").
@@ -2056,7 +2128,9 @@ expects:
 | The same | the cache stop on a later pattern first | 1 |
 | The conflict of two records under one ID, alone | the cache stop's whole message first and the conflict after it | 1 |
 
-Every failure is expected until the code round. The 56 passing leaves:
+Every failure was expected until the code round, whose implementation
+makes each of the 23 tests and 165 leaves pass (measured at the
+candidate's tip, go1.27.1 on macOS). The 56 leaves that passed at main:
 
 - the Go command's own refusals, 19 leaves: the 17 layouts of
   `TestTheDotsRouteReportsTheGoCommandsRefusal`, one of which, ENV, also
@@ -2096,7 +2170,7 @@ Every failure is expected until the code round. The 56 passing leaves:
   `TestAPackageWithinItsModuleOutsideTheRootIsLabelled`,
   `TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget`).
 
-All of them must keep passing after the code round.
+All of them keep passing after the code round (measured).
 
 ## Proposed specification text
 
@@ -2973,6 +3047,11 @@ Owed to the code round and reachable by a CLI fixture with the Go
 command's own records: a module replaced at a version where the
 selected version differs from the one a go.mod requires (decision 13).
 
+The code round added each of these, and the tests this record carried
+forward: "For the code round" names every one. Its CLI tests are in
+`cmd/depmag/dotscarried_test.go` and its unit tests in
+`internal/collect/outsidenaming_test.go`.
+
 The module-mode runs made in member `o` set `GOWORK=off`, so that no
 `go.work` in a folder above the test's own directory can change the
 analysis root.
@@ -3168,8 +3247,8 @@ the decisions of 2026-12-12. As it now stands:
   the safeguard of step 1 (the naming choice of 2026-12-12; the answer Q4
   of 2026-12-15); the cache stop (the decision of 2026-12-13; the answers
   Q2 and Q3 of 2026-12-15; the decisions 1, 2, 4, 5, 8 and 10 to 15 of
-  2026-12-16, decision 12 replacing decision 7, and the decisions 18 to
-  21); §2.1's named list of refusal grounds (the
+  2026-12-16, decision 12 replacing decision 7, the decisions 18 to
+  21, and the decisions 22 and 23 of 2026-12-17); §2.1's named list of refusal grounds (the
   answer Q5 of 2026-12-15).
 - **Deferred:** D28 to D30, D32 to D34, D36, D38, D40, D41, D43, D44, D49
   to D52, D56, D60, P2.
@@ -3180,93 +3259,136 @@ the decisions of 2026-12-12. As it now stands:
 
 ## For the code round
 
-Not started. It needs the owner's explicit approval of the semantics
-and of the hashed proposed text. The order of errors and the guard's
-message are approved (the answers Q3 and Q1 of 2026-12-15), and so is
-the cache stop's message (decision 11 of 2026-12-16). The cache stop is
-placed in `Collect` after the no-module
-check and before the conflict alone is returned and `ownership.Discover`
-is called (read, `internal/collect/collect.go:419-428`), with the
-conflict after the stop's whole message where there is one. Non-test Go files it
-would change: `internal/collect/collect.go`, `internal/collect/target.go`,
-`internal/collect/outsidemodule.go` (the earlier record's D6) and
-`internal/collect/reported.go` (this record, (c) above). It would add no Go
-command: the member list, the packages' directories, the module folders,
-`GOROOT` and the module cache come from the commands DepMag already runs
-(`go env`, `go list -m -json`, `go list -deps`). The module cache is
-already among the values read (read, `internal/gotool/gotool.go:297`, the
-field `GOMODCACHE` of `GoEnv`, filled by `go env -json`; relayed from a
-search agent: no non-test code uses it today). A test of main counts the
-`go env` commands of a collection
-(`TestTheCgoSettingIsTheGoCommandsSelectionForTheResolvedTarget`), so the
-stop must use that read and add none (measured: a probe that ran a second
-`go env` failed it). It adds the unit tests named above, changes the
-records of `rebase_test.go`'s unit cases, registers the new §11 rows in
-`internal/docs/matrix_test.go`, and corrects each code comment it makes
-false.
+Started on 2026-12-17 and carried out by this candidate, on the owner's
+approval of the hashed proposed text (decision 23). The order of errors and
+the guard's message were approved before it (the answers Q3 and Q1 of
+2026-12-15), and so was the cache stop's message (decision 11 of
+2026-12-16). What it did, each read by this candidate in the code at the
+candidate's tip:
 
-**Carried forward to it under decision 17**, each with the reason it
-leaves the rule and its evidence standing:
+- **The files.** The non-test Go files changed are the four this record
+  named: `internal/collect/collect.go`, `internal/collect/target.go`,
+  `internal/collect/outsidemodule.go` (the earlier record's D6) and
+  `internal/collect/reported.go` ("Where B′ runs", (c)). No other non-test
+  Go file changed.
+- **The cache stop** is `cacheStop`, in `outsidemodule.go`. `Collect` calls
+  it after the no-module check and before the conflict alone is returned
+  and `ownership.Discover` is called, with the conflict after the stop's
+  whole message where there is one. Its steps are S9's, in the order of
+  the checks given with decisions 18 to 21, with decision 22's two
+  answers and decision 23's: an empty value is no cache; a relative value
+  is joined to the working directory, as DepMag gives it to the Go
+  command, and cleaned; links are resolved by `filepath.EvalSymlinks`.
+  With `--tests=only` the collection without tests is a whole collection,
+  so the check follows its listing too.
+- **No Go command is added.** The module cache and `GOROOT` are read from
+  the `go env` record the collection already has, the members' folders
+  from the `go list -m -json` a workspace already runs, and outside a
+  workspace the main module's folder from the listing's own records.
+  `TestTheCgoSettingIsTheGoCommandsSelectionForTheResolvedTarget`, which
+  counts the `go env` commands of a collection, passes unchanged
+  (measured).
+- **B and naming** are in `target.go`: `targetLabel` checks B first, for a
+  pattern naming one directory, a `...` pattern and one the vendor rule
+  labels; `dotsLabel` then takes the three steps, and where none names
+  the pattern the guard reports it.
+- **B′** is `outsideListed`, called once at the end of `Collect`. The
+  collection without tests that `--tests=only` takes does not run it and
+  hands its records back (`runtimeSurface`, in `reported.go`), so the
+  check is made once over both listings.
+- **The messages** are those of "Messages", each pinned whole.
+- **Code comments** that the change made false are corrected in those
+  four files: `outsidemodule.go`'s on the stop and on `labelError`;
+  `target.go`'s on `renderTarget`, `targetLabel`, the vendor scope and
+  the vendor refusal; `collect.go`'s package comment, `ErrVendorMember`'s
+  and the order within acquisition; `reported.go`'s on the second load.
+  The comment on `basisOf` in `internal/report/surface.go`, which the
+  search listed, is about a replacement's directory and stays true
+  (read).
+- **The unit tests left to it** are in
+  `internal/collect/outsidenaming_test.go`, on controlled records: the
+  guard's message, that it claims no change, and B before it on one
+  pattern (`TestTheGuardSaysThatDepMagCannotNameAPatternTheGoCommandAccepted`);
+  `std` counted in D14's byte-order tie
+  (`TestStdCountsAsAPathWhereTwoFoldersHoldAStartFolderAtOneDistance`);
+  the safeguard rejecting a standard-library candidate
+  (`TestTheSafeguardRejectsAStandardLibraryCandidateWithAPackageBesideIt`);
+  B′ once over two successful listings that differ, with a test copy
+  compared by the package it copies
+  (`TestEveryListedPackageIsCheckedOnceOverTheRecordsOfBothListings`);
+  and a naming error met only in the collection without tests
+  (`TestAnErrorMetOnlyInTheCollectionWithoutTestsIsReportedThroughThatLoad`,
+  which replaces that collection through a variable kept for the test).
+- **`rebase_test.go`'s unit cases** keep their expectations, and their
+  records now carry the folder the Go command reports for a module, none
+  for a vendored one. One constructed record, whose import path was not
+  within its module's path, is now within it, so that the case still
+  pins the whole-element comparison of the vendor rule; that such a
+  record stops a pattern the vendor rule labels is
+  `TestAPatternTheVendorRuleLabelsStopsForAPackageOutsideItsModule`.
+- **The §11 rows** exist only with the proposed text, so their
+  registration in `internal/docs/matrix_test.go` is in the owner's
+  acceptance patch and not in the candidate's commits, whose tests pass
+  against the specification as it stands.
 
-- A test of a module replaced at a version whose selected version
-  differs from the one a go.mod requires (decision 13). The rule
-  chooses the selected version, as the Go command's Module field gives
-  it. The existing test's layout has the selected and the required
-  version equal, so it does not tell them apart; the missing test
-  would catch an implementation that read the version from a go.mod's
-  require line.
-- Tests of the letter-case spellings of the module cache's path on a
-  file system that keeps case apart, and of the spelling
-  `<lay>/O/modcache`, which is measured and in no test. Where the file
-  system folds case the Go command refuses the run, which is pinned.
-- A test that tells a check made after each listing from a check made
-  before each listing. `a-first-download-with-tests-only` tells a check
-  after each listing from one made once before the first. A CLI run
-  tells the other two apart and is in no test: the first run of
-  `surface --allow-download dep.example/q/... ./...` into an absent
-  cache inside `o`, whose one listing has `./...` matching q (the
-  semantic review of round 12, measured there, relayed). It supports
-  decision 20; the test adds coverage.
-- Tests the fixture review of round 12 found missing, each leaving
-  S9's answer one (relayed): a relative GOMODCACHE with DepMag run
-  from a folder below the module's root, which tells the folder the
-  Go command ran in from the module's root; a start folder typed
-  through a link with a cache path that does not resolve for another
-  reason, which tells "either could not be resolved" from resolving
-  each path alone; a cache path that is a link to a regular file; and
-  a chain of more links than the resolver follows.
-- A layout in which S10's comparison through links with the standard
-  library's source folder decides a label, as `…/goroot/src/e...` in
-  the layout of GRTR (at main the internal invariant; the fixture
-  review of round 11, relayed). S1 states the comparison; the test
-  would add coverage.
-- Tests of the link directions the notes with decisions 12 and 13 call
-  not pinned: a link to the root of a directory replacement that holds
-  no package, and a start folder inside the cache as written that is
-  the cache, or apart from it, once resolved. S9 gives each one answer
-  by the resolved paths; the tests would add coverage.
-- Slips of this record that the review of round 12's repairs found
-  (relayed) and that stand uncorrected, none in the hashed text and
-  none bearing on an outcome. Its R2 had two places: S9's, and the one
-  in "Messages", and both are done by decision 22. Its R5: two items
-  of this list are misdescribed. "A start folder typed through a link"
-  is the layout with the working directory spelled through a link, a
-  pattern typed through a link having been measured there not to
-  serve; and "a chain of more links than the resolver follows" was
-  found missing by the semantic review of round 12, not the fixture
-  review. Its R6: the sentence under "The cache stop" that begins "Not
-  pinned by any test: the comparison" is untrue since round 12, the
-  two leaves of
-  `vendor-mode-a-cache-path-that-does-not-resolve-for-another-reason`
-  pinning it. Its R7: the test file's paragraph on the order does not
-  say that the check follows each listing, and the basis of decision
-  18 above, "the Go command uses it cleaned", stands without the
-  measurement that qualifies it for the cache's root and for a
-  relative value.
-- Tests of decision 22's two corner cases, in no test: a relative
-  GOMODCACHE beginning with `..` with the working directory reached
-  through a link, which tells joining to the directory as spelled from
-  counting from the folder itself; and a chain of 256 links, which
-  tells the standard resolver's limit from a resolver without one. In
-  both the Go command reads no cache at that path (that review,
-  relayed), so the tests would add coverage of a conservative stop.
+**Carried forward to it under decision 17, and done**, in
+`cmd/depmag/dotscarried_test.go` unless another file is named. The
+subtests are those of `TestTheCacheStopOnTheCasesCarriedToTheCodeRound`,
+and each result is measured:
+
+- A module replaced at a version whose selected version differs from the
+  one a go.mod requires (decision 13):
+  `the-selected-version-and-not-the-one-a-go-mod-requires`. Member m
+  requires v1.0.0, member o v1.1.0, and the message names v1.1.0.
+- The spelling `<lay>/O/modcache`, where the file system folds case:
+  `a-cache-folder-below-a-parent-in-another-letter-case`, the Go
+  command's refusal. On a file system that keeps case apart the test
+  skips. That side stays owed with the rest of what is unmeasured there:
+  this candidate had no such file system and wrote no expectation it
+  could not measure.
+- A check made after each listing and not before it:
+  `the-check-follows-the-listing-and-does-not-precede-it`, the first run
+  of `surface --allow-download dep.example/q/... ./...` into an absent
+  cache inside `o`, which stops for the second pattern.
+- A relative GOMODCACHE with DepMag run from a folder below the module's
+  root: `vendor-mode-a-relative-cache-path-counts-from-the-working-directory`.
+- The working directory spelled through a link, with a cache path that
+  does not resolve for another reason:
+  `vendor-mode-a-cache-path-that-does-not-resolve-with-a-linked-working-directory`.
+  The earlier wording of this item, "a start folder typed through a
+  link", misdescribed it: a pattern typed through a link was measured
+  not to serve (the review of round 12's repairs, its R5, relayed).
+- A cache path that is a link to a regular file:
+  `vendor-mode-a-cache-path-that-is-a-link-to-a-file`.
+- A chain of more links than the resolver follows, which the semantic
+  review of round 12 found missing and not the fixture review, as this
+  list said (R5): `vendor-mode-a-chain-of-links-at-the-resolvers-limit`,
+  with 255 links, which resolve, and 256, which do not. It is also the
+  second of decision 22's two corner cases.
+- Decision 22's first corner case, a relative GOMODCACHE beginning with
+  `..` with the working directory reached through a link:
+  `vendor-mode-a-relative-cache-path-is-joined-to-the-working-directory-as-spelled`.
+- S10's comparison through links with the standard library's source
+  folder deciding a label:
+  `TestTheStandardLibrarysSourceFolderThroughALinkNamesAPattern`,
+  `…/goroot/src/e...` in the layout of GRTR.
+- The link directions the notes with decisions 12 and 13 called not
+  pinned: `a-link-inside-the-cache-to-the-root-of-a-directory-replacement`,
+  which stops; and a start folder inside the cache as written that is
+  the cache, or apart from it, once resolved, neither of which stops
+  (`a-start-folder-inside-the-cache-as-written-that-is-the-cache-once-resolved`
+  and `…-that-is-apart-from-it-once-resolved`).
+- The slips of this record that the review of round 12's repairs found.
+  R5 is corrected in this list. R6: the sentence under "The cache stop"
+  now names the two leaves that pin the comparison. R7: the test file's
+  paragraph on the order says that the check follows each listing, and
+  the basis of decision 18 carries the measurement that qualifies it.
+- The findings N3 to N6 of the review of round 12b (relayed). N3: the
+  deleted claim in other words is reworded in the reading of 2026-12-13,
+  in "Still for the owner" and in the comment of `drCacheSaid`. N4: the
+  test files' lists of decisions, C in "Messages", the helper's comment
+  and "The carry-over list" name decision 22, and decision 23 where it
+  applies. N5 and N6: the paragraph on the order of the checks says
+  whose identification the function's name is, what its limit counts,
+  whose spelling the working directory's is, and what decision 22 gives
+  in the layout measured for R4.

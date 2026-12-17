@@ -123,18 +123,21 @@ func cleanPattern(p string) string {
 //
 // A rendering whose first element after `./` is `..` lies outside the
 // analysis root, and its `target` entry is a label instead (§9.4, ADR-0011):
-// it names the package by module and import path, which are the same in every
-// checkout, so that two checkouts at different locations stay comparable
-// (§2.2). The rendering is kept beside the label as its relative path, in
-// TargetLocations, and is not part of identity. However far it climbs it is
-// written, to the filesystem root included. No pattern is refused for lying
-// outside it: vendorRefusals' refusal is for the layout (ADR-0012, D4), and a
-// stop where a package's import path is not within its module's path
-// is labelError's (DEFECTS.md D68; D69 records the rules saying otherwise).
+// it names the pattern by a module and a path within it, so that two
+// checkouts at different locations stay comparable (§2.2). The rendering is
+// kept beside the label as its relative path, in TargetLocations, and is not
+// part of identity. However far it climbs it is written, to the filesystem
+// root included. No pattern is refused merely for lying outside it:
+// vendorRefusals' refusal is for the layout (ADR-0012, D4), cacheStop's for a
+// `...` pattern that starts above the module cache, and labelError's for a
+// matched package whose import path is not within its module's path
+// (DEFECTS.md D68, D69; ADR-0013).
 //
 // A `...` pattern into the vendor directory directly below a workspace
 // member's root, in vendor mode, is labelled by §9.4's vendor rule (ADR-0012,
-// D1 and D2): vs holds the members' roots there and is nil elsewhere.
+// D1 and D2): vs holds the members' roots there and is nil elsewhere. Every
+// other `...` pattern outside the root is named by its starting folder
+// (ADR-0013), for which nm holds the folders the records do not carry.
 //
 // The rendered entries are then sorted in byte order and repeats removed, on
 // the owner's ruling of 2026-10-15 (PENDING-DECISIONS.md O13): `target` is
@@ -142,15 +145,16 @@ func cleanPattern(p string) string {
 // patterns does not change the analysis. What was typed stays in
 // Result.invoked, which the printed command renders (D30).
 //
-// Everything is read lexically, as the toolchain resolved the pattern: the
-// working directory as spelled (the Go command is given it as PWD,
+// Inside and outside are read lexically, as the toolchain resolved the
+// pattern: the working directory as spelled (the Go command is given it as PWD,
 // gotool.withPWD), the analysis root as the Go command reports it from there,
 // and the pattern. That is the reading DEFECTS.md D33 rules, on the toolchain
 // boundary and on avoidability, and it decides inside and outside. Its cost,
 // a second identity for one analysis typed through two spellings, stands: a
 // cross-spelled pattern renders outside and is labelled, beside the `./`
 // entry the other spelling records (ADR-0011, R3). Resolving only the bases
-// did worse (MILESTONE-0012).
+// did worse (MILESTONE-0012). Naming a `...` pattern outside the root is the
+// one place symbolic links are followed here (§9.4, ADR-0013).
 //
 // A pattern filepath.Rel cannot render (on Windows, another volume) lies
 // outside the analysis root and has no relative path: it is labelled, and
@@ -158,7 +162,7 @@ func cleanPattern(p string) string {
 // is an invariant failure, asserted at runtime as §3.4's identity is, and
 // returned as an error, never emitted: an absolute pattern never reaches
 // `target` (§9.4).
-func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage, vs *vendorScope) ([]string, []TargetLocation, error) {
+func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage, vs *vendorScope, nm naming) ([]string, []TargetLocation, error) {
 	matched := map[string][]*gotool.RawPackage{}
 	for i := range raw {
 		for _, m := range raw[i].Match {
@@ -192,7 +196,7 @@ func renderTarget(root, dir string, patterns []string, raw []gotool.RawPackage, 
 			}
 			relPath = &r
 		}
-		label, err := targetLabel(m, abs, matched[m], vs.vendorDirOf(dir, m))
+		label, err := targetLabel(m, abs, matched[m], vs.vendorDirOf(dir, m), nm)
 		if err != nil {
 			// The pattern is not quoted: it can be a machine-local absolute
 			// path. A package outside its module is not an invariant (D68).
@@ -246,34 +250,52 @@ func outside(rendering string) bool {
 	return rendering == "./.." || strings.HasPrefix(rendering, "./../")
 }
 
+// memberFolder is a main module's path and the folder the Go command reports
+// for it: a workspace member, or outside a workspace the main module.
+type memberFolder struct{ path, dir string }
+
+// naming is what naming a `...` pattern outside the analysis root reads
+// beside the pattern's own records (§9.4, ADR-0013): the main modules'
+// folders, and the standard library's source folder, GOROOT's src. All come
+// from commands DepMag runs anyway; naming adds no Go command.
+type naming struct {
+	members   []memberFolder
+	gorootSrc string
+}
+
 // targetLabel is §9.4's label of a filesystem-path pattern outside the
-// analysis root: `module:`, the module path, `:`, and the pattern written as
-// an import path within that module, or `std:` and the import path for the
-// standard library. m is the canonical pattern, abs the directory it names,
-// and recs the records whose Match carries m. vdir is the member's vendor
+// analysis root. m is the canonical pattern, abs the directory it names, and
+// recs the records whose Match carries m. vdir is the member's vendor
 // directory a `...` pattern lies in, under §9.4's vendor rule (ADR-0012), or
 // "" outside it.
 //
-// The label is read from import paths, as the Go command gives them, and not
-// from directories: spellings the Go command resolves to one package, through
-// a symbolic link or not, give one label, and a link inside a module that
-// gives the package a second import path gives it a second label, as
-// matched_packages has a second entry. A directory is read only to find the
-// import path of the directory before a `...` pattern's first element
-// containing `...`. Measured on go1.27.1, the Go command matches such a
-// pattern outside the main module only lexically below a workspace member's
-// directory as go.work spells it (`../lnk/...` through a link to a member is
-// refused), and for a package it loads from that member's directory it
-// reports Dir in the same spelling, so the count of elements below the
-// pattern's directory is read from Dir.
+// Before any pattern is named, a package the pattern matched itself that the
+// Go command places in a module whose path its import path is not within
+// stops the run (§9.4's second stop, ADR-0013's B): the first such package in
+// byte order of import path, for a pattern naming one directory, for a `...`
+// pattern, and for one the vendor rule labels.
 //
-// A `...` pattern into a member's vendor directory (vdir) is read instead from
-// its path below that directory, lexically, and not from the import paths
-// the Go command reports (ADR-0012, rulings 2 and 3): the start is that path
-// up to the element before the first containing `...`, and where it is the
-// module meant's path or below it the label is that module's `module:` label,
-// otherwise `vendor:` and the pattern below the vendor directory.
-func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string) (string, error) {
+// A pattern naming one directory is labelled from import paths, as the Go
+// command gives them, and not from directories: `module:`, the module path,
+// `:`, and the package's import path within that module, or `std:` and the
+// import path for the standard library. Spellings the Go command resolves to
+// one package, through a symbolic link or not, give one label, and a link
+// inside a module that gives the package a second import path gives it a
+// second label, as matched_packages has a second entry.
+//
+// A `...` pattern into a member's vendor directory (vdir) is read from its
+// path below that directory, lexically, and not from the import paths the Go
+// command reports (ADR-0012, rulings 2 and 3): the start is that path up to
+// the element before the first containing `...`, and where it is the module
+// meant's path or below it the label is that module's `module:` label,
+// otherwise `vendor:` and the pattern below the vendor directory. The module
+// meant is the one whose path sorts first among the modules of the packages
+// the pattern matched.
+//
+// Every other `...` pattern is named by its starting folder, the directory
+// before its first element containing `...` (dotsLabel). Where no step of
+// that rule names it, the internal guard reports it (unnamedError).
+func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string, nm naming) (string, error) {
 	// The packages the pattern matched, not a test variant's record, which
 	// carries the same Match: ForTest names the package under test.
 	var pkgs []*gotool.RawPackage
@@ -290,11 +312,31 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string) (string,
 	if len(pkgs) == 0 {
 		return "", errors.New("it matched no package of its own")
 	}
-	// Outside vendor mode the Go command matches a directory pattern within
-	// one module. In vendor mode a pattern into a vendor directory can match
-	// packages of more than one; the module meant is the one whose path sorts
-	// first among the modules of the packages the pattern matched (§9.4,
-	// ADR-0012), and its packages alone are read below.
+	slices.SortFunc(pkgs, func(a, b *gotool.RawPackage) int { return strings.Compare(a.ImportPath, b.ImportPath) })
+	for _, r := range pkgs {
+		if r.Module == nil {
+			continue
+		}
+		if _, err := withinModule(r.ImportPath, r.Module.Path); err != nil {
+			return "", err
+		}
+	}
+
+	elems := strings.Split(m, "/")
+	k := slices.IndexFunc(elems, func(e string) bool { return strings.Contains(e, "...") })
+	if k >= 0 && vdir == "" {
+		start := filepath.Join(abs, strings.Repeat("../", len(elems)-k))
+		if label, ok := dotsLabel(start, strings.Join(elems[k:], "/"), pkgs, nm); ok {
+			return label, nil
+		}
+		return "", &unnamedError{start: start}
+	}
+
+	// A pattern naming one directory matches within one module. A `...`
+	// pattern can match packages of more than one, in vendor mode and
+	// outside it; for the vendor rule the module meant is the one whose path
+	// sorts first among the modules of the packages the pattern matched
+	// (§9.4, ADR-0012), and its packages alone are read below.
 	prefix, module := "std:", ""
 	if len(modules) > 0 {
 		module = slices.Sorted(maps.Keys(modules))[0]
@@ -309,60 +351,251 @@ func targetLabel(m, abs string, recs []*gotool.RawPackage, vdir string) (string,
 			}
 		}
 	}
-	slices.SortFunc(pkgs, func(a, b *gotool.RawPackage) int { return strings.Compare(a.ImportPath, b.ImportPath) })
-	pkg := pkgs[0]
-
-	elems := strings.Split(m, "/")
-	k := slices.IndexFunc(elems, func(e string) bool { return strings.Contains(e, "...") })
-	if k < 0 {
-		folder, err := withinModule(pkg.ImportPath, module)
-		if err != nil {
-			return "", err
-		}
-		return prefix + folder, nil
+	if k >= 0 {
+		return vendorLabel(filepath.Join(abs, strings.Repeat("../", len(elems)-k)), vdir, strings.Join(elems[k:], "/"), module)
 	}
-	rest := strings.Join(elems[k:], "/")
-	if vdir != "" {
-		return vendorLabel(filepath.Join(abs, strings.Repeat("../", len(elems)-k)), vdir, rest, module)
-	}
-	// A `...` pattern: the import path of the directory before its first
-	// element containing `...`, then the rest of the pattern.
-	dirPath, err := prefixImportPath(filepath.Join(abs, strings.Repeat("../", len(elems)-k)), pkg)
+	folder, err := withinModule(pkgs[0].ImportPath, module)
 	if err != nil {
 		return "", err
 	}
-	folder := "."
-	if dirPath != "" {
-		if folder, err = withinModule(dirPath, module); err != nil {
-			return "", readFrom(err, pkg.ImportPath)
-		}
-	}
-	if folder == "." {
-		return prefix + rest, nil
-	}
-	return prefix + folder + "/" + rest, nil
+	return prefix + folder, nil
 }
 
-// prefixImportPath is the import path of base, the directory a `...`
-// pattern names before its first element containing `...`; pkg is a package
-// the pattern matched, whose Dir lies below base. The import path is pkg's
-// with as many trailing elements removed as Dir has below base. "" is the
-// import path of GOROOT's src. A pattern into a member's vendor directory is
-// not read here but by vendorLabel, from its path below that directory.
-func prefixImportPath(base string, pkg *gotool.RawPackage) (string, error) {
-	ip := strings.Split(pkg.ImportPath, "/")
-	if below, err := filepath.Rel(base, pkg.Dir); err == nil && below != ".." &&
-		!strings.HasPrefix(below, ".."+string(filepath.Separator)) {
-		n := 0
-		if below != "." {
-			n = len(strings.Split(filepath.ToSlash(below), "/"))
+// dotsLabel names a `...` pattern outside the analysis root, outside the
+// vendor rule, by its starting folder (§9.4, ADR-0013). start is that folder
+// as the pattern spells it from the directory it was typed in, rest the
+// pattern from its first element containing `...` on, and pkgs the packages
+// the pattern matched itself, no copy built for a test among them. ok is
+// false where none of the three steps names the pattern.
+//
+//  1. Only where rest is exactly `...`: the starting folder's own package,
+//     where exactly one matched package's folder is the starting folder, as
+//     written or once symbolic links are resolved, and every other matched
+//     package of that package's module has its import path or one below it,
+//     the standard library's packages taken as one group. The label is that
+//     package's module and import path.
+//  2. Otherwise the nearest folder, among those the Go command reports for
+//     the matched packages' modules and the standard library's source folder,
+//     that holds the starting folder; on a tie the module path first in byte
+//     order, `std` counted as a path. The label is the module and the path
+//     below the folder.
+//  3. Otherwise the innermost main module's folder that holds the starting
+//     folder as written.
+func dotsLabel(start, rest string, pkgs []*gotool.RawPackage, nm naming) (label string, ok bool) {
+	start = filepath.Clean(start)
+	startResolved, startErr := filepath.EvalSymlinks(start)
+
+	if rest == "..." {
+		var own []*gotool.RawPackage
+		for _, r := range pkgs {
+			f, ok := packageFolder(r)
+			if !ok {
+				continue
+			}
+			f = filepath.Clean(f)
+			if f != start {
+				fr, err := filepath.EvalSymlinks(f)
+				if err != nil || startErr != nil || fr != startResolved {
+					continue
+				}
+			}
+			own = append(own, r)
 		}
-		if n > len(ip) {
-			return "", errors.New("a matched package's import path is shorter than its directory")
+		if len(own) == 1 && ownPackageIsReliable(own[0], pkgs) {
+			c := own[0]
+			if c.Module == nil {
+				return "std:" + c.ImportPath + "/" + rest, true
+			}
+			// B has passed, so the import path is within the module's path.
+			if folder, err := withinModule(c.ImportPath, c.Module.Path); err == nil {
+				return joinLabel("module:"+c.Module.Path+":", folder, rest), true
+			}
 		}
-		return strings.Join(ip[:len(ip)-n], "/"), nil
 	}
-	return "", errors.New("a matched package's directory is not below the pattern's")
+
+	type holder struct {
+		prefix, sortKey, below string
+		depth                  int
+	}
+	var best *holder
+	seen := map[string]bool{}
+	consider := func(prefix, sortKey, folder string, asWrittenOnly bool) {
+		if folder == "" || seen[prefix] {
+			return
+		}
+		seen[prefix] = true
+		below, ok := pathBelow(filepath.Clean(folder), start, startResolved, startErr == nil, asWrittenOnly)
+		if !ok {
+			return
+		}
+		h := &holder{prefix: prefix, sortKey: sortKey, below: below, depth: depthOf(below)}
+		if best == nil || h.depth < best.depth || h.depth == best.depth && h.sortKey < best.sortKey {
+			best = h
+		}
+	}
+	for _, r := range pkgs {
+		switch {
+		case r.Module != nil:
+			consider("module:"+r.Module.Path+":", r.Module.Path, moduleFolder(r.Module), r.Module.Main)
+		case r.Standard:
+			consider("std:", "std", nm.gorootSrc, false)
+		}
+	}
+	if best != nil {
+		return joinLabel(best.prefix, best.below, rest), true
+	}
+
+	var member *memberFolder
+	for i := range nm.members {
+		mf := &nm.members[i]
+		if mf.dir == "" || !within(filepath.Clean(mf.dir), start) {
+			continue
+		}
+		if member == nil || depthBetween(mf.dir, start) < depthBetween(member.dir, start) {
+			member = mf
+		}
+	}
+	if member != nil {
+		below, err := filepath.Rel(filepath.Clean(member.dir), start)
+		if err == nil {
+			return joinLabel("module:"+member.path+":", filepath.ToSlash(below), rest), true
+		}
+	}
+	return "", false
+}
+
+// joinLabel writes a label's prefix, a path below a module's or a member's
+// folder, `.` for the folder itself, and the rest of the pattern.
+func joinLabel(prefix, below, rest string) string {
+	if below == "." || below == "" {
+		return prefix + rest
+	}
+	return prefix + below + "/" + rest
+}
+
+// depthOf is the number of path elements of a slash-separated path below a
+// folder, 0 for `.`.
+func depthOf(below string) int {
+	if below == "." || below == "" {
+		return 0
+	}
+	return len(strings.Split(below, "/"))
+}
+
+// depthBetween is the number of path elements between a folder and a path at
+// or below it, as written.
+func depthBetween(folder, p string) int {
+	rel, err := filepath.Rel(filepath.Clean(folder), p)
+	if err != nil {
+		return 0
+	}
+	return depthOf(filepath.ToSlash(rel))
+}
+
+// moduleFolder is the folder the Go command reports for a module: its Dir,
+// or, where it reports none for the module itself, as in vendor mode, the
+// directory that replaces it. "" where it reports neither.
+func moduleFolder(m *gotool.RawModule) string {
+	if m.Dir != "" {
+		return m.Dir
+	}
+	if m.Replace != nil && m.Replace.Version == "" {
+		return m.Replace.Dir
+	}
+	return ""
+}
+
+// packageFolder is the one folder a matched package gives for the comparison
+// with a starting folder (§9.4). For a package the Go command loads from a
+// vendor directory, which is one of a module that is not a main module and
+// for which the Go command reports no directory of the module itself, it is
+// the folder reported for the module joined with the package's path within
+// the module, and never the vendor copy's directory; ok is false where the
+// module has no reported folder. For every other package it is the directory
+// the Go command reports for it.
+func packageFolder(r *gotool.RawPackage) (folder string, ok bool) {
+	if r.Module != nil && !r.Module.Main && r.Module.Dir == "" {
+		mf := moduleFolder(r.Module)
+		if mf == "" {
+			return "", false
+		}
+		below, err := withinModule(r.ImportPath, r.Module.Path)
+		if err != nil {
+			return "", false
+		}
+		return filepath.Join(mf, filepath.FromSlash(below)), true
+	}
+	return r.Dir, r.Dir != ""
+}
+
+// ownPackageIsReliable is the safeguard on a starting folder's own package
+// (§9.4): every other package the pattern matched itself that the Go command
+// places in the candidate's module has the candidate's import path or one
+// below it, by whole path elements. For this comparison alone the standard
+// library's packages are one group, as if of one module. A package of no
+// module outside the standard library names nothing.
+func ownPackageIsReliable(c *gotool.RawPackage, pkgs []*gotool.RawPackage) bool {
+	if c.Module == nil && !c.Standard {
+		return false
+	}
+	for _, r := range pkgs {
+		if r == c {
+			continue
+		}
+		if c.Module == nil {
+			if r.Module != nil || !r.Standard {
+				continue
+			}
+		} else if r.Module == nil || r.Module.Path != c.Module.Path {
+			continue
+		}
+		if r.ImportPath != c.ImportPath && !strings.HasPrefix(r.ImportPath, c.ImportPath+"/") {
+			return false
+		}
+	}
+	return true
+}
+
+// pathBelow reports whether folder holds a starting folder, and the path
+// below it, under the first that succeeds of the Go command's four
+// comparisons in the Go command's order (§9.4): both as written; the starting
+// folder resolved through symbolic links; the folder resolved; both resolved.
+// A main module's folder is compared as written only. The path is the one the
+// comparison that succeeded gives: the starting folder's as the pattern
+// spells it where it took that folder as written, the resolved folder's
+// where it resolved it.
+func pathBelow(folder, start, startResolved string, startOK, asWrittenOnly bool) (string, bool) {
+	rel := func(parent, p string) (string, bool) {
+		if !within(parent, p) {
+			return "", false
+		}
+		r, err := filepath.Rel(parent, p)
+		return filepath.ToSlash(r), err == nil
+	}
+	if r, ok := rel(folder, start); ok {
+		return r, true
+	}
+	if asWrittenOnly {
+		return "", false
+	}
+	if startOK {
+		if r, ok := rel(folder, startResolved); ok {
+			return r, true
+		}
+	}
+	folderResolved, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		return "", false
+	}
+	if r, ok := rel(folderResolved, start); ok {
+		return r, true
+	}
+	if startOK {
+		if r, ok := rel(folderResolved, startResolved); ok {
+			return r, true
+		}
+	}
+	return "", false
 }
 
 // vendorLabel is §9.4's label of a `...` pattern into a member's vendor
@@ -399,8 +632,9 @@ func vendorLabel(base, vdir, rest, module string) (string, error) {
 
 // vendorScope is what §9.4's vendor rule reads (ADR-0012): the module roots
 // of the workspace members, as the Go command spells them, in vendor mode.
-// It is nil outside a workspace or outside vendor mode, where the rule does
-// not apply.
+// It is nil outside a workspace or outside vendor mode, where the vendor rule
+// does not apply; naming by a member's folder (ADR-0013) reads the members
+// from naming, in every mode.
 type vendorScope struct{ roots []string }
 
 // newVendorScope is the vendor rule's scope, or nil where it does not apply.
@@ -474,8 +708,9 @@ func (vs *vendorScope) vendorDirOf(dir, m string) string {
 // vendor directory, which the vendor rule reads, need not name its packages
 // as the Go command does: which member's directory a directory there is read
 // in depends on go.work's order. A pattern naming one directory is labelled
-// by its package's import path where that lies within its module, reading no
-// path below the vendor directory; where it does not, labelError stops (D68).
+// by its package's import path, reading no path below the vendor directory.
+// Where a matched package's import path is not within its module's path,
+// labelError stops, for either kind of pattern (D68, ADR-0013).
 // A go.mod that is no member's root does not count.
 //
 // The caller runs it once every pattern has passed the zero-match check and

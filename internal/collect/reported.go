@@ -144,6 +144,14 @@ func (r *Result) InRuntimeSurface(path model.PackageID) (in, ok bool) {
 	return r.runtime[string(path)], true
 }
 
+// collectWithoutTests is the second collection --tests=only takes; a test
+// replaces it to give that collection a result of its own.
+var collectWithoutTests func(opt Options) (*Result, error)
+
+func init() {
+	collectWithoutTests = func(opt Options) (*Result, error) { return collect(opt, true) }
+}
+
 // runtimeSurface is P_runtime (§10.1) by underlying path: the external packages
 // the same target reaches in G_runtime.
 //
@@ -153,12 +161,18 @@ func (r *Result) InRuntimeSurface(path model.PackageID) (in, ok bool) {
 // plus ForTest classification. That optimization is adopted only after fixture
 // equivalence with two separate loads is proven." That equivalence is not
 // proven here, so the two loads are taken.
-func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) {
+//
+// The second load is a whole collection, so each check of the first is made
+// in it too, §9.4's cache stop after its listing included, and an error met
+// in it is reported through this load's own diagnostic. One check it leaves
+// out: §9.4's check of every listed package, which the caller makes once over
+// the records of both listings, returned here as listed (ADR-0013).
+func runtimeSurface(opt Options, ctx buildctx.Context) (surface map[string]bool, listed []listedPackage, err error) {
 	ro := opt
 	ro.Flags.Tests = "exclude"
-	rt, err := Collect(ro)
+	rt, err := collectWithoutTests(ro)
 	if err != nil {
-		return nil, fmt.Errorf("--tests=only reports the surface this target reaches only "+
+		return nil, nil, fmt.Errorf("--tests=only reports the surface this target reaches only "+
 			"because tests are enabled, which needs the same target loaded without its "+
 			"tests, and that load failed: %w", err)
 	}
@@ -166,7 +180,7 @@ func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) 
 	a.Tests, b.Tests = "", ""
 	if !reflect.DeepEqual(a, b) {
 		// A file changed between the two loads reaches this (DEFECTS.md D67).
-		return nil, contextChanged(b, a)
+		return nil, nil, contextChanged(b, a)
 	}
 	pathOf := make(map[model.PackageID]string, len(rt.Packages))
 	for _, p := range rt.Packages {
@@ -179,7 +193,7 @@ func runtimeSurface(opt Options, ctx buildctx.Context) (map[string]bool, error) 
 	for _, id := range rt.attribution.OwnerlessPackages {
 		out[pathOf[id]] = true
 	}
-	return out, nil
+	return out, rt.listed, nil
 }
 
 // reportingView computes Reported from a finished analysis, and records

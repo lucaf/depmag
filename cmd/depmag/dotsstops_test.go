@@ -39,8 +39,9 @@ import (
 // holds every package the other holds.
 //
 // The branch's base is main, whose code has B only for a pattern naming one
-// directory, with other words, and has no B': until the code round, the
-// assertions main does not meet fail. ADR-0013 lists the failures measured.
+// directory, with other words, and has no B': there the assertions main
+// does not meet fail, and the code round's implementation makes each pass.
+// ADR-0013 lists the failures measured.
 
 // routeEnv clears what would change the Go command's mode and does not read
 // the user's Go env file, the one GOENV names, since an empty variable does

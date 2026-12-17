@@ -2,7 +2,8 @@
 //
 // It is the only place that sees machine-local paths. `go list -json` reports
 // Dir, Root, GoMod and Replace.Dir as absolute paths on this machine; they are
-// dropped here and never travel further (spec §9.4).
+// dropped here and never travel further (spec §9.4), except as §9.4 lets a
+// path show: in a target's label or relative path, and in an error message.
 package collect
 
 import (
@@ -100,6 +101,10 @@ type Result struct {
 	// second, --tests=exclude load. Set under --tests=only and nil otherwise.
 	runtime map[string]bool
 
+	// listed are the records of every listing this collection took, as §9.4's
+	// check of every listed package compares them (outsideListed).
+	listed []listedPackage
+
 	// matchedBy is per-pattern provenance, retained internally and NOT
 	// emitted (§8). Unexported is already invisible to encoding/json, so no
 	// tag is needed; `graph` above carries a redundant `json:"-"` and should
@@ -195,10 +200,10 @@ type Options struct {
 // to prevent (§2.1).
 var ErrNoMatch = errors.New("target matches no package")
 
-// ErrVendorMember is §9.4's one refusal of a pattern outside the analysis
-// root (ADR-0012, D4): a `...` pattern into a workspace member's vendor
-// directory, in vendor mode, where that directory holds another workspace
-// member's root. It names every refused pattern, as typed, and says why; it
+// ErrVendorMember is §9.4's refusal for a layout (ADR-0012, D4), one of the
+// grounds on which DepMag refuses a target (§2.1): a `...` pattern into a
+// workspace member's vendor directory, in vendor mode, where that directory
+// holds another workspace member's root. It names every refused pattern, as typed, and says why; it
 // never says that a refused pattern matches no package, which would be false
 // for a pattern that matched packages.
 var ErrVendorMember = errors.New("target is refused: it lies in a workspace member's vendor directory " +
@@ -206,7 +211,13 @@ var ErrVendorMember = errors.New("target is refused: it lies in a workspace memb
 	"name its packages as the Go command does")
 
 // Collect resolves the context and builds the graph.
-func Collect(opt Options) (*Result, error) {
+func Collect(opt Options) (*Result, error) { return collect(opt, false) }
+
+// collect is Collect. second is true for the collection without tests that
+// --tests=only takes beside its own (runtimeSurface): that one leaves §9.4's
+// check of every listed package to the collection that asked for it, which
+// makes it once, over the records of both listings.
+func collect(opt Options, second bool) (*Result, error) {
 	if len(opt.Patterns) == 0 {
 		return nil, fmt.Errorf("no target given")
 	}
@@ -316,9 +327,13 @@ func Collect(opt Options) (*Result, error) {
 	// After Resolve, under the resolved context: read first, under the
 	// inherited GOFLAGS, the Go command refused a §2.2.1 conflict before
 	// Resolve could name both sources.
-	var memberRoots []string
-	if ctx.Workspace, memberRoots, err = workspaceMembers(listRunner, env.GOWORK, opt.AllowDownload); err != nil {
+	var memberFolders []memberFolder
+	if ctx.Workspace, memberFolders, err = workspaceMembers(listRunner, env.GOWORK, opt.AllowDownload); err != nil {
 		return nil, err
+	}
+	var memberRoots []string
+	for _, m := range memberFolders {
+		memberRoots = append(memberRoots, m.dir)
 	}
 
 	// Every mode computes on a real graph (§10.2): `exclude` on G_runtime,
@@ -376,8 +391,9 @@ func Collect(opt Options) (*Result, error) {
 	}
 	// Order within acquisition (§9.1.1): stage 2, the per-pattern zero-match
 	// check, §9.4's vendor refusal (ADR-0012, D4), the matched packages and
-	// the modules owning them, then discovery - which needs Module.Dir, and
-	// canonicalization removes it. No second collection is required.
+	// the modules owning them, §9.4's cache stop (ADR-0013), then discovery -
+	// which needs Module.Dir, and canonicalization removes it. No second
+	// collection is required.
 
 	// Stage 2 (§2.1) runs FIRST, and the order is not cosmetic: for a
 	// spelling like `all\` both it and the zero-match check fire, and
@@ -419,6 +435,18 @@ func Collect(opt Options) (*Result, error) {
 	if names, all := ownsNoModule(matchedPkgs, raw); all {
 		return nil, withConflict(fmt.Errorf("%w: %s", ErrNoModule, strings.Join(names, " ")), conflict)
 	}
+	// §9.4's cache stop (ADR-0013) is checked here, after this listing and on
+	// what it reported: once the target is known to have matched a package
+	// that belongs to a module, and before configuration discovery, so that a
+	// configuration file inside a cached dependency is never the reason given
+	// for a run the stop ends. The module cache is the one `go env` reported
+	// above; no Go command is added. It is one of the target's own findings:
+	// its whole message comes first and a conflict after it.
+	invokedIn := newInvocation(opt.Dir, nil).dir
+	if err := cacheStop(invokedIn, filepath.Join(root, "vendor"), ctx.Mode == buildctx.ModeVendor,
+		env.GOMODCACHE, opt.Patterns, raw); err != nil {
+		return nil, withConflict(err, conflict)
+	}
 	if conflict != nil {
 		return nil, conflict
 	}
@@ -435,7 +463,18 @@ func Collect(opt Options) (*Result, error) {
 		return nil, err
 	}
 
-	target, locations, err := renderTarget(root, newInvocation(opt.Dir, nil).dir, opt.Patterns, raw, vs)
+	// Each pattern outside the analysis root is labelled here, in typed order,
+	// after discovery and before graph-dependent validation (§9.1.1); a
+	// pattern that matched a package placed in a module its import path is
+	// not within stops the run (§9.4).
+	nm := naming{members: memberFolders}
+	if env.GOROOT != "" {
+		nm.gorootSrc = filepath.Join(env.GOROOT, "src")
+	}
+	if len(nm.members) == 0 {
+		nm.members = mainModuleFolders(raw)
+	}
+	target, locations, err := renderTarget(root, invokedIn, opt.Patterns, raw, vs, nm)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +485,7 @@ func Collect(opt Options) (*Result, error) {
 	if err := build(res, raw, root); err != nil {
 		return nil, err
 	}
+	res.listed = listedPackages(raw)
 
 	// Graph-dependent validation runs here: after discovery, against the
 	// target-scoped graph, and before any module is classified (§9.1.1). A
@@ -638,15 +678,44 @@ func Collect(opt Options) (*Result, error) {
 	// projected onto P_test_only (§10.2). MatchedPackages is left as it is:
 	// §8 exempts it from both.
 	if ctx.Tests == "only" {
-		if res.runtime, err = runtimeSurface(opt, ctx); err != nil {
+		var listed []listedPackage
+		if res.runtime, listed, err = runtimeSurface(opt, ctx); err != nil {
 			return nil, err
 		}
+		res.listed = append(res.listed, listed...)
 	}
 	if res.reported, err = reportingView(res, res.runtime); err != nil {
 		return nil, err
 	}
 
+	// §9.4's check of every listed package against the module the Go command
+	// places it in (ADR-0013), once: after every collection the run takes and
+	// every validation of the configuration succeeded, immediately before the
+	// result is returned, and so before `impact` and `who` resolve their
+	// subject.
+	if !second {
+		if err := outsideListed(res.listed); err != nil {
+			return nil, err
+		}
+	}
 	return res, nil
+}
+
+// mainModuleFolders are the main modules among a listing's records, each with
+// the folder the Go command reports for it: outside a workspace, where no
+// member list is read, the one main module.
+func mainModuleFolders(raw []gotool.RawPackage) []memberFolder {
+	seen := map[string]bool{}
+	var out []memberFolder
+	for i := range raw {
+		m := raw[i].Module
+		if m == nil || !m.Main || m.Dir == "" || seen[m.Path] {
+			continue
+		}
+		seen[m.Path] = true
+		out = append(out, memberFolder{path: m.Path, dir: m.Dir})
+	}
+	return out
 }
 
 // packageModules maps every package that owns a module to it. A package
@@ -1019,10 +1088,11 @@ func describe(err error, allowDownload bool) error {
 // (buildctx.Context.InWorkspace). Empty, not nil, outside a workspace:
 // TestEmptyClassificationListsAreEmitted refuses a null.
 //
-// roots are the members' module roots as the Go command spells them, for
-// §9.4's vendor rule (ADR-0012), which reads a pattern against each member's
-// root followed by `vendor`; they are never part of a result.
-func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) (members, roots []string, err error) {
+// folders are the members with their module roots as the Go command spells
+// them, for §9.4's vendor rule (ADR-0012), which reads a pattern against each
+// member's root followed by `vendor`, and for naming a `...` pattern by a
+// member's folder (ADR-0013); a root is never part of a result.
+func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) (members []string, folders []memberFolder, err error) {
 	if gowork == "" || gowork == "off" {
 		return []string{}, nil, nil
 	}
@@ -1036,11 +1106,11 @@ func workspaceMembers(runner *gotool.Runner, gowork string, allowDownload bool) 
 	for _, m := range mods {
 		members = append(members, m.Path)
 		if m.Dir != "" {
-			roots = append(roots, m.Dir)
+			folders = append(folders, memberFolder{path: m.Path, dir: m.Dir})
 		}
 	}
 	sort.Strings(members)
-	return members, roots, nil
+	return members, folders, nil
 }
 
 // ErrWorkspaceSumUpdate reports a workspace analysis the Go command could

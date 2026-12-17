@@ -51,9 +51,9 @@ import (
 // run"). The layouts and their names are those of the two earlier
 // candidates for DEFECTS.md D69, whose records ADR-0013 cites.
 //
-// The branch's base is main, whose code has none of the rule: until the code
-// round, each assertion of a label that main does not give fails. ADR-0013
-// lists the failures measured.
+// The branch's base is main, whose code has none of the rule: there each
+// assertion of a label that main does not give fails, and the code round's
+// implementation makes each pass. ADR-0013 lists the failures measured.
 
 // drMod is a module the test's file-system proxy serves: its path, version,
 // go.mod (none in the zip when empty), and files.

@@ -16,8 +16,9 @@ import (
 // the owner's decision 5 of 2026-12-16, and this file states no condition
 // of its own: a comment here says what a layout holds and what S9 gives
 // for it. S9 rests on the owner's decision of 2026-12-13, the answers Q2
-// and Q3 of 2026-12-15 and the decisions 1, 2, 4, 8, 10, 12, 13, 15 and
-// 18 to 21 of 2026-12-16; decision 12 replaces decision 7.
+// and Q3 of 2026-12-15, the decisions 1, 2, 4, 8, 10, 12, 13, 15 and
+// 18 to 21 of 2026-12-16 and the decisions 22 and 23 of 2026-12-17;
+// decision 12 replaces decision 7.
 //
 // Order (the owner's answer Q3 of 2026-12-15: "Check for the cache overlap
 // before configuration discovery. Keep the earlier Go and target eligibility
@@ -25,7 +26,9 @@ import (
 // spellings, the per-pattern zero-match check, the vendor refusal and the
 // check that the matched packages do not all belong to no module; then the
 // cache stop, patterns in typed order; then configuration discovery; then
-// stop B and naming; then graph-dependent validation; then stop B'. Where
+// stop B and naming; then graph-dependent validation; then stop B'. The
+// cache stop's check follows each listing a run takes, the two of
+// --tests=only included (decision 20 of 2026-12-16). Where
 // the listing also holds two records under one ID, the whole cache message
 // comes first and the conflict after it (decision 4 of 2026-12-16).
 //
@@ -35,9 +38,9 @@ import (
 // whole through drCacheSaid, with nothing on standard output, so that a
 // change of wording is made in one place.
 //
-// The branch's base is main, whose code has no such stop: until the code
-// round each stop asserted here fails. What main does in its place differs
-// by the case: it exits 0 with a result, fails with an internal invariant,
+// The branch's base is main, whose code has no such stop: there each stop
+// asserted here fails, and the code round's implementation makes each
+// pass. What main does in its place differs by the case: it exits 0 with a result, fails with an internal invariant,
 // or reports another error alone, which is B in main's words, a
 // configuration's error, the subject's error of impact or who, or the
 // conflict of two records under one ID (measured; ADR-0013, "The defect at
@@ -45,7 +48,7 @@ import (
 
 // drCacheSaid is the cache stop's message for typed pattern n, as
 // typed and quoted, the package named and its module and version, with the
-// module cache the Go command uses, and the fix-it line.
+// module cache's cleaned path, and the fix-it line.
 func drCacheSaid(n, pattern, cache, pkg, dep string) string {
 	return "depmag: target pattern " + n + ", " + strconv.Quote(pattern) + ", " + drCacheMark + ", " + cache +
 		", and DepMag stops: the Go command directly matched package " + pkg + " from module " + dep +
@@ -111,9 +114,10 @@ func drCacheStop(t *testing.T, args []string, n, pattern, pkg, dep string) {
 
 // drCacheStopNaming is drCacheStop with the module cache's path given: the
 // path the message names is GOMODCACHE cleaned by text, a relative value
-// first counted from the folder the Go command ran in (the owner's
-// decisions 18 and 21 of 2026-12-16), which a test that sets an uncleaned
-// or a relative GOMODCACHE states itself.
+// first joined to the folder the Go command ran in, so that the path is
+// absolute (the owner's decisions 18 and 21 of 2026-12-16 and 22 of
+// 2026-12-17), which a test that sets an uncleaned or a relative
+// GOMODCACHE states itself.
 func drCacheStopNaming(t *testing.T, args []string, n, pattern, cache, pkg, dep string) {
 	t.Helper()
 	got, out, stderr := drRuns(args)
