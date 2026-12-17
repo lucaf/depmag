@@ -1,7 +1,7 @@
 # ADR-0013 — How a `...` pattern outside the analysis root is named, and when a run stops instead
 
 **Status:** Proposed
-**Date:** 2026-12-16
+**Date:** 2026-12-17
 
 Would amend §§2.1, 9.1.1, 9.4, 11 and 16 and the Accepted ADR-0001,
 ADR-0003, ADR-0011 and ADR-0012 on acceptance. This record proposes the
@@ -613,22 +613,29 @@ checker. The four, in the handoff's words:
 > 18 cleans it, not the path reached by following links. The approved
 > wording (decisions 11 and 16) does not change.
 
-The order of the checks is the advisor's and the checker's reading of
-decisions 18 to 20, given in the handoff and not a decision of its own
-(relayed). After each listing: the starting folder and the cache's
-path are cleaned by text; symbolic links are resolved as Go's
-`filepath.EvalSymlinks` resolves them; the cache is confirmed absent,
-and there is no stop, where the resolution reports that the path does
-not exist or that a component is not a directory, or where the
-resolved cache is not a directory; where the resolution fails for any
-other reason, as permission denied or too many links, the cleaned
-paths are compared as written; otherwise the resolved paths are
-compared. S9 states that order without naming a function. That
-function follows 255 links and fails at the next with the error it
-gives a loop (the semantic review of round 12, measured there,
-relayed); S9 says that a resolution which gives up on the number of
-links has not resolved the path, so such a chain takes the comparison
-as written, by decision 19's "link error".
+The order of the checks came as the advisor's and the checker's
+reading of decisions 18 to 20, given in the handoff of round 12 and
+not a decision of its own (relayed). For the resolver and for what
+follows where it gives up, that attribution is history: the owner's
+decision 22 of 2026-12-17, below, is now their authority. The rest of
+the order stays that reading. After each listing: the starting folder
+and the cache's path are cleaned by text, a relative value of
+GOMODCACHE being first joined to the working directory as the Go
+command spells it and then cleaned (decision 22); symbolic links are
+resolved by Go's standard resolver, `filepath.EvalSymlinks` (decision
+22); the cache is confirmed absent, and there is no stop, where the
+resolution reports that the path does not exist or that a component is
+not a directory, or where the resolved cache is not a directory; where
+the resolution fails for any other reason, as permission denied or too
+many links, the cleaned paths are compared as written, which is the
+fallback decision 22 applies where the resolver gives up; otherwise
+the resolved paths are compared. S9 states that order without naming a
+function. That function follows 255 links and fails at the next with
+the error it gives a loop (the semantic review of round 12, measured
+there, relayed); S9 says that a resolution which gives up on the
+number of links has not resolved the path, so such a chain takes the
+comparison as written, by decision 19's "link error" and by decision
+22.
 
 Their basis, as the handoff gives it (relayed; each layout measured
 again by this candidate, below):
@@ -708,6 +715,52 @@ What they change here:
   the flag exits 0 (`a-first-download-into-an-empty-cache`).
 - Decision 21: C in "Messages" is the cleaned path. No earlier test's
   C changes, each having set a cleaned absolute GOMODCACHE.
+
+**The owner's decision 22 of 2026-12-17** (relayed from the handoff of
+round 12b). The owner's words, verbatim:
+
+> Choose B. Delete the claim about where Go reads and writes the cache
+> from S9 and “Messages.” Keep the absolute diagnostic path for
+> relative settings. Join the relative path to the working directory as
+> Go spells it, then clean it. Use Go’s standard link resolver and
+> apply the existing fallback if it gives up.
+
+By the handoff, "B" was the advisor's option: delete the claim, get one
+fresh review, then put the new hash to the owner. A checker had
+recommended approving the hash of round 12 as it stood, and the owner
+chose B (relayed).
+
+It answers four findings of the review of round 12's repairs (relayed):
+
+- R2. S9 said the module cache's path "is the path at which the Go
+  command reads and writes the folders of the cache", and "Messages"
+  called C the path "as the Go command uses it". Both are untrue of a
+  relative GOMODCACHE, for which the Go command reads no cache folder
+  (that review, measured there, relayed). Both claims are deleted.
+- R3. For a relative GOMODCACHE the diagnostic names the absolute
+  path. S9 already said so by this candidate's reading of decisions 18
+  and 21; it is now the owner's ruling.
+- R4. "The folder the Go command ran in" has two spellings where the
+  working directory is reached through a link. The relative value is
+  joined to the working directory as the Go command spells it, and the
+  result is then cleaned.
+- R1. S9 gives no number at which a resolution gives up on links. The
+  resolver is Go's standard one, `filepath.EvalSymlinks`, and where it
+  gives up the existing fallback applies: the cleaned paths are
+  compared as written.
+
+What it changes here:
+
+- The hashed text loses one clause of S9, ", which is the path at
+  which the Go command reads and writes the folders of the cache", and
+  nothing else. No outcome of S9 changes and no test changes.
+- "Messages" loses "as the Go command uses it" from C's definition.
+- The answers to R4 and R1 are recorded in the paragraph on the order
+  of the checks, above, and are not added to S9. That reach is the
+  advisor's reading of the decision, given in the handoff (relayed,
+  inferred there), and not the owner's words: S9's words already allow
+  both answers, and the record settles the two corner cases. It is
+  listed in "Still for the owner".
 
 **Two sentences of the proposed text reworded for one claim.** S9 said
 until round 10 that a run with a qualifying package "would count a
@@ -1295,6 +1348,10 @@ the stop does not do.
   cleaned by text, a relative value counted from the folder the Go
   command ran in, and the Go command's refusal passed on: decision 18
   of 2026-12-16. That path as the one the message names: decision 21.
+  That path as absolute for a relative value, and so the message's:
+  decision 22 of 2026-12-17, which also has the relative value joined
+  to the working directory as the Go command spells it and then
+  cleaned, an order S9 does not spell out.
 - A module that another module at a version replaces qualifies, by this
   candidate's reading of "supplied without a directory replacement"
   (inferred), and is named as the module required, with that module's
@@ -1316,8 +1373,10 @@ the stop does not do.
   confirmed absent does not stop the run, and which findings confirm
   it: decisions 15 and 19. The cleaned paths compared as written where
   a path does not resolve for another reason: decisions 12, 15 and 19.
-  The one way of resolving links: the order of the checks given with
-  decisions 18 to 21, which is the handoff's reading.
+  The one way of resolving links: Go's standard resolver, by decision
+  22, with the comparison as written where it gives up. S9 names no
+  function and no number of links; the order of the checks given with
+  decisions 18 to 21 does.
 - The check after each listing, and a listing stopping the run only by
   what it reported: decision 20.
 - The sentence that the stop does not establish that the cache supplied
@@ -1857,13 +1916,20 @@ The answers are quoted with the rulings. What each settles here:
 ## Still for the owner
 
 - The hashed proposed text as revised for decisions 8, 12 to 15 and 18
-  to 21 of 2026-12-16. It has two changes that follow no decision in
-  the owner's words: S10's list of the comparisons made through links
-  names the standard library's source folder, which S1 already
-  compared so (the handoff of round 11, on an observation of the
-  semantic review of round 10); and S9's one way of resolving links,
-  with what it does at a resolver's limit, follows the order of the
-  checks, which is the handoff's reading of decisions 18 to 20.
+  to 21 of 2026-12-16 and for decision 22 of 2026-12-17. It has one
+  change that follows no decision in the owner's words: S10's list of
+  the comparisons made through links names the standard library's
+  source folder, which S1 already compared so (the handoff of round
+  11, on an observation of the semantic review of round 10). Two
+  points that followed a reading until round 12 now follow the owner's
+  words, by decision 22: the absolute path named for a relative
+  GOMODCACHE, and S9's one way of resolving links with what it does at
+  the resolver's limit.
+- The reach of decision 22 as applied: the order of joining and
+  cleaning a relative value, and the resolver's name with its limit of
+  255 links, are in this record and not in S9, by the advisor's reading
+  given in the handoff. S9's words allow both answers and state
+  neither.
 
 The two points the reviews of round 11 raised are answered: which path
 the module cache's is, by decision 18, and a GOMODCACHE that names a
@@ -1899,6 +1965,13 @@ error keeps the comparison as written (decision 19, which amends
 decision 15); the check follows each listing (decision 20); and the
 message names the cleaned path (decision 21).
 
+Settled on 2026-12-17 (decision 22): S9 and "Messages" make no claim
+about where the Go command reads and writes the cache; for a relative
+GOMODCACHE the message names the absolute path; a relative value is
+joined to the working directory as the Go command spells it and then
+cleaned; and links are resolved by Go's standard resolver, with the
+comparison as written where it gives up.
+
 ## Two recommendations of a checker, and what this record does with each
 
 Neither is an owner decision (relayed from the handoff).
@@ -1924,7 +1997,7 @@ After main's `depmag: ` prefix, on standard error. N is the pattern's
 position among the typed patterns; P a package's import path; M a module
 path; S the start folder as DepMag spelled it; T the pattern as typed,
 between double quotation marks with Go's escapes; C the module cache's
-path as the Go command uses it, which is GOMODCACHE cleaned by text, a
+path, which is GOMODCACHE cleaned by text, a
 relative value first counted from the folder the Go command ran in, so
 that C is absolute, and not the path its links lead to (decisions 18
 and 21 of 2026-12-16); V a
@@ -2176,9 +2249,7 @@ outside the analysis root; the refusal above is for the layout it names."
 > included, in every command and test mode. Such a pattern starts above
 > the module cache where its starting folder holds the module cache, at
 > least one whole path element below it. The module cache's path is the
-> value the Go command uses for GOMODCACHE, cleaned by text, which is
-> the path at which the Go command reads and writes the folders of the
-> cache: `.` elements, repeated and
+> value the Go command uses for GOMODCACHE, cleaned by text: `.` elements, repeated and
 > trailing separators and `..` elements are removed, a `..` element
 > taking the element before it with it whether or not that element is a
 > symbolic link, before any symbolic link is followed and before the
@@ -3174,3 +3245,28 @@ leaves the rule and its evidence standing:
   no package, and a start folder inside the cache as written that is
   the cache, or apart from it, once resolved. S9 gives each one answer
   by the resolved paths; the tests would add coverage.
+- Slips of this record that the review of round 12's repairs found
+  (relayed) and that stand uncorrected, none in the hashed text and
+  none bearing on an outcome. Its R2 had two places: S9's, and the one
+  in "Messages", and both are done by decision 22. Its R5: two items
+  of this list are misdescribed. "A start folder typed through a link"
+  is the layout with the working directory spelled through a link, a
+  pattern typed through a link having been measured there not to
+  serve; and "a chain of more links than the resolver follows" was
+  found missing by the semantic review of round 12, not the fixture
+  review. Its R6: the sentence under "The cache stop" that begins "Not
+  pinned by any test: the comparison" is untrue since round 12, the
+  two leaves of
+  `vendor-mode-a-cache-path-that-does-not-resolve-for-another-reason`
+  pinning it. Its R7: the test file's paragraph on the order does not
+  say that the check follows each listing, and the basis of decision
+  18 above, "the Go command uses it cleaned", stands without the
+  measurement that qualifies it for the cache's root and for a
+  relative value.
+- Tests of decision 22's two corner cases, in no test: a relative
+  GOMODCACHE beginning with `..` with the working directory reached
+  through a link, which tells joining to the directory as spelled from
+  counting from the folder itself; and a chain of 256 links, which
+  tells the standard resolver's limit from a resolver without one. In
+  both the Go command reads no cache at that path (that review,
+  relayed), so the tests would add coverage of a conservative stop.
