@@ -3971,6 +3971,8 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+## Fixed
+
 ### D69 — The rules say a single-directory pattern outside the analysis root is labelled and never refused, and DepMag stops where its package's import path is not within its module's path
 
 Filed on the owner's ruling of 2026-12-01 for D68, which keeps DepMag's
@@ -4082,7 +4084,50 @@ ADRs were applied on 2026-12-18, with ADR-0013 Accepted.
 ADR-0013 is `docs/decisions/ADR-0013-outside-target-naming.md`, drafted on 2026-12-11:
 its text is applied in §§2.1, 9.1.1, 9.4, 11 and 16, and it amends ADR-0001, ADR-0003, ADR-0011 and ADR-0012.
 
-## Fixed
+**Fixed, 2026-12-18,** by three commits on `main`:
+
+- `717dcff` (`717dcff5cc09a1a82560c44fe6fe564253089647`), through the
+  gate: the code round's tip, whose implementation of ADR-0013's approved
+  text is `8d3769d` and whose review repairs are `717dcff` itself;
+- `3797550` (`37975501b180345c4879378db2ea8bce63198b1c`), the owner's
+  "Accept ADR-0013 and apply its specification text";
+- `48e920e` (`48e920ec0d7ba1092c6d58336ef4b362e08941e8`), through the
+  gate: the tests of `cmd/depmag/dotsstops_test.go`,
+  `cmd/depmag/dotsroute_test.go` and `cmd/depmag/dotscache_test.go`
+  repaired to pass on Go 1.26, by asking the Go command what it does
+  rather than its version, with `9ffccb2` before it.
+
+Relayed from the owner: CI is green at `48e920e` on Go 1.26.3, 1.26.8 and
+1.27.1 (2026-12-18), and `make check` passed at `48e920e` in a
+`golang:1.26.8` linux/arm64 container.
+
+What Go 1.26 does on the layouts of those tests, relayed from the final
+report of the candidate `candidate/d69g` to the owner (2026-12-18), which
+ran go1.26.8 natively on darwin/arm64; nothing below was measured again
+here:
+
+- EDIT, measured there with go1.26.8: `go list` refuses with "directory …
+  is contained in a module that is not one of the workspace modules listed
+  in go.work"; in each case the folder named is a module left with no
+  package of its own in `vendor/modules.txt`. DepMag exits 2, prints
+  nothing on standard output, and passes the refusal on word for word.
+  With go1.27.1 the Go command accepts those listings, and DepMag gives
+  stop B.
+- TWOP, `dep.example/q` and `dep.example/q9` both replaced by one folder,
+  inside a workspace, measured there with go1.26.8: `go list` accepts,
+  with one record, `dep.example/q`, in module `dep.example/q`, replaced by
+  `../o/third/q@v1`. DepMag reports the label `module:dep.example/q:...`,
+  and its matched packages and first-party modules are both
+  `[dep.example/q]`. In the run with the pattern typed beside `./m`, the
+  other module, `dep.example/q9`, stayed local. With go1.27.1 the Go
+  command refuses the listing ("used for two different module paths").
+- Relayed there from its semantic review, with go1.26.8: outside a
+  workspace, go1.26.8 refuses TWOP's go.mod; inside one, which of the two
+  modules gets the shared folder follows the build list's order, the
+  other stays local, and no external code is hidden.
+
+The statement above that this entry is Open pending CI is left as written,
+as in D68.
 
 ### D68 — A single-directory pattern into a workspace member's vendor directory, outside the analysis root, is refused as "internal invariant violated (not a user error)" where the Go command places its package in a module whose path does not prefix it
 

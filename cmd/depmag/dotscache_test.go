@@ -38,10 +38,11 @@ import (
 // whole through drCacheSaid, with nothing on standard output, so that a
 // change of wording is made in one place.
 //
-// The branch's base is main, whose code has no such stop: there each stop
-// asserted here fails, and the code round's implementation makes each
-// pass. What main does in its place differs by the case: it exits 0 with a
-// result, fails with an internal invariant, or reports another error alone, which is B in main's words, a
+// The code round's base, b533899, had no such stop: there each stop
+// asserted here failed, and the code round's implementation, on main since
+// 717dcff, makes each pass. What that base did in its place differed by
+// the case: it exited 0 with a result, failed with an internal invariant,
+// or reported another error alone, which is B in its words, a
 // configuration's error, the subject's error of impact or who, or the
 // conflict of two records under one ID (measured; ADR-0013, "The defect at
 // main", counts each).

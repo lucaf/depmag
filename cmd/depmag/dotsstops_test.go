@@ -42,10 +42,10 @@ import (
 // collection of --tests=only: on a stable project the listing with tests
 // holds every package the other holds.
 //
-// The branch's base is main, whose code has B only for a pattern naming one
-// directory, with other words, and has no B': there the assertions main
-// does not meet fail, and the code round's implementation makes each pass.
-// ADR-0013 lists the failures measured.
+// The code round's base, b533899, had B only for a pattern naming one
+// directory, with other words, and had no B': there the assertions it did
+// not meet failed, and the code round's implementation, on main since
+// 717dcff, makes each pass. ADR-0013 lists the failures measured.
 
 // routeEnv clears what would change the Go command's mode and does not read
 // the user's Go env file, the one GOENV names, since an empty variable does
@@ -290,9 +290,13 @@ func drOutsideOrRefused(t *testing.T, args []string, n, pkg, module string) {
 // and within a pattern the first failing package in byte order of import
 // path is named (D14). go1.26.8 refuses the listings of five calls, where a
 // module is left with no package of its own in vendor/modules.txt, and
-// those calls assert the refusal there (drOutsideOrRefused);
-// EDIT-two-packages-one-left pins byte order and typed order on a layout
-// both go1.26.8 and go1.27.1 accept.
+// those calls assert the refusal there (drOutsideOrRefused).
+// EDIT-two-packages-one-left, on a layout both go1.26.8 and go1.27.1
+// accept, pins typed order, and within a pattern it catches naming the
+// first failing package listed instead of the first in byte order; it does
+// not tell byte order from the last listed or the shortest path first.
+// In this test those two are caught only by subtests whose listings
+// go1.26.8 refuses, so on Go 1.26 this test does not catch them.
 func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	// EDIT is built once and shared by the cases that use it (D18).
@@ -381,15 +385,17 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		// EDIT-two-packages with one more package, dep.example/keep, left
 		// listed under module dep.example, so that the module keeps a
 		// package of its own in vendor/modules.txt. go1.26.8 and go1.27.1
-		// both accept these listings (measured), so the order rules are
-		// asserted on every toolchain that does, and a Go command that
+		// both accept these listings (measured), so what this subtest pins
+		// is asserted on every toolchain that does, and a Go command that
 		// refused one fails the test. The Go command lists q/sub before
 		// dep.example for the first pattern (measured with both): byte
 		// order of import path names dep.example (§9.4: "within one pattern
 		// the package named is the first in byte order of import path");
 		// of two stopping patterns the first typed is named (§9.4:
 		// "patterns are taken in typed order and the first that stops ends
-		// the run").
+		// the run"). There dep.example is also the last failing package
+		// listed and the shorter path, so within the pattern this fails
+		// only a rule that names the first listed.
 		dir := drBuild(t, drLayout{vendor: true, oMod: "a.example/o", mods: []drMod{drQ,
 			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
 			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n", "keep/keep.go": "package keep\n"}}},

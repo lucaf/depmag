@@ -51,9 +51,10 @@ import (
 // run"). The layouts and their names are those of the two earlier
 // candidates for DEFECTS.md D69, whose records ADR-0013 cites.
 //
-// The branch's base is main, whose code has none of the rule: there each
-// assertion of a label that main does not give fails, and the code round's
-// implementation makes each pass. ADR-0013 lists the failures measured.
+// The code round's base, b533899, had none of the rule: there each
+// assertion of a label that it did not give failed, and the code round's
+// implementation, on main since 717dcff, makes each pass. ADR-0013 lists
+// the failures measured.
 
 // drMod is a module the test's file-system proxy serves: its path, version,
 // go.mod (none in the zip when empty), and files.
@@ -1075,8 +1076,10 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 	// first-party module (§4.3.1: "FirstPartyModules = { module(p) : p ∈
 	// MatchedPackages }"); anything else fails. It is a limit of the same
 	// kind as EDITP's in ADR-0013: which of the two modules the Go command
-	// gives the folder is its choice, which DepMag uses (§9.4), and the
-	// other module stays local.
+	// gives the folder is its choice, which DepMag uses (§9.4). What
+	// happens to the other module is not asserted here: in the run of
+	// candidate/d69g with go1.26.8 that also selected ./m, the other
+	// module, dep.example/q9, stayed local (measured there, relayed).
 	t.Run("TWOP", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", noTidy: true,
 			require:  []string{"dep.example/q v1.0.0", "dep.example/q9 v1.0.0"},
