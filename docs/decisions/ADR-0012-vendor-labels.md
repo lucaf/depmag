@@ -1,6 +1,6 @@
 # ADR-0012 — How a `...` pattern into an outside workspace member's vendor directory is labelled
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended on 2026-12-18 by ADR-0013
 **Date:** 2026-11-28, repaired six times, on 2026-11-28 and 2026-11-29, after its semantic and fixture reviews
 
 Amends §9.4 and the Accepted ADR-0011 on acceptance. This record proposes
@@ -1109,3 +1109,17 @@ rebuilt as above, carries it, as for ADR-0011:
 - D1 recorded as fixed.
 
 It is applied on `main` directly after the gate accepts the repaired branch.
+
+## Amended by ADR-0013
+
+2026-12-18.
+
+ADR-0013 amends this record. Outside the vendor rule's scope a `...`
+pattern is named by ADR-0013's rule and not from import paths alone, and
+"Outside vendor mode the Go command matches a directory pattern within
+one module" does not hold for it. The vendor refusal keeps its place
+before configuration discovery; the check of ADR-0013's cache stop
+comes after it, where §9.1.1 places it, and ADR-0013's other two stops
+after discovery. A pattern this record labels can still stop a run:
+where it matched a package the Go command places in a module its
+import path is not within, and where the cache stop of §9.4 ends it.

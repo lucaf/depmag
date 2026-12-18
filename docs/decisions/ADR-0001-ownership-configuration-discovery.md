@@ -4,7 +4,7 @@
 **Date:** 2026-08-27
 **Accepted:** 2026-08-27, by explicit human instruction
 **Amended:** 2026-09-18 — the matched/reachable distinction defers to §8's
-`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011).
+`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011); 2026-12-18 — the acquisition order, a path in a `...` pattern's label, and a cached module's configuration (ADR-0013).
 
 Resolves **O1** in `PENDING-DECISIONS.md`.
 
@@ -427,3 +427,19 @@ filesystem-path target outside the analysis root recorded by a label and
 its relative path written beside it. The previous amendment left that scope open, and
 whether §9.4's diagnostics clause permits or limits; ADR-0011 answers both,
 and the paragraph above stays as the record of what was open until then.
+
+## Amended by ADR-0013
+
+2026-12-18.
+
+ADR-0013 amends this record in three places. The acquisition order
+gains, before configuration discovery, the check of the cache stop,
+whose rule is §9.4's and whose place is §9.1.1's; after discovery, the naming of each pattern outside the analysis root, with
+the stop for a matched package the Go command places in a module its
+import path is not within; and, last before a result is returned, the
+check of every other listed package. A path outside the analysis root can also appear
+in a label, as the part of a `...` pattern below the folder that names
+it. And a dependency's `.depmag.json` in the module cache is never a
+candidate while the dependency is only reachable; a cached module a
+target matched is a candidate, as it was, in a run the cache stop does
+not end first.

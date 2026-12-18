@@ -1,6 +1,6 @@
 # ADR-0013 — How a `...` pattern outside the analysis root is named, and when a run stops instead
 
-**Status:** Proposed
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
 **Date:** 2026-12-17
 
 Would amend §§2.1, 9.1.1, 9.4, 11 and 16 and the Accepted ADR-0001,

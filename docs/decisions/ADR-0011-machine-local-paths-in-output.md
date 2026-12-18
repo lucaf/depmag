@@ -1,6 +1,6 @@
 # ADR-0011 — Which paths output may show, and how a target outside the analysis root is recorded
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012 and, on 2026-12-18, by ADR-0013
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
 Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
@@ -1445,3 +1445,28 @@ specification that carries it. The implementation, its fixture test and the
 registration of its rows are the next candidate's (*Implementation
 notes*); until it lands the matrix is not green, and no corpus measurement is
 made.
+
+## Amended by ADR-0013
+
+2026-12-18.
+
+ADR-0013 amends this record. A `...` pattern outside the analysis root
+is named, where it is its starting folder followed by `/...` alone, by
+the package of that folder where the Go command's listing identifies
+that package reliably; otherwise, and for every other `...` pattern, by
+the nearest module folder that holds that folder, otherwise by the
+workspace member; a pattern naming one directory keeps this record's
+rule. "A
+directory pattern matches within one module" does not hold for a `...`
+pattern: the Go command matches packages of several modules where a
+module cache that holds a module's files without a `go.mod` lies below
+the starting folder. R2's "No refusal of
+DepMag's own for an outside target, but one" becomes: ADR-0012's
+refusal, and the two refusals of a target that ADR-0013 adds to §2.1's
+list, one for the module the Go command places a matched package in and
+the other the cache stop of §9.4; ADR-0013's
+check of every listed package is a check on the collected build and not
+a refusal of a target; no pattern is refused merely for lying outside
+the analysis root. "No
+`std:` label ends in
+`...`" does not hold where `GOROOT` lies inside a workspace member.

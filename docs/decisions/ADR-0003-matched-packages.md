@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-08-28
 **Revised:** 2026-08-30 (r12)
-**Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011)
+**Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011); 2026-12-18 — when a pattern outside the analysis root stops a run instead of being recorded, and the cache stop (ADR-0013)
 
 Accepted by the owner at r12, unchanged. The one genuinely semantic decision
 in this document — the §16 principle 8 qualification, and the same
@@ -1428,3 +1428,20 @@ path pattern names the member only by climbing out of the analysis root;
 the rejections they support keep the rest of their grounds. Each was
 replaced on its own lines, and the mark added to line 6, so that no line of
 this record moves.
+
+## Amended by ADR-0013
+
+2026-12-18.
+
+ADR-0013 amends this record. A filesystem-path pattern outside the
+analysis root is recorded by its label unless the run stops as §9.4
+says. An anchored `...` pattern, `./...` included, stays a valid target
+by its spelling. After resolution the cache stop can end a run that
+types one, on the conditions stated in §9.4 alone: such a pattern can
+enrol a downloaded dependency without the enrolment being visible in
+it, as `./vendor/...` makes it visible. This record's conclusion on `./vendor/...` stands: the
+cache stop has an exception in vendor mode, stated in §9.4 with its
+conditions. A pattern that starts at the cache, as `./modcache/...`, is
+not ended by that stop and is a valid target with `./vendor/...`'s
+consequence. Rule 1's list of what is refused is §2.1's list as ADR-0013
+rewrites it.
