@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// ADR-0013 (Proposed): the cache stop.
+// ADR-0013 (Accepted): the cache stop.
 //
 // The rule is written once, in S9 of the record's proposed text (§9.4), by
 // the owner's decision 5 of 2026-12-16, and this file states no condition

@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// ADR-0013 (Proposed): the two stops about a package the Go command places
+// ADR-0013 (Accepted): the two stops about a package the Go command places
 // in a module its import path is not within, each beside its nearest case
 // that does not stop, on stable projects: no test here changes a layout
 // while DepMag runs (the owner's ruling of 2026-12-11).
@@ -254,6 +254,12 @@ const drModuleRefusal = "is contained in a module that is not one of the workspa
 //     cases in which a run stops);
 //   - anything else fails the test.
 //
+// The refusal is compared whole. DepMag may rewrite a path in a message it
+// passes on (§9.4: "An error message may show any of these paths, whole or
+// rewritten"); this refusal names relative paths only (measured with
+// go1.26.8), so DepMag passes it on unchanged. Were it ever to name a path
+// DepMag rewrites, the comparison would fail, not pass.
+//
 // args are a command and its patterns, with no flag.
 func drOutsideOrRefused(t *testing.T, args []string, n, pkg, module string) {
 	t.Helper()
@@ -282,7 +288,11 @@ func drOutsideOrRefused(t *testing.T, args []string, n, pkg, module string) {
 // module dep.example/r. One message serves both kinds of pattern (D9.3);
 // patterns are taken in typed order and the first that stops ends the run,
 // and within a pattern the first failing package in byte order of import
-// path is named (D14).
+// path is named (D14). go1.26.8 refuses the listings of five calls, where a
+// module is left with no package of its own in vendor/modules.txt, and
+// those calls assert the refusal there (drOutsideOrRefused);
+// EDIT-two-packages-one-left pins byte order and typed order on a layout
+// both go1.26.8 and go1.27.1 accept.
 func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	// EDIT is built once and shared by the cases that use it (D18).
@@ -366,6 +376,33 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		// pattern's package, q/sub, is named with its pattern, although
 		// dep.example, only imported here, comes first in byte order.
 		drOutside(t, []string{"surface", "./m", q + "/sub"}, "2", "dep.example/q/sub", "dep.example/r")
+	})
+	t.Run("EDIT-two-packages-one-left", func(t *testing.T) {
+		// EDIT-two-packages with one more package, dep.example/keep, left
+		// listed under module dep.example, so that the module keeps a
+		// package of its own in vendor/modules.txt. go1.26.8 and go1.27.1
+		// both accept these listings (measured), so the order rules are
+		// asserted on every toolchain that does, and a Go command that
+		// refused one fails the test. The Go command lists q/sub before
+		// dep.example for the first pattern (measured with both): byte
+		// order of import path names dep.example (§9.4: "within one pattern
+		// the package named is the first in byte order of import path");
+		// of two stopping patterns the first typed is named (§9.4:
+		// "patterns are taken in typed order and the first that stops ends
+		// the run").
+		dir := drBuild(t, drLayout{vendor: true, oMod: "a.example/o", mods: []drMod{drQ,
+			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
+			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n", "keep/keep.go": "package keep\n"}}},
+			require: []string{"dep.example/q v1.0.0", "dep.example/r v1.0.0", "dep.example v1.0.0"},
+			imports: []string{"dep.example/q", "dep.example/q/sub", "dep.example/r", "dep.example", "dep.example/keep"}})
+		vd := filepath.Join(dir, "w", "vendor")
+		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
+		moveToModule(t, vd, "dep.example", "dep.example/r", "dep")
+		const d = "../o/modcache/dep.example@v1.0.0"
+		const q = "../o/modcache/dep.example/q@v1.0.0"
+		drOutside(t, []string{"surface", "../o/modcache/..."}, "1", "dep.example", "dep.example/r")
+		drOutside(t, []string{"surface", q + "/sub", d}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutside(t, []string{"surface", d, q + "/sub"}, "1", "dep.example", "dep.example/r")
 	})
 	t.Run("EDIT-the-first-listed-is-first-in-byte-order", func(t *testing.T) {
 		// dep.example/q and dep.example/q/sub are placed in r, and the Go

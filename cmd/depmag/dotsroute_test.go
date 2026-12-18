@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// ADR-0013 (Proposed) and its rule for a `...` pattern outside the analysis
+// ADR-0013 (Accepted) and its rule for a `...` pattern outside the analysis
 // root that the vendor rule does not label. The folder where the pattern
 // starts is the directory before its first element containing `...`.
 //
@@ -1022,7 +1022,9 @@ func TestTheDotsRouteKeepsTheTypedLetterCase(t *testing.T) {
 // TestTheDotsRouteReportsTheGoCommandsRefusal: where the Go command does not
 // manage a layout or a spelling, DepMag reports its failure (stop A). One
 // case, -mod=mod in a workspace, is DepMag's own "conflicting module mode"
-// stop, which comes before the Go command lists packages.
+// stop, which comes before the Go command lists packages. One layout, TWOP,
+// go1.26.8 accepts: there the subtest asserts the result the specification
+// gives for what the Go command listed.
 func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 	t.Run("outside-every-member", func(t *testing.T) {
 		dir := drBuild(t, drLayout{cache: "gmc", links: [][2]string{{"o/mc", "../gmc"}}})
@@ -1065,9 +1067,16 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 	// reports the refusal; where it accepts with that one record, the
 	// package names the pattern (§9.4: "A package names the pattern only
 	// where the pattern's text after its starting folder is exactly `...`,
-	// where exactly one package is the starting folder's own"), and its
-	// module is the one first-party module (§4.3.1: "FirstPartyModules =
-	// { module(p) : p ∈ MatchedPackages }"); anything else fails.
+	// where exactly one package is the starting folder's own, and where
+	// every other package the pattern matched itself, a copy built for a
+	// test not counting, that the Go command places in that one package's
+	// module has that one package's import path or one below it by whole
+	// path elements"; here there is no other), and its module is the one
+	// first-party module (§4.3.1: "FirstPartyModules = { module(p) : p ∈
+	// MatchedPackages }"); anything else fails. It is a limit of the same
+	// kind as EDITP's in ADR-0013: which of the two modules the Go command
+	// gives the folder is its choice, which DepMag uses (§9.4), and the
+	// other module stays local.
 	t.Run("TWOP", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", noTidy: true,
 			require:  []string{"dep.example/q v1.0.0", "dep.example/q9 v1.0.0"},
