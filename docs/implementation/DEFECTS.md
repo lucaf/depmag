@@ -4106,10 +4106,11 @@ report of the candidate `candidate/d69g` to the owner (2026-12-18), which
 ran go1.26.8 natively on darwin/arm64; nothing below was measured again
 here:
 
-- EDIT, measured there with go1.26.8: `go list` refuses with "directory …
-  is contained in a module that is not one of the workspace modules listed
-  in go.work"; in each case the folder named is a module left with no
-  package of its own in `vendor/modules.txt`. DepMag exits 2, prints
+- EDIT, measured there with go1.26.8: on five listings of the EDIT
+  layouts, those where a module is left with no package of its own in
+  `vendor/modules.txt`, `go list` refuses with "directory … is contained
+  in a module that is not one of the workspace modules listed in
+  go.work", and the folder named is that module's. DepMag exits 2, prints
   nothing on standard output, and passes the refusal on word for word.
   With go1.27.1 the Go command accepts those listings, and DepMag gives
   stop B.
@@ -4119,12 +4120,15 @@ here:
   `../o/third/q@v1`. DepMag reports the label `module:dep.example/q:...`,
   and its matched packages and first-party modules are both
   `[dep.example/q]`. In the run with the pattern typed beside `./m`, the
-  other module, `dep.example/q9`, stayed local. With go1.27.1 the Go
-  command refuses the listing ("used for two different module paths").
+  other module, `dep.example/q9`, stayed local.
 - Relayed there from its semantic review, with go1.26.8: outside a
   workspace, go1.26.8 refuses TWOP's go.mod; inside one, which of the two
   modules gets the shared folder follows the build list's order, the
   other stays local, and no external code is hidden.
+
+Not from that report: with go1.27.1 the Go command refuses TWOP's listing
+("used for two different module paths"), as `9ffccb2`'s message and the
+TWOP subtest's comment record.
 
 The statement above that this entry is Open pending CI is left as written,
 as in D68.

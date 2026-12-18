@@ -45,7 +45,8 @@ import (
 // The code round's base, b533899, had B only for a pattern naming one
 // directory, with other words, and had no B': there the assertions it did
 // not meet failed, and the code round's implementation, on main since
-// 717dcff, makes each pass. ADR-0013 lists the failures measured.
+// 717dcff, makes each pass. ADR-0013 lists the failures measured. In the
+// comments below, "main" is that base, b533899.
 
 // routeEnv clears what would change the Go command's mode and does not read
 // the user's Go env file, the one GOENV names, since an empty variable does
@@ -296,7 +297,7 @@ func drOutsideOrRefused(t *testing.T, args []string, n, pkg, module string) {
 // first failing package listed instead of the first in byte order; it does
 // not tell byte order from the last listed or the shortest path first.
 // In this test those two are caught only by subtests whose listings
-// go1.26.8 refuses, so on Go 1.26 this test does not catch them.
+// go1.26.8 refuses, so with go1.26.8 this test does not catch them.
 func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	const q = "../o/modcache/dep.example/q@v1.0.0"
 	// EDIT is built once and shared by the cases that use it (D18).
@@ -394,8 +395,8 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		// of two stopping patterns the first typed is named (§9.4:
 		// "patterns are taken in typed order and the first that stops ends
 		// the run"). There dep.example is also the last failing package
-		// listed and the shorter path, so within the pattern this fails
-		// only a rule that names the first listed.
+		// listed and the shorter path, so of the first listed, the last
+		// listed and the shortest, only the first listed fails it.
 		dir := drBuild(t, drLayout{vendor: true, oMod: "a.example/o", mods: []drMod{drQ,
 			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
 			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n", "keep/keep.go": "package keep\n"}}},

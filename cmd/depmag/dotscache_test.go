@@ -45,7 +45,8 @@ import (
 // or reported another error alone, which is B in its words, a
 // configuration's error, the subject's error of impact or who, or the
 // conflict of two records under one ID (measured; ADR-0013, "The defect at
-// main", counts each).
+// main", counts each). In the comments below, "main" is that base,
+// b533899.
 
 // drCacheSaid is the cache stop's message for typed pattern n, as
 // typed and quoted, the package named and its module and version, with the
