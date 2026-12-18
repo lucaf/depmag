@@ -307,8 +307,8 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 	})
 	t.Run("vendor-mode-inside-the-analysis-root", func(t *testing.T) {
 		// The Go command reports q's packages in o/vendor, with no folder
-		// for the module (measured). At main both exit 0 with dep.example/q
-		// first-party.
+		// for the module (measured with go1.27.1). At main both exit 0 with
+		// dep.example/q first-party.
 		drVendoredAlone(t, true)
 		drCacheStop(t, []string{"surface", "./..."}, "1", "./...", q, dep)
 		drCacheStop(t, []string{"surface", "./.../sub"}, "1", "./.../sub", sub, dep)
@@ -460,8 +460,8 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// dep.example/q v1.0.0 is replaced by dep.example/q2 v1.3.0, a
 		// version and no directory. The Go command reports the package's
 		// module as dep.example/q v1.0.0 and the replacement beside it
-		// (measured), and the message names that module and that
-		// version, not the replacement's (the owner's decision 13 of
+		// (measured with go1.27.1), and the message names that module and
+		// that version, not the replacement's (the owner's decision 13 of
 		// 2026-12-16). At main: the internal invariant (measured).
 		q2 := drMod{"dep.example/q2", "v1.3.0", "", drQ.files}
 		drBuild(t, drLayout{mods: []drMod{q2}, modExtra: "\nreplace dep.example/q => dep.example/q2 v1.3.0\n"})
@@ -472,9 +472,10 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// o/x. ./x/modcache/up/... starts, as written, inside the cache;
 		// with links resolved its start folder is o/x, which holds the
 		// cache, and the Go command lists for it the packages it lists
-		// for ./x/... (measured). The resolved paths decide (the owner's
-		// decision 12 of 2026-12-16), so both spellings stop. At main:
-		// exit 0 in both, with dep.example/q first-party (measured).
+		// for ./x/... (measured with go1.27.1). The resolved paths decide
+		// (the owner's decision 12 of 2026-12-16), so both spellings stop.
+		// At main: exit 0 in both, with dep.example/q first-party
+		// (measured).
 		dir := drOwnModule(t, drLayout{cache: "o/x/modcache"})
 		o := filepath.Join(dir, "o")
 		drFromAlone(t, o)
@@ -509,9 +510,9 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// The module cache is vendor/mc. ./vendor/dep... starts above it
 		// and its text after the start folder is not exactly `...`, so
 		// S9 stops it, though it matched the vendored q and q/sub that
-		// it matches with the cache elsewhere (measured). At main: exit
-		// 0 (measured). The same pattern with the cache reached through
-		// a link that leads out of vendor/ is kept:
+		// it matches with the cache elsewhere (measured with go1.27.1). At
+		// main: exit 0 (measured). The same pattern with the cache reached
+		// through a link that leads out of vendor/ is kept:
 		// TestTheCacheStopDoesNotReachItsNearestCases.
 		drVendoredCacheAt(t, drLayout{}, "vendor/mc")
 		drCacheStop(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...", q, dep)
@@ -621,7 +622,7 @@ func TestAPatternAboveTheModuleCacheThatMatchedADependencyStops(t *testing.T) {
 		// absolute path. At main it exits 0 with dep.example/q
 		// first-party. ./vendor/m.../sub the Go command refuses with
 		// this spelling, and the refusal is passed on, at main too
-		// (both measured).
+		// (both measured with go1.27.1).
 		dir := drVendoredCacheAt(t, drLayout{}, "vendor/mc")
 		t.Setenv("GOMODCACHE", "vendor/mc")
 		drCacheStopNaming(t, []string{"surface", "./vendor/dep..."}, "1", "./vendor/dep...",
@@ -842,7 +843,8 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 		// The module cache at vendor/dep.example again. In each layout
 		// ./vendor/... reaches a cached folder that has no vendored
 		// copy, the Go command refuses the run, and DepMag passes the
-		// refusal through with no stop of its own (measured at main).
+		// refusal through with no stop of its own (measured at main with
+		// go1.27.1).
 		refused := func(t *testing.T, want string) {
 			t.Helper()
 			got := drFail(t, []string{"./vendor/..."})
@@ -930,8 +932,8 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	t.Run("a-link-inside-the-cache-to-the-module-root", func(t *testing.T) {
 		// o/modcache/up links to o, the main module's root. The Go
 		// command refuses a pattern typed through it, and DepMag passes
-		// the refusal through (measured at main). The link that leads
-		// to a folder below the root is accepted and stops:
+		// the refusal through (measured at main with go1.27.1). The link
+		// that leads to a folder below the root is accepted and stops:
 		// a-link-inside-the-cache-that-leads-above-it, in
 		// TestAPatternAboveTheModuleCacheThatMatchedADependencyStops.
 		dir := drOwnModule(t, drLayout{})
@@ -1071,8 +1073,8 @@ func TestTheCacheStopDoesNotReachItsNearestCases(t *testing.T) {
 	})
 	t.Run("a-cache-path-the-go-command-refuses", func(t *testing.T) {
 		// Two spellings of GOMODCACHE the Go command refuses, whose
-		// refusal is passed on as main passes it on (measured; the
-		// owner's decision 18 of 2026-12-16): a relative path in module
+		// refusal is passed on as main passes it on (measured with go1.27.1;
+		// the owner's decision 18 of 2026-12-16): a relative path in module
 		// mode, and the cache's own folder in another letter case,
 		// where the file system folds case.
 		dir := drOwnModule(t, drLayout{})
@@ -1149,7 +1151,7 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 			{"../nowhere", "matches no package"},
 			// The Go command's own refusal: a folder outside every member.
 			// The refusal is the same whether or not the folder exists
-			// (measured by a review); here it exists.
+			// (measured with go1.27.1 by a review); here it exists.
 			{"../elsewhere/...", "directory prefix ../elsewhere does not contain modules listed in go.work"},
 		} {
 			got := drFail(t, []string{above, c[0]})

@@ -427,7 +427,8 @@ func TestTheDotsRouteOnAModuleCacheInsideAMember(t *testing.T) {
 		drNoMatch(t, "../o/modcache/...")
 	})
 	// MCG: MC with a go.mod in q's cached copy, which the Go command's walk
-	// from o does not enter (measured), and packages o/sub and o/mine/sub.
+	// from o does not enter (measured with go1.27.1), and packages o/sub and
+	// o/mine/sub.
 	// The patterns MC stops are named here: the start folder's own package,
 	// or o's folder where the pattern leaves that package out.
 	t.Run("MCG", func(t *testing.T) {
@@ -773,11 +774,11 @@ func TestTheDotsRouteInVendorMode(t *testing.T) {
 	// A vendor tree made by hand: w/vendor/dep.example/q/sub is replaced by
 	// a link to q's folder in the module cache. The Go command accepts it
 	// and reports sub in the vendor directory, with no folder for its
-	// module (measured, ADR-0013). Following that reported directory through
-	// the link would make dep.example/q/sub look like the start folder's own
-	// package and give module:dep.example/q:sub/.... A vendored record is
-	// compared by its module's folder only, there is none, and the pattern
-	// keeps the member's form, as in MCV.
+	// module (measured with go1.27.1, ADR-0013). Following that reported
+	// directory through the link would make dep.example/q/sub look like the
+	// start folder's own package and give module:dep.example/q:sub/.... A
+	// vendored record is compared by its module's folder only, there is
+	// none, and the pattern keeps the member's form, as in MCV.
 	t.Run("MCV-a-vendor-copy-linked-by-hand", func(t *testing.T) {
 		dir := drBuild(t, drLayout{vendor: true})
 		v := filepath.Join(dir, "w", "vendor", "dep.example", "q", "sub")
@@ -1053,6 +1054,20 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 				"o/third/q/q.go": "package q\n", "o/third/q/sub/sub.go": "package sub\n"}})
 		drRefused(t, []string{"../o/third/q/..."}, "does not contain package")
 	})
+	// TWOP: dep.example/q and dep.example/q9 are both replaced by the
+	// folder o/third/q@v1. go1.27.1 refuses the listing ("used for two
+	// different module paths", measured). go1.26.8 accepts it (measured):
+	// the pattern matched one package, dep.example/q, placed in module
+	// dep.example/q, and from ./m it lists dep.example/q9 in module
+	// dep.example/q9, each import path within its module's path, so
+	// neither stop about a package's module applies (§9.4). The test asks
+	// the Go command, not its version (drGoList). Where it refuses, DepMag
+	// reports the refusal; where it accepts with that one record, the
+	// package names the pattern (§9.4: "A package names the pattern only
+	// where the pattern's text after its starting folder is exactly `...`,
+	// where exactly one package is the starting folder's own"), and its
+	// module is the one first-party module (§4.3.1: "FirstPartyModules =
+	// { module(p) : p ∈ MatchedPackages }"); anything else fails.
 	t.Run("TWOP", func(t *testing.T) {
 		drBuild(t, drLayout{cache: "gmc", noTidy: true,
 			require:  []string{"dep.example/q v1.0.0", "dep.example/q9 v1.0.0"},
@@ -1060,7 +1075,19 @@ func TestTheDotsRouteReportsTheGoCommandsRefusal(t *testing.T) {
 			modExtra: "\nreplace dep.example/q => ../../o/third/q@v1\n\nreplace dep.example/q9 => ../../o/third/q@v1\n",
 			files: map[string]string{"o/third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n",
 				"o/third/q@v1/q.go": "package q\n"}})
-		drRefused(t, []string{"../o/third/q@v1/..."}, "two different module paths")
+		const p = "../o/third/q@v1/..."
+		const twoPaths = "two different module paths"
+		l := drGoList(t, "readonly", []string{p})
+		switch {
+		case l.refused && strings.Contains(l.stderr, twoPaths):
+			drRefused(t, []string{p}, twoPaths)
+		case !l.refused && len(l.records) == 1 && l.places("dep.example/q", "dep.example/q"):
+			drLabel(t, p, "module:dep.example/q:...")
+			drFirstParty(t, []string{p}, []string{"dep.example/q"}, []string{"dep.example/q"})
+		default:
+			t.Errorf("go list %s: neither the refusal %q nor the one record placing dep.example/q in module dep.example/q\nrefused: %v, %d records\nstderr: %s",
+				p, twoPaths, l.refused, len(l.records), l.stderr)
+		}
 	})
 	t.Run("STALE", func(t *testing.T) {
 		old := drQ
@@ -1199,9 +1226,10 @@ func drTwoFolders(t *testing.T, c drTwo) {
 // 2026-12-12. In each layout the pattern matched one package of a.example/x
 // and one of b.example/y, which the test asserts, and both modules' reported
 // folders hold the start folder, one as written and one through the link
-// (measured, ADR-0013). The start folder's own package, which the Go command
-// places in a.example/x in all four, names the pattern, and the pattern
-// naming that one directory gets the same module and path.
+// (measured with go1.27.1, ADR-0013). The start folder's own package,
+// which the Go command places in a.example/x in all four, names the
+// pattern, and the pattern naming that one directory gets the same module
+// and path.
 //
 // In module mode the Go command reports the package's directory: as typed in
 // V1 and V3, as the link's target in V4 and V5. In vendor mode it reports the
@@ -1244,7 +1272,8 @@ func TestWhichRecordsCountForTheStartFoldersOwnPackage(t *testing.T) {
 			drTwoFolders(t, c)
 			// With tests the Go command lists the start folder's package
 			// twice, the second a copy built for its test, with the same
-			// directory and the same pattern in Match (measured, ADR-0013).
+			// directory and the same pattern in Match (measured with go1.27.1,
+			// ADR-0013).
 			// Counting the copy would leave no unique answer, and the
 			// folder rule would name b.example/y.
 			for _, mode := range []string{"--tests=include", "--tests=only"} {
@@ -1335,12 +1364,12 @@ func TestWhereNoStartingPackageIsReliableAFolderOrTheMemberNames(t *testing.T) {
 	// NEST3. ex.example/q is replaced by o/t/q@1, whose folder k holds a
 	// go.mod, and ex.example/q/k by o/n@2. The pattern ../o/t/q@1/k/c/...
 	// matches q/k/c, q/k/c/x and q/k/c/y, which the Go command reports
-	// below o/n@2 (measured). With one link, o/n@2/c/x leads back to the
-	// start folder, so q/k/c/x alone looks like the start folder's own
-	// package; q/k/c and q/k/c/y, of the same module, do not lie below it,
-	// so it is no reliable starting package. With two links, x and y both
-	// lead there: two candidates. No reported module folder holds the start
-	// folder, and the member names the pattern in both.
+	// below o/n@2 (measured with go1.27.1). With one link, o/n@2/c/x leads
+	// back to the start folder, so q/k/c/x alone looks like the start
+	// folder's own package; q/k/c and q/k/c/y, of the same module, do not
+	// lie below it, so it is no reliable starting package. With two links, x
+	// and y both lead there: two candidates. No reported module folder holds
+	// the start folder, and the member names the pattern in both.
 	for _, two := range []bool{false, true} {
 		name := "NEST3-one-link"
 		if two {

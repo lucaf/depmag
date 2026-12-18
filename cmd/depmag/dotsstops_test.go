@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -142,6 +146,136 @@ func drExitsZero(t *testing.T, args ...string) {
 	}
 }
 
+// drListing is the Go command's answer to a listing the test asked of it:
+// whether it refused, what it wrote, and the records it gave where it did
+// not refuse.
+type drListing struct {
+	refused bool
+	stdout  string
+	stderr  string
+	records []drRecord
+}
+
+// drRecord is the part of a `go list -json` record drListing reads.
+type drRecord struct {
+	ImportPath string
+	Module     *struct{ Path string }
+}
+
+// places reports whether a record of l places package pkg in module module.
+func (l drListing) places(pkg, module string) bool {
+	return slices.ContainsFunc(l.records, func(r drRecord) bool {
+		return r.ImportPath == pkg && r.Module != nil && r.Module.Path == module
+	})
+}
+
+// drGoList asks the Go command for the listing DepMag takes without tests
+// for patterns, as DepMag asks it (collect.Collect): `go list -pgo=off -deps
+// -json` and the patterns, run by the go found on PATH, in the working
+// directory, with the test's environment and the settings DepMag imposes
+// on it: GOOS, GOARCH and CGO_ENABLED as the Go command reports them,
+// GOFLAGS=-mod=mode, the module mode §9.3 gives the layout, and in a
+// workspace an -overlay that replaces the workspace's checksum file by
+// itself, or deletes it where it does not exist. It tells the test what the
+// Go command does on this layout, so that the test never decides from a Go
+// version.
+func drGoList(t *testing.T, mode string, patterns []string) drListing {
+	t.Helper()
+	goenv := func(name string) string {
+		out, err := exec.Command("go", "env", name).Output()
+		if err != nil {
+			t.Fatalf("go env %s: %v", name, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	args := []string{"list"}
+	if work := goenv("GOWORK"); work != "" && work != "off" {
+		sum, replacement := work+".sum", work+".sum"
+		if _, err := os.Lstat(sum); errors.Is(err, fs.ErrNotExist) {
+			replacement = ""
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(map[string]map[string]string{"Replace": {sum: replacement}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		overlay := filepath.Join(t.TempDir(), "sum.json")
+		if err := os.WriteFile(overlay, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		args = append(args, "-overlay="+overlay)
+	}
+	args = append(append(args, "-pgo=off", "-deps", "-json"), patterns...)
+	cmd := exec.Command("go", args...)
+	cmd.Env = append(os.Environ(), "GOOS="+goenv("GOOS"), "GOARCH="+goenv("GOARCH"),
+		"CGO_ENABLED="+goenv("CGO_ENABLED"), "GOFLAGS=-mod="+mode)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		t.Fatalf("go %s: %v", strings.Join(args, " "), err)
+	}
+	l := drListing{refused: err != nil, stdout: stdout.String(), stderr: stderr.String()}
+	if l.refused {
+		return l
+	}
+	dec := json.NewDecoder(&stdout)
+	for {
+		var r drRecord
+		if err := dec.Decode(&r); err == io.EOF {
+			break
+		} else if err != nil {
+			t.Fatalf("go %s: decoding its records: %v", strings.Join(args, " "), err)
+		}
+		l.records = append(l.records, r)
+	}
+	return l
+}
+
+// drModuleRefusal is the Go command's refusal of the EDIT layouts that list
+// under r every package of a module the pattern reaches, measured with
+// go1.26.8: "directory ../o/modcache/dep.example@v1.0.0 is contained in a
+// module that is not one of the workspace modules listed in go.work". With
+// go1.27.1 the Go command accepts the same listings (measured).
+const drModuleRefusal = "is contained in a module that is not one of the workspace modules listed in go.work"
+
+// drOutsideOrRefused is drOutside on a vendored layout whose listing the Go
+// command may refuse. The test first asks the Go command for the listing
+// (drGoList), and then:
+//   - where the Go command refuses it with drModuleRefusal and writes no
+//     record, DepMag reports that refusal: exit 2, nothing on standard
+//     output, and the Go command's words after the command DepMag ran (§9:
+//     "on a non-zero exit DepMag reads none of the records `go list` printed
+//     on standard output, and exits 2 with no result");
+//   - where the Go command accepts it and places pkg in module, DepMag stops
+//     with B, exactly as drOutside asserts (§9.4, the second of the three
+//     cases in which a run stops);
+//   - anything else fails the test.
+//
+// args are a command and its patterns, with no flag.
+func drOutsideOrRefused(t *testing.T, args []string, n, pkg, module string) {
+	t.Helper()
+	patterns := args[1:]
+	l := drGoList(t, "vendor", patterns)
+	switch {
+	case l.refused && l.stdout == "" && strings.Contains(l.stderr, drModuleRefusal):
+		got, out, stderr := drRuns(args)
+		want := "depmag: go list -pgo=off -deps -json " + strings.Join(patterns, " ") + ": " +
+			strings.TrimSpace(l.stderr) + "\n"
+		if got != exitError || out != "" || stderr != want {
+			t.Errorf("depmag %q, where the Go command refuses the listing: exit %d, %d bytes on stdout, stderr\n%q\nwant exit %d, none, and\n%q",
+				args, got, len(out), stderr, exitError, want)
+		}
+	case !l.refused && l.places(pkg, module):
+		drOutside(t, args, n, pkg, module)
+	default:
+		t.Errorf("go list %q: neither the refusal %q nor a record placing %s in module %s\nrefused: %v\nstderr: %s",
+			patterns, drModuleRefusal, pkg, module, l.refused, l.stderr)
+	}
+}
+
 // TestAPackageAPatternMatchedOutsideItsModuleStops: stop B on `...`
 // patterns (D5) and on a pattern naming one directory (D68), on layout EDIT:
 // a vendored MC whose vendor/modules.txt lists dep.example/q/sub under
@@ -213,18 +347,21 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 		root := drVendored(t, "a.example/o")
 		vd := filepath.Join(root, "vendor")
 		// Both dep.example and dep.example/q/sub are placed in r. The Go
-		// command lists q/sub before dep.example for this pattern (measured,
-		// ADR-0013), so the first failing package listed is q/sub; byte
-		// order of import path names dep.example (D14).
+		// command lists q/sub before dep.example for this pattern (measured
+		// with go1.27.1, ADR-0013), so the first failing package listed is
+		// q/sub; byte order of import path names dep.example (D14).
+		// go1.26.8 refuses the listings of the next three assertions, each
+		// of which reaches dep.example's folder, and DepMag reports the
+		// refusal (drOutsideOrRefused).
 		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
 		moveToModule(t, vd, "dep.example", "dep.example/r", "dep")
-		drOutside(t, []string{"surface", "../o/modcache/..."}, "1", "dep.example", "dep.example/r")
+		drOutsideOrRefused(t, []string{"surface", "../o/modcache/..."}, "1", "dep.example", "dep.example/r")
 		// Two stopping patterns with different packages, in each typed
 		// order: the first typed pattern's own package is named.
 		const d = "../o/modcache/dep.example@v1.0.0"
 		const q = "../o/modcache/dep.example/q@v1.0.0"
-		drOutside(t, []string{"surface", q + "/sub", d}, "1", "dep.example/q/sub", "dep.example/r")
-		drOutside(t, []string{"surface", d, q + "/sub"}, "1", "dep.example", "dep.example/r")
+		drOutsideOrRefused(t, []string{"surface", q + "/sub", d}, "1", "dep.example/q/sub", "dep.example/r")
+		drOutsideOrRefused(t, []string{"surface", d, q + "/sub"}, "1", "dep.example", "dep.example/r")
 		// A stop at naming comes before B' (the owner's answer A): the
 		// pattern's package, q/sub, is named with its pattern, although
 		// dep.example, only imported here, comes first in byte order.
@@ -232,21 +369,23 @@ func TestAPackageAPatternMatchedOutsideItsModuleStops(t *testing.T) {
 	})
 	t.Run("EDIT-the-first-listed-is-first-in-byte-order", func(t *testing.T) {
 		// dep.example/q and dep.example/q/sub are placed in r, and the Go
-		// command lists q first (measured, ADR-0013): with the case above,
-		// neither the first nor the last failing package listed passes for
-		// the first in byte order.
+		// command lists q first (measured with go1.27.1, ADR-0013): with
+		// the case above, neither the first nor the last failing package
+		// listed passes for the first in byte order. go1.26.8 refuses the
+		// listing, and DepMag reports the refusal (drOutsideOrRefused).
 		root := drVendored(t, "a.example/o")
 		vd := filepath.Join(root, "vendor")
 		moveToModule(t, vd, "dep.example/q/sub", "dep.example/r", "sub")
 		moveToModule(t, vd, "dep.example/q", "dep.example/r", "q")
-		drOutside(t, []string{"surface", "../o/modcache/dep.example/q@v1.0.0/..."}, "1", "dep.example/q", "dep.example/r")
+		drOutsideOrRefused(t, []string{"surface", "../o/modcache/dep.example/q@v1.0.0/..."}, "1", "dep.example/q", "dep.example/r")
 	})
 	t.Run("EDIT-two-unrelated-packages", func(t *testing.T) {
 		// dep.example/a/z and dep.example/b are placed in r. Neither path
 		// begins the other, and the first in byte order, a/z, is the
-		// longer: the shortest path first would name b.
+		// longer: the shortest path first would name b. go1.26.8 refuses
+		// the listing, and DepMag reports the refusal (drOutsideOrRefused).
 		drUnrelated(t)
-		drOutside(t, []string{"surface", "../o/modcache/dep.example/..."}, "1", "dep.example/a/z", "dep.example/r")
+		drOutsideOrRefused(t, []string{"surface", "../o/modcache/dep.example/..."}, "1", "dep.example/a/z", "dep.example/r")
 	})
 	// The one-directory stop through a directory replacement: q is replaced
 	// by the directory third/q@v1. As vendored, the directory is labelled;
@@ -343,8 +482,9 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 	t.Run("the-first-in-byte-order-is-named", func(t *testing.T) {
 		// m imports dep.example/b, which imports q/sub, and dep.example/c,
 		// which imports dep.example; both q/sub and dep.example are listed
-		// under r. The Go command lists q/sub before dep.example (measured,
-		// ADR-0013), so listing order names q/sub and byte order dep.example.
+		// under r. The Go command lists q/sub before dep.example (measured
+		// with go1.27.1, ADR-0013), so listing order names q/sub and byte
+		// order dep.example.
 		dir := drBuild(t, drLayout{vendor: true, mods: []drMod{drQ,
 			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
 			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n"}},
@@ -363,9 +503,9 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 	t.Run("the-first-listed-is-first-in-byte-order", func(t *testing.T) {
 		// m imports dep.example/a, which imports dep.example, and
 		// dep.example/z, which imports q/sub. The Go command lists
-		// dep.example first of the two (measured, ADR-0013): with the case
-		// above, neither the first nor the last failing package listed
-		// passes for the first in byte order.
+		// dep.example first of the two (measured with go1.27.1, ADR-0013):
+		// with the case above, neither the first nor the last failing
+		// package listed passes for the first in byte order.
 		dir := drBuild(t, drLayout{vendor: true, mods: []drMod{drQ,
 			{"dep.example/r", "v1.0.0", "", map[string]string{"r.go": "package r\n"}},
 			{"dep.example", "v1.0.0", "", map[string]string{"dep.go": "package dep\n"}},
@@ -555,9 +695,9 @@ func TestAPackageListedOnlyAsATestCopyIsRecognised(t *testing.T) {
 // package are no package of any module path, and B' leaves them out. Here
 // both sit at a module's root, where their names, example.com/m.test and
 // example.com/m_test, are not within the module's path example.com/m by
-// whole elements (measured, ADR-0013: the Go command places both in
-// module example.com/m). A check that compared every record would stop
-// these valid runs.
+// whole elements (measured with go1.27.1, ADR-0013: the Go command places
+// both in module example.com/m). A check that compared every record would
+// stop these valid runs.
 func TestTestProgramsAndExternalTestPackagesAreNotCompared(t *testing.T) {
 	drBuild(t, drLayout{vendor: true, files: map[string]string{
 		"w/m/x_test.go": "package main_test\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {}\n"}})
@@ -593,12 +733,12 @@ func TestAPatternAboveEveryMemberIsTheGoCommandsRefusal(t *testing.T) {
 
 // TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget: in vendor
 // mode the Go command reports the folder of a directory replacement that
-// does not exist, and exits 0 (measured, ADR-0013). That alone is no error:
-// the naming rules still name the outside pattern, by the package of the
-// folder it starts in, and DepMag returns the label. The folder that does
-// not exist is that of a module the pattern did not match, so naming never
-// reads it; no layout the Go command accepts was found where a matched
-// package's module folder does not exist.
+// does not exist, and exits 0 (measured with go1.27.1, ADR-0013). That
+// alone is no error: the naming rules still name the outside pattern, by
+// the package of the folder it starts in, and DepMag returns the label.
+// The folder that does not exist is that of a module the pattern did not
+// match, so naming never reads it; no layout the Go command accepts was
+// found where a matched package's module folder does not exist.
 func TestAReportedFolderThatDoesNotExistDoesNotStopANamedTarget(t *testing.T) {
 	dir := drBuild(t, drLayout{vendor: true, cache: "gmc", files: map[string]string{
 		"third/q@v1/go.mod": "module dep.example/q\n\ngo 1.25\n", "third/q@v1/q.go": "package q\n",
