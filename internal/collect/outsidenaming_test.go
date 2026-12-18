@@ -11,10 +11,16 @@ import (
 	"github.com/lucaf/depmag/internal/gotool"
 )
 
-// ADR-0013's unit tests, on controlled records: the cases no layout the Go
-// command accepts was found to reach, and the ones that need two listings.
-// The paths are fixed and exist on no host, so no symbolic link is followed
-// and every comparison is the one made as written.
+// ADR-0013's unit tests, most of them on controlled records: the cases no
+// layout the Go command accepts was found to reach, and the ones that need
+// two listings. Where a test's paths are fixed they exist on no host, so no
+// symbolic link is followed and every comparison is the one made as written.
+// Three tests are not of that kind. Two pin, on the function itself, what a
+// layout also reaches through the CLI: a pattern the vendor rule labels that
+// stops for a package outside its module, on fixed paths, and the empty
+// module cache value, on real temporary folders, whose paths are resolved.
+// One runs a real collection on a fixture, to pin that the check of every
+// listed package reads the records of the collection without tests.
 
 const outsideSaid = "target pattern 1 lies outside the analysis root, and DepMag stops: it matched package " +
 	"example.com/dep/p, which the Go command places in module example.com/de, and the package's import " +
@@ -168,6 +174,36 @@ func TestEveryListedPackageIsCheckedOnceOverTheRecordsOfBothListings(t *testing.
 	both = append(listedPackages(append(withTests, copyOf, importer, importerNamed)), listedPackages(withoutTests)...)
 	if err := outsideListed(both); err == nil || err.Error() != said("dep.example/a") {
 		t.Errorf("a copy built for a test outside its module: %v\nwant %s", err, said("dep.example/a"))
+	}
+}
+
+// With --tests=only the collection without tests hands its listing's records
+// back, and the one check of every listed package reads them: a package
+// outside its module that only that listing holds stops the run, with §9.4's
+// message and not through the second load's diagnostic, since the check is
+// the run's and not that load's. The collection without tests is the real
+// one, on the fixture diamond, with one record added to what it hands back;
+// without the added record the same run succeeds.
+func TestTheCheckOfEveryListedPackageReadsTheCollectionWithoutTests(t *testing.T) {
+	saved := collectWithoutTests
+	t.Cleanup(func() { collectWithoutTests = saved })
+	opt := Options{Dir: fixture(t, "diamond"), Patterns: []string{"./..."}, Flags: buildctx.Flags{Tests: "only"}}
+	if _, err := Collect(opt); err != nil {
+		t.Fatalf("the fixture as it is: %v", err)
+	}
+	collectWithoutTests = func(opt Options) (*Result, error) {
+		r, err := collect(opt, true)
+		if err != nil {
+			return nil, err
+		}
+		r.listed = append(r.listed, listedPackage{path: "dep.example/q/sub", module: "dep.example/r"})
+		return r, nil
+	}
+	const want = "DepMag stops: the Go command places package dep.example/q/sub in module dep.example/r, and the " +
+		"package's import path is not within that module's path: it neither equals it nor begins with it " +
+		"followed by a slash"
+	if _, err := Collect(opt); err == nil || err.Error() != want {
+		t.Errorf("a package outside its module in the collection without tests alone: %v\nwant %s", err, want)
 	}
 }
 

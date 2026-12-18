@@ -40,8 +40,8 @@ import (
 //
 // The branch's base is main, whose code has no such stop: there each stop
 // asserted here fails, and the code round's implementation makes each
-// pass. What main does in its place differs by the case: it exits 0 with a result, fails with an internal invariant,
-// or reports another error alone, which is B in main's words, a
+// pass. What main does in its place differs by the case: it exits 0 with a
+// result, fails with an internal invariant, or reports another error alone, which is B in main's words, a
 // configuration's error, the subject's error of impact or who, or the
 // conflict of two records under one ID (measured; ADR-0013, "The defect at
 // main", counts each).

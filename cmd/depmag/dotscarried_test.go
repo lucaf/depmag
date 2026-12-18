@@ -106,6 +106,19 @@ func TestTheCacheStopOnTheCasesCarriedToTheCodeRound(t *testing.T) {
 		drCacheStopNaming(t, []string{"surface", "../vendor/dep..."}, "1", "../vendor/dep...",
 			filepath.Join(dir, "o", "vendor", "mc"), q, dep)
 	})
+	t.Run("vendor-mode-a-cache-folder-whose-name-begins-with-the-start-folders", func(t *testing.T) {
+		// The module cache is o/vendor/dep.example/q-cache. The start
+		// folder of ./vendor/dep.example/q/s... is o/vendor/dep.example/q,
+		// whose path begins the cache's path as text and which does not
+		// hold it: S9 compares by whole path elements, and the run is not
+		// stopped. Beside it ./vendor/dep.example/q..., whose start folder
+		// o/vendor/dep.example holds the cache one element below it,
+		// stops.
+		dir := drVendoredCacheAt(t, drLayout{}, "vendor/dep.example/q-cache")
+		drFirstParty(t, []string{"./vendor/dep.example/q/s..."}, []string{sub}, first)
+		drCacheStopNaming(t, []string{"surface", "./vendor/dep.example/q..."}, "1", "./vendor/dep.example/q...",
+			filepath.Join(dir, "o", "vendor", "dep.example", "q-cache"), q, dep)
+	})
 	t.Run("vendor-mode-a-relative-cache-path-is-joined-to-the-working-directory-as-spelled", func(t *testing.T) {
 		// The module cache is physically o/vendor/mc, and GOMODCACHE is
 		// ../o/vendor/mc. A relative value is joined to the working

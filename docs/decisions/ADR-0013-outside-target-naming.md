@@ -3313,12 +3313,26 @@ candidate's tip:
   (`TestStdCountsAsAPathWhereTwoFoldersHoldAStartFolderAtOneDistance`);
   the safeguard rejecting a standard-library candidate
   (`TestTheSafeguardRejectsAStandardLibraryCandidateWithAPackageBesideIt`);
-  B′ once over two successful listings that differ, with a test copy
-  compared by the package it copies
-  (`TestEveryListedPackageIsCheckedOnceOverTheRecordsOfBothListings`);
+  B′ over the records of two successful listings that differ, with a
+  test copy compared by the package it copies
+  (`TestEveryListedPackageIsCheckedOnceOverTheRecordsOfBothListings`,
+  which gives the check both listings' records itself and runs no
+  collection);
   and a naming error met only in the collection without tests
   (`TestAnErrorMetOnlyInTheCollectionWithoutTestsIsReportedThroughThatLoad`,
   which replaces that collection through a variable kept for the test).
+- **Added on the reviews of the code round** (2026-12-18), each failing
+  under the change its review made to the code and passing without it
+  (measured). That the one check of B′ reads the records the collection
+  without tests hands back, which the test above does not show:
+  `TestTheCheckOfEveryListedPackageReadsTheCollectionWithoutTests`, a
+  real collection on a fixture with `--tests=only`, where the collection
+  without tests hands back one more record. And the nearest case to the
+  cache stop's comparison by whole path elements:
+  `vendor-mode-a-cache-folder-whose-name-begins-with-the-start-folders`,
+  in `TestTheCacheStopOnTheCasesCarriedToTheCodeRound`, where the cache
+  is `o/vendor/dep.example/q-cache`, `./vendor/dep.example/q/s...` is
+  not stopped and `./vendor/dep.example/q...` is.
 - **`rebase_test.go`'s unit cases** keep their expectations, and their
   records now carry the folder the Go command reports for a module, none
   for a vendored one. One constructed record, whose import path was not
