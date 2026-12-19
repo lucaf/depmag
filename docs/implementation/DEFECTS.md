@@ -1118,7 +1118,7 @@ carried on 2026-11-05* are separate items, not open parts of this entry.
 ### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
 
 `who`'s answer for a reachable non-external subject heads a block "Reachable,
-and not third-party code" (`internal/report/who.go:258`) and states "This
+and not third-party code" (`internal/report/who.go:258` at `d08e629`) and states "This
 subject is not third-party code, so that question is not about it" (`:265–266`).
 
 §6.4 specifies what that answer says, and the phrase the screen prints is not
@@ -1163,7 +1163,7 @@ the same sentence.
 **A second site, on another screen.** The ambiguous-name screen prints "The
 %s reading is %s, not third-party code, so the question `who` answers is not
 about it" (`not third-party code, so the question`,
-`internal/report/who.go:195–197`), which makes the same claim of a
+`internal/report/who.go:195–197` at `d08e629`), which makes the same claim of a
 `local` reading. Measured with a binary built from `e9d1906`, run in
 `internal/collect/testdata/mixedexternal/app` — from the fixture root
 `./cmd/app` matches no package and the exit-2 message is a different one —
@@ -1179,17 +1179,17 @@ running `go test -count=1 ./...`. The sentence and the heading are pinned
 separately, and this candidate added the heading's pins:
 
 - The **sentence** (`This subject is not third-party code`,
-  `internal/report/who.go:265–266`) is asserted at four sites —
-  `This subject is not third-party code` (`cmd/depmag/main_test.go:567` and
-  `:637`, `cmd/depmag/printed_test.go:424` and
-  `internal/report/who_test.go:163`) —
+  `internal/report/who.go:265–266` at `d08e629`) is asserted at four sites —
+  `This subject is not third-party code` (`cmd/depmag/main_test.go:567` at
+  `d08e629` and `:637`, `cmd/depmag/printed_test.go:424` at `d08e629` and
+  `internal/report/who_test.go:163` at `d08e629`) —
   and rewording it fails five test functions, since the last site is in the
   shared helper `checkNotThirdParty`, which two functions call.
 - The **heading** (`Reachable, and not third-party code`,
-  `internal/report/who.go:258`) is asserted at two sites, the
+  `internal/report/who.go:258` at `d08e629`) is asserted at two sites, the
   heading-membership lists added at `32ccf8e`:
-  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` and
-  `internal/report/who_test.go:198–199`). Rewording it fails three test
+  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` at
+  `d08e629` and `internal/report/who_test.go:198–199` at `d08e629`). Rewording it fails three test
   functions, all of them already in the five. `git grep "Reachable, and not
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
   batch the heading half of this defect was unpinned; this round raised the
@@ -1201,9 +1201,9 @@ separately, and this candidate added the heading's pins:
   `1188f29`.
 - The repair is not string-for-string either: `checkNotThirdParty` asserts the
   same sentence for `local`, first-party and standard-library subjects (`This
-  subject is not third-party code`, `internal/report/who_test.go:160–166`), as
-  does the table at `cmd/depmag/main_test.go:564–568` (`This subject is not
-  third-party code`), so a repair that says something different for a `local`
+  subject is not third-party code`, `internal/report/who_test.go:160–166` at
+  `d08e629`), as does the table at `cmd/depmag/main_test.go:564–568` at
+  `d08e629` (`This subject is not third-party code`), so a repair that says something different for a `local`
   subject needs a per-subject expected string and a helper-signature change.
 
 **Re-measured at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`.** The
@@ -3842,7 +3842,7 @@ comparable" (`spec/depmag_spec.md:171-172`).
 **Not a dependency on O8.** O8 asks how far ADR-0001's absolute-path rule
 reaches and whether a diagnostic may carry a path. Neither answer makes a hash
 of the path the digest :181 defines. The recorded `ConfigRef.Digest` is the
-content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:250`);
+content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:285`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
@@ -3876,7 +3876,7 @@ cannot observe the defect is not a home. That row is a conflict between two
 discovered candidates. §4.6's table (`spec/depmag_spec.md:1080-1086`) keeps
 `--config` apart from them, and the branch that refuses two of them names only
 the discovered ones, `locators(found, opt.AnalysisRoot)`
-(`internal/ownership/config.go:113`), so its diagnostic
+(`internal/ownership/config.go:119`), so its diagnostic
 carries `workspace:` and `module:` locators and never `--config:`. The
 sentence this entry carried, that the obligation was "recorded as unmet rather
 than absent", overstated: it implied that closing that row depended on this
@@ -3885,7 +3885,7 @@ from how it was recorded.
 
 **A specification observation, for the owner.** The locator §4.6 specifies
 for a file outside the root (`spec/depmag_spec.md:1138`) has one
-implementation, `describe` (`internal/ownership/config.go:328-346`). Its
+implementation, `describe` (`internal/ownership/config.go:363-381`). Its
 shape is already asserted: the "--config locator" case, which calls `Discover`
 (`internal/ownership/config_test.go:411-428`), writes `{` so that it fails at
 parse. It asserts the relative form for a file inside the root, and
@@ -3903,7 +3903,7 @@ that rule's first use.
 mention no locator, so a test can close either without reading one.
 - "`--config` different from the single candidate" is one place the locator
   becomes observable: its branch builds a `ConflictError`
-  (`internal/ownership/config.go:128-130`) from `found[0]` and `*explicit`,
+  (`internal/ownership/config.go:134-136`) from `found[0]` and `*explicit`,
   and `describe` renders the explicit one. Whoever writes that row's test can
   assert the digest's input there, which would cover this defect, provided
   its `--config` lies outside the analysis root; inside it, `describe` prints
@@ -3915,13 +3915,13 @@ mention no locator, so a test can close either without reading one.
 Any parse or validation refusal of an explicit file outside the root renders
 the same locator, `Collect`-level ones included; none asserts its input.
 
-**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:297-305`)
+**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:332-340`)
 has a default branch returning a bare `--config`, and it is unreachable.
-`locator` is called only inside `resolveCandidate` (`:178-202`), whose one
-call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:160`), runs once per
+`locator` is called only inside `resolveCandidate` (`:184-208`), whose one
+call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:166`), runs once per
 candidate in `discovered`, over the only two kinds of `Candidate` the package
-builds, `workspace` (`:147`) and `module` (`:155`). The explicit kind exists
-only as a `model.ConfigSource` (`:230`), built by `explicitCandidate`, which
+builds, `workspace` (`:153`) and `module` (`:161`). The explicit kind exists
+only as a `model.ConfigSource` (`:239`), built by `explicitCandidate`, which
 never calls `locator`. Measured at `6cc6dcd`: count coverage of `go test` over
 `internal/collect`, `internal/ownership` and `cmd/depmag` executes that branch
 zero times. `locator`'s `analysisRoot` parameter is unused by every branch.
@@ -5468,7 +5468,7 @@ only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splice
 runnable command lines the tool prints, and
 `TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`) runs
 each printed command after `t.Chdir` and requires exit 0, with
-`TestPrintedCommandsCoverEveryFixture` (`:519`) keeping that fixture list from
+`TestPrintedCommandsCoverEveryFixture` (`:524`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
 below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
@@ -9902,7 +9902,7 @@ whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShap
 (`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
 `TestSubcommandsRenderThroughRun` (`:446`), `TestImpactHintRunsAsPrinted`
-(`:792`, its `edgeremoval` and `reentry` subtests),
+(`:832`, its `edgeremoval` and `reentry` subtests),
 `TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
 and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
@@ -9910,7 +9910,7 @@ bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
 `TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
-(`cmd/depmag/printed_test.go:341`) and `mixedexternal` (`:301`).
+(`cmd/depmag/printed_test.go:346`) and `mixedexternal` (`:301`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
@@ -10171,7 +10171,7 @@ be named: an explanatory path through it is not a listing.
 The two files do not draw the same boundary, and the record should not imply
 they do. `internal/report`'s `checkNotThirdParty` has the heading membership,
 the digit check and a literal forbidden-substring list of eight (`sole owner`,
-`internal/report/who_test.go:170–171`), among them "no direct-root owner", "sole
+`internal/report/who_test.go:173–174`), among them "no direct-root owner", "sole
 owner", "shared by", "INCOMPLETE" and "none", which does catch the shipped
 screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s pattern shapes:
 an owner named in a sentence, "owned by", a spelled or numeric zero, and any
@@ -10203,7 +10203,7 @@ pass, and each is a stated limit rather than an oversight:
 
 The answer's affirmative marker is checked elsewhere, and this test does not
 repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:259` (`Yes, %s is reachable`) fails
+`internal/report/who.go:283` (`Yes, %s is reachable`) fails
 `TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
 `TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
@@ -10320,13 +10320,13 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   of them dedicated to it. Recorded so the silence is not read later as an
   oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:252–253` (`e.BothReadings`) renders the subject line
+  `internal/report/who.go:265–266` (`e.BothReadings`) renders the subject line
   for a name whose
   package and module readings are both non-external, and no test drives that
   screen through those assertions: `whoNonExternalHeadings` runs only on
   `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
   never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:370–393` (`mixedlocal`), which does render it,
+  `cmd/depmag/printed_test.go:375–399` (`mixedlocal`), which does render it,
   checks the
   class sentence, the `local` note, that no command is printed, and digits.
   Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
@@ -10342,8 +10342,8 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   are duplicated instead, and a reworded removal condition would silently stop
   being checked there. Listed, with the reason. The five-heading set added at
   `32ccf8e` is duplicated the same way — `Reachable, and not third-party code`
-  (`cmd/depmag/main_test.go:751–752` and `internal/report/who_test.go:198–199`)
-  — but fails loudly rather than
+  (`cmd/depmag/main_test.go:751–752` at `d08e629` and
+  `internal/report/who_test.go:198–199` at `d08e629`) — but fails loudly rather than
   silently: a renamed heading fails both copies at once, which is how D19's
   heading half was measured.
 - *Untested nearby cases, for information:* a first-party package outside `F0`
@@ -10399,36 +10399,36 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
      (`errb.Len() != 0`, non-external subjects, in the default context and, for
      `testing` on `dupimport`, under `--tests=include`) and `:622–624`
      (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
-     `cmd/depmag/printed_test.go:334–336` (`errb.Len() != 0`), after the command
+     `cmd/depmag/printed_test.go:339–341` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
      (`main_test.go:685–724`), under `--tests=only` and with a configuration,
-     and `printed_test.go:370–393` (`mixedlocal`) and `:410–440` (`versioned`,
+     and `printed_test.go:375–399` (`mixedlocal`) and `:416–445` (`versioned`,
      `localboundary`), both in the default context. So stderr is unchecked for
      those names in the default context too, and for every subject under
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
      owners" to stderr whenever `--tests=only` or a configuration is in effect,
      for every subject.
-  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:779`
-     and `internal/report/who_test.go:226`), so a number in words passes. Broken
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:819`
+     and `internal/report/who_test.go:254`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
      item-7 test catches that particular string, through the shapes E6 forbids;
      the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:769` and
-     `who_test.go:216`), so the title and the lines above it are unchecked.
+  3. the check starts at `"\nSubject\n"` (`main_test.go:809` and
+     `who_test.go:244`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
   4. any line whose first field is `digest:` is skipped whole (`f[0] ==
-     "digest:"`, `main_test.go:776` and `who_test.go:223`). Broken by appending
+     "digest:"`, `main_test.go:816` and `who_test.go:251`). Broken by appending
      "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
   EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",
-  exactly one removal condition) and `:326–329` (`whoSubjects`, as "every
+  exactly one removal condition) and `:354–357` (`whoSubjects`, as "every
   subject `who` can answer", external only); `internal/collect/who_test.go:221`
   ("Refused, naming both"), `:163–165` (`TestWhoAmbiguousSubjectDemandsAKind`,
   §11's row and §6.4 rule 3 quoted unbounded), `:344–346` (`§4.8`, its 1255–1256
   quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
-  unbounded); `internal/report/who.go:241–242` ("names its class as §4.3
+  unbounded); `internal/report/who.go:254–255` ("names its class as §4.3
   classified it", with the standard-library problem E6 had).
   `docs/implementation/MILESTONE-0009.md:#` (`read by nothing`) says
   `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;
@@ -11049,7 +11049,7 @@ hazard §9 now names.
 
 **Fixed at `cfe0bf4`.** All four sites D25's *The predicate, measured at four
 sites* records now test the first path component, as `within`'s
-`rel != ".."` (`internal/ownership/config.go:294`) does. The one that fires
+`rel != ".."` (`internal/ownership/config.go:329`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
 (`internal/buildctx/buildctx.go:573`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
@@ -11067,7 +11067,7 @@ the defect generator rather than the defect: three copies had drifted from
 replaces them with one helper returning `(rel, inside)`, and the helper is
 what gets pinned. `within` is
 unpinned, on purpose: measured by the code review of `34878dc` and relayed
-here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:294`)
+here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:329`)
 to the prefix form leaves the ownership tests passing. A pin on a function
 part 2 deletes would ship to be removed.
 
@@ -11297,7 +11297,7 @@ internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
 All four rejected any relative path whose first component merely began with
-`..`. `internal/ownership/config.go:294` (`rel != ".."`) in the same file
+`..`. `internal/ownership/config.go:329` (`rel != ".."`) in the same file
 already had the correct form. D24's stated repair applied unchanged to all
 four; this entry recorded the scope, and left D24's finding untouched.
 

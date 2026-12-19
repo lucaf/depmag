@@ -140,3 +140,26 @@ documents. A recording that already carries the field, or whose `target`
 member is not followed by `effective_context`, fails the insertion. "Every
 other byte is the recording's", above, excepts this field as well, and the
 program's output is still never altered.
+
+## The owner's decisions of 2026-12-19 on D23 and D19
+
+These are deliberate changes to current output, made in the commit that
+makes them, as *Regenerating* above requires. Four recordings were edited;
+the capture above is still the provenance of every other byte.
+
+- **A1 and B1, D23.** The table's overlap statement names `AFF`: "Rows
+  overlap across roots; do not sum REACH, SHARED or AFF down the columns."
+  It had named `REACH` and `SHARED` only. C1 has no table and does not
+  change.
+- **A3 and B3, D19.** Each subject is a `local` module, whose ownership is
+  not established, so the screen no longer calls it "not third-party code".
+  The heading reads "Reachable, and not external"; the sentence reads "This
+  subject is not external, so that question is not about it."; and the
+  sentence after it reads "`who` reports direct-root owners only for
+  subjects in the target's external surface." in place of the one that said
+  direct-root ownership is defined only for third-party code. B4's subject
+  is first-party, and it does not change.
+
+The edited lines are what a build of the commit that makes them prints, with
+the producer line taken out and the version put back as `{{GOVERSION}}`; no
+other line of those four files changed.

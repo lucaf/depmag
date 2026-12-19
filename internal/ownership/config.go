@@ -33,6 +33,12 @@ const FileName = ".depmag.json"
 // different bytes on a second read can.
 var readFile = os.ReadFile
 
+// evalSymlinks resolves an explicit configuration's path in explicitCandidate.
+// It is a variable so a test can make the resolution fail after the stat has
+// succeeded, which the filesystem does not do deterministically: a dangling
+// link fails at the stat.
+var evalSymlinks = filepath.EvalSymlinks
+
 // Candidate is a place a configuration may live.
 //
 // Root is the directory the file must be contained in. A file that escapes its
@@ -210,26 +216,55 @@ func explicitCandidate(opt Options) (*resolved, error) {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(opt.AnalysisRoot, p)
 	}
+	typed := filepath.Base(opt.Explicit)
 	info, err := os.Stat(p)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("--config %s: no such file", filepath.Base(opt.Explicit))
+		return nil, fmt.Errorf("%s: no such file", unreadExplicit(p, typed, opt.AnalysisRoot))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("--config %s: %w", filepath.Base(opt.Explicit), err)
+		return nil, fmt.Errorf("%s: %w", unreadExplicit(p, typed, opt.AnalysisRoot), err)
 	}
 	if info.IsDir() {
-		return nil, fmt.Errorf("--config %s is a directory, not a configuration",
-			filepath.Base(opt.Explicit))
+		return nil, fmt.Errorf("%s is a directory, not a configuration",
+			unreadExplicit(p, typed, opt.AnalysisRoot))
 	}
-	real, err := filepath.EvalSymlinks(p)
+	real, err := evalSymlinks(p)
 	if err != nil {
-		return nil, fmt.Errorf("--config %s: %w", filepath.Base(opt.Explicit), err)
+		// The resolution has just failed, so the name is judged by the
+		// cleaned path, not by a second attempt that could disagree.
+		return nil, fmt.Errorf("%s: %w", explicitLocator(filepath.Clean(p), typed, opt.AnalysisRoot), err)
 	}
 	return &resolved{
 		real:    real,
 		sources: []model.ConfigSource{{Kind: "explicit"}},
-		typed:   filepath.Base(opt.Explicit),
+		typed:   typed,
 	}, nil
+}
+
+// unreadExplicit names an explicit configuration that explicitCandidate could
+// not accept, before anything was read (§4.6). Where its full path resolves,
+// which side of the analysis root it is on is judged by where it resolves to,
+// as describe judges a resolved file. Where it does not fully resolve, it is
+// judged by the cleaned path: the argument joined to the analysis root when
+// typed relative, as explicitCandidate joins it. A link inside the root to an
+// existing directory outside it therefore names that directory by the file
+// name typed, and a missing file under such a link by its relative path.
+func unreadExplicit(p, typed, analysisRoot string) string {
+	at := filepath.Clean(p)
+	if real, err := evalSymlinks(p); err == nil {
+		at = real
+	}
+	return explicitLocator(at, typed, analysisRoot)
+}
+
+// explicitLocator is describe's name for an explicit configuration with no
+// digest: inside the analysis root its relative path, outside it the file
+// name typed after --config and a space.
+func explicitLocator(at, typed, analysisRoot string) string {
+	if rel, ok := relInside(at, analysisRoot); ok {
+		return "--config:" + rel
+	}
+	return "--config " + typed
 }
 
 // load reads the file once, so the digest and the parse share bytes and it
@@ -350,7 +385,13 @@ func describe(r resolved, analysisRoot, digest string) string {
 // root, when r is inside it. The recorded path and the locator both read it,
 // so the two cannot disagree about which side of the root a file is on.
 func insideRoot(r resolved, analysisRoot string) (string, bool) {
-	rel, err := filepath.Rel(analysisRoot, r.real)
+	return relInside(r.real, analysisRoot)
+}
+
+// relInside gives the slash-separated path of path relative to the analysis
+// root, when path is inside it. insideRoot and explicitLocator both read it.
+func relInside(path, analysisRoot string) (string, bool) {
+	rel, err := filepath.Rel(analysisRoot, path)
 	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return filepath.ToSlash(rel), true
 	}

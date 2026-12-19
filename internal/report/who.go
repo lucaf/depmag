@@ -189,12 +189,25 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 		if e.PackageClass == model.External {
 			ext, other, otherClass = model.SubjectPackage, model.SubjectModule, e.ModuleClass
 		}
-		fmt.Fprintln(&b, "so the subject is ambiguous, and only one reading is third-party code.")
+		// A `local` reading's ownership is not established (§2.3), so it is
+		// not called "not third-party code": it is named as not external,
+		// which is what places it outside the question (DEFECTS.md D19).
+		if otherClass == model.Local {
+			fmt.Fprintln(&b, "so the subject is ambiguous, and only one reading is external.")
+		} else {
+			fmt.Fprintln(&b, "so the subject is ambiguous, and only one reading is third-party code.")
+		}
 		fmt.Fprintf(&b, "\n  As a package, %s.\n", readingOf(model.SubjectPackage, e.Subject, e.PackageClass))
 		fmt.Fprintf(&b, "  As a module, %s.\n", readingOf(model.SubjectModule, e.Subject, e.ModuleClass))
-		fmt.Fprintf(&b, "\n  The %s reading is %s, not third-party code, so the question `who`\n",
-			other, className(otherClass))
-		fmt.Fprintf(&b, "  answers is not about it. To ask about the %s, run\n", ext)
+		if otherClass == model.Local {
+			fmt.Fprintf(&b, "\n  The %s reading is %s, so the question `who` answers is not about\n",
+				other, className(otherClass))
+			fmt.Fprintf(&b, "  it, and its ownership is not established. To ask about the %s, run\n", ext)
+		} else {
+			fmt.Fprintf(&b, "\n  The %s reading is %s, not third-party code, so the question `who`\n",
+				other, className(otherClass))
+			fmt.Fprintf(&b, "  answers is not about it. To ask about the %s, run\n", ext)
+		}
 		fmt.Fprintf(&b, "\n%s\n", suggest(r, "  ", cmdSpec{"who", []string{"--" + ext}, []string{e.Subject}}))
 	case reach.SubjectNotFound:
 		what := "no package or module"
@@ -255,16 +268,34 @@ func notThirdParty(w io.Writer, p Producer, r *collect.Result, e *reach.SubjectE
 		fmt.Fprintf(w, "  %s %s\n", e.Kind, e.Subject)
 	}
 
-	fmt.Fprintln(w, "\nReachable, and not third-party code")
+	// A subject with a `local` reading is not called third-party code or not
+	// third-party code: its ownership is not established (§2.3, DEFECTS.md
+	// D19). It is named as not external, and the last sentence states where
+	// `who` reports owners without stating whether this subject's owner set
+	// is undefined or empty, which PENDING-DECISIONS O7 keeps open. Every
+	// other subject's screen keeps its bytes.
+	local := hasLocalReading(e)
+	if local {
+		fmt.Fprintln(w, "\nReachable, and not external")
+	} else {
+		fmt.Fprintln(w, "\nReachable, and not third-party code")
+	}
 	para(w, "  ", fmt.Sprintf("Yes, %s is reachable from %s: %s.",
 		e.Subject, strings.Join(r.Target, " "), notExternalWhat(e)))
 
 	fmt.Fprintln(w, "\nNot a question about this subject")
-	para(w, "  ", "`who` answers which third-party dependencies keep something reachable: "+
-		"the direct roots that keep the external packages and modules of this target "+
-		"reachable. This subject is not third-party code, so that question is not about "+
-		"it. Direct-root ownership is defined only for third-party code, so this subject "+
-		"has no owner set, which is not the same as having no owner.")
+	question := "`who` answers which third-party dependencies keep something reachable: " +
+		"the direct roots that keep the external packages and modules of this target " +
+		"reachable. "
+	if local {
+		para(w, "  ", question+"This subject is not external, so that question is not about "+
+			"it. `who` reports direct-root owners only for subjects in the target's external "+
+			"surface.")
+	} else {
+		para(w, "  ", question+"This subject is not third-party code, so that question is not about "+
+			"it. Direct-root ownership is defined only for third-party code, so this subject "+
+			"has no owner set, which is not the same as having no owner.")
+	}
 	fmt.Fprintln(w)
 	para(w, "  ", "DepMag does not answer which of your packages import your own code, a "+
 		"`local` module or the standard library.")
@@ -281,6 +312,15 @@ func notThirdParty(w io.Writer, p Producer, r *collect.Result, e *reach.SubjectE
 
 	configuration(w, r)
 	findings(w, r)
+}
+
+// hasLocalReading reports whether the subject, or one of its two readings, is
+// classified `local`.
+func hasLocalReading(e *reach.SubjectError) bool {
+	if e.BothReadings {
+		return e.PackageClass == model.Local || e.ModuleClass == model.Local
+	}
+	return e.Class == model.Local
 }
 
 // className is a class as the screens spell it, with the standard library,

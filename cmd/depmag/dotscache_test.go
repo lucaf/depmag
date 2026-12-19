@@ -1180,7 +1180,7 @@ func TestTheCacheStopsPlaceAmongTheErrors(t *testing.T) {
 		t.Setenv("GOMODCACHE", cacheOf(clean))
 		// The configuration's error alone.
 		got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m"})
-		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+		if got != exitError || out != "" || stderr != "depmag: --config:nope.json: no such file\n" {
 			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error", got, stderr)
 		}
 		drCacheStop(t, []string{"surface", "--config", "./nope.json", above}, "1", above, r, rDep)

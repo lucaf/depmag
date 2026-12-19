@@ -39,5 +39,5 @@ corp.example/platform       1      1       0     1     1
   FULL       modules losing every reachable package
 
   Every row satisfies REACH = LOST + SHARED.
-  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+  Rows overlap across roots; do not sum REACH, SHARED or AFF down the columns.
   Only LOST sets are pairwise disjoint.

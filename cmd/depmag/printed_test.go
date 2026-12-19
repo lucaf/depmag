@@ -311,16 +311,21 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 		}
 		flat := strings.Join(strings.Fields(errb.String()), " ")
 		for _, want := range []string{
-			"so the subject is ambiguous, and only one reading is third-party code.",
+			"so the subject is ambiguous, and only one reading is external.",
 			"As a package, in a module classified `external`.",
 			"As a module, classified `local`.",
-			"The module reading is `local`, not third-party code, so the question `who` answers is not about it.",
+			"The module reading is `local`, so the question `who` answers is not about it, and its ownership is not established.",
 			"To ask about the package, run",
 			report.CommandCaveat,
 		} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("missing %q:\n%s", want, errb.String())
 			}
+		}
+		// A `local` reading is not called third-party code or not
+		// third-party code (DEFECTS.md D19).
+		if strings.Contains(flat, "third-party code") {
+			t.Errorf("a `local` reading is placed relative to third-party code:\n%s", errb.String())
 		}
 		if len(cmds) != 1 || !slices.Contains(cmds[0], "--package") ||
 			slices.Contains(cmds[0], "--module") {
@@ -384,6 +389,7 @@ func TestWhoMixedClassNamesThroughRun(t *testing.T) {
 				t.Errorf("missing %q:\n%s", want, out.String())
 			}
 		}
+		checkWhoNonExternalWording(t, out.String(), true)
 		if cmds := printedCommands(out.String()); len(cmds) != 0 {
 			t.Errorf("the answer suggests commands %q", cmds)
 		}
@@ -421,11 +427,10 @@ func TestWhoAnswersAnAmbiguousNonExternalNameDirectly(t *testing.T) {
 				t.Fatalf("exit %d, want %d:\n%s", got, exitOK, errb.String())
 			}
 			flat := strings.Join(strings.Fields(out.String()), " ")
-			for _, want := range []string{c.what, "This subject is not third-party code, so that question is not about it."} {
-				if !strings.Contains(flat, want) {
-					t.Errorf("missing %q:\n%s", want, out.String())
-				}
+			if !strings.Contains(flat, c.what) {
+				t.Errorf("missing %q:\n%s", c.what, out.String())
 			}
+			checkWhoNonExternalWording(t, out.String(), strings.Contains(c.what, "`local`"))
 			if strings.Contains(flat, "ambiguous") || strings.Contains(flat, "Name the one you mean") {
 				t.Errorf("an all-non-external name is offered a choice:\n%s", out.String())
 			}

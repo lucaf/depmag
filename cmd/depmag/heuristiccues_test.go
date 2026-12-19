@@ -74,8 +74,10 @@ const versionPlaceholder = "{{GOVERSION}}"
 //
 // B1 and C1 show one per-rule row and the distinct total, without the overlap
 // caveat, which §4.6 requires only for two or more rows under the owner's
-// decision of 2026-12-19 on D14 (docs/implementation/DEFECTS.md). A3 and B3
-// include the wording recorded as open D19 there; repairing it updates them.
+// decision of 2026-12-19 on D14 (docs/implementation/DEFECTS.md). A1 and B1
+// name AFF in the overlap statement, and A3 and B3 call their `local` subject
+// not external, on the owner's decisions of 2026-12-19 on D23 and D19; the
+// README says which lines those decisions changed.
 //
 // It runs the program, not run(). The program is built once, for this host,
 // and every invocation is a child process of this test whose exit status,

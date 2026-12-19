@@ -262,6 +262,17 @@ func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 				t.Errorf("%s: a table shows REACH/SHARED without %q (§7.2):\n%s", s.name, want, s.out)
 			}
 		}
+		// The columns the reader must not sum, AFF among them: one module can
+		// lose packages under several roots (DEFECTS.md D23). The whole line
+		// is compared, so FULL is not named. TestAFFOverlapsAcrossRoots
+		// measures the overlap.
+		want := "  Rows overlap across roots; do not sum REACH, SHARED or AFF down the columns.\n"
+		if strings.Contains(s.out, "VIA-LOCAL") {
+			want = "  Rows overlap across roots; do not sum REACH, RETAINED or AFF down the columns.\n"
+		}
+		if !strings.Contains(s.out, want) {
+			t.Errorf("%s: the table does not state %q (§7.2):\n%s", s.name, want, s.out)
+		}
 		// The disjointness half is shape-dependent. §7.2's own sentence -
 		// "Only LOST sets are pairwise disjoint" - is written for the
 		// REACH/LOST/SHARED table. On the split table it is FALSE, because
@@ -410,6 +421,33 @@ func TestDisjointnessClaimMatchesTheSets(t *testing.T) {
 		t.Error("no RETAINED package is shared between two roots anywhere in the matrix, " +
 			"so the 'do not sum' half of §7.2 is unmeasured and the disjointness half " +
 			"above could pass on sets that never meet")
+	}
+}
+
+// TestAFFOverlapsAcrossRoots is the measurement under the AFF half of the
+// overlap statement: AFF counts modules, LOST sets are disjoint by package, and
+// two roots can each lose a package of one module, which then counts toward
+// both roots' AFF (§7.2, DEFECTS.md D23). If no screen of the matrix showed it,
+// the statement would name a column for a thing that never happens.
+func TestAFFOverlapsAcrossRoots(t *testing.T) {
+	overlap := 0
+	for _, s := range screens(t) {
+		if !strings.HasPrefix(s.name, "surface ") {
+			continue
+		}
+		seen := map[model.ModuleID]model.ModuleID{}
+		for _, im := range s.res.Impact() {
+			for _, m := range im.AffectedModules() {
+				if _, dup := seen[m]; dup {
+					overlap++
+				}
+				seen[m] = im.Root
+			}
+		}
+	}
+	if overlap == 0 {
+		t.Error("no module is affected under two roots anywhere in the matrix, so the " +
+			"AFF half of the overlap statement is unmeasured")
 	}
 }
 

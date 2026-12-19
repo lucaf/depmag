@@ -1810,7 +1810,7 @@ no owner set, which is not the same as having no owner."
 (`internal/report/who.go:257–261` at `a3ef2d5`, measured there on
 `localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That is
 the first reading, in user-visible text. The same reading is in code comments,
-`no owner set` (`internal/report/who.go:237–240` and
+`no owner set` (`internal/report/who.go:250–253` and
 `internal/reach/who.go:50–51`), which are not printed. Three tests asserted the
 printed wording, all written by this candidate at `8d5506a`:
 `cmd/depmag/main_test.go`'s non-external answer test,
@@ -1823,7 +1823,7 @@ and the comments are recorded, not changed.
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this
 subject has no owner set, which is not the same as having no owner"
-(`internal/report/who.go:266–267`). Measured at `b997118` plus this round's
+(`internal/report/who.go:296–297`). Measured at `b997118` plus this round's
 test changes, with `go test -count=1 ./...`: deleting it leaves the suite
 green, and so does replacing it with the other reading, "Its owner set is
 empty, which is not the same as having no owner set." Nothing asks for it, and

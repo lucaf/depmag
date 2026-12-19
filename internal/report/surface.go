@@ -508,7 +508,10 @@ func table(w io.Writer, r *collect.Result) {
 		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + SHARED.")
 	}
 	// §7.2, unconditional. Named columns rather than "the columns" so the
-	// sentence is checkable against the header actually printed.
+	// sentence is checkable against the header actually printed. AFF is
+	// named too: it counts modules, and one module can lose packages under
+	// several roots, so it counts toward each of their AFF (DEFECTS.md D23).
+	// FULL is not named.
 	//
 	// The disjointness half is stated per table shape, because §7.2's own
 	// sentence - "Only LOST sets are pairwise disjoint" - is written for the
@@ -543,10 +546,10 @@ func table(w io.Writer, r *collect.Result) {
 	//
 	// The LOST half is measured: 17 packages across 6 multi-root screens.
 	if split {
-		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or RETAINED down the columns.")
+		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH, RETAINED or AFF down the columns.")
 		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint.")
 	} else {
-		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH or SHARED down the columns.")
+		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH, SHARED or AFF down the columns.")
 		fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint.")
 	}
 }

@@ -536,6 +536,133 @@ func TestAnUnreadExplicitConfigurationIsNamedByItsFileName(t *testing.T) {
 	})
 }
 
+// An explicit configuration explicitCandidate cannot accept is named as §4.6
+// names a configuration: inside the analysis root by its locator,
+// --config:<relative path>; outside it by the file name typed, after a space,
+// as before. Where the full path resolves, the side of the root is judged by
+// where it resolves to; where it does not, by the cleaned path, the argument
+// joined to the analysis root (DEFECTS.md N5).
+func TestAnExplicitConfigurationThatCannotBeAcceptedIsNamedByItsLocator(t *testing.T) {
+	// layout makes base/root, the analysis root, with root/c.json a file,
+	// root/d a directory, base/c.json and base/out/ outside it, and
+	// root/link a link to base/out.
+	layout := func(t *testing.T) (base, root string) {
+		t.Helper()
+		base = t.TempDir()
+		root = filepath.Join(base, "root")
+		for _, d := range []string{filepath.Join(root, "d"), filepath.Join(base, "out")} {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, f := range []string{filepath.Join(root, "c.json"), filepath.Join(base, "c.json")} {
+			if err := os.WriteFile(f, []byte(valid), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(filepath.Join(base, "out"), filepath.Join(root, "link")); err != nil {
+			t.Skipf("cannot make a symbolic link here: %v", err)
+		}
+		return base, root
+	}
+	discover := func(t *testing.T, root, explicit string) error {
+		t.Helper()
+		got, err := Discover(Options{AnalysisRoot: root, Explicit: explicit})
+		if err == nil {
+			t.Fatalf("--config %s: want an error, got %+v", explicit, got)
+		}
+		return err
+	}
+
+	// The four messages, each inside the root and outside it. Typed
+	// relative to the analysis root, as the CLI passes the argument.
+	for _, tc := range []struct {
+		name, typed, want string
+	}{
+		{"missing, inside", "nope.json", "--config:nope.json: no such file"},
+		{"missing, inside, in a directory", filepath.Join("d", "nope.json"), "--config:d/nope.json: no such file"},
+		{"missing, outside", filepath.Join("..", "nope.json"), "--config nope.json: no such file"},
+		{"a directory, inside", "d", "--config:d is a directory, not a configuration"},
+		{"a directory, outside", filepath.Join("..", "out"), "--config out is a directory, not a configuration"},
+		// A typed path that leaves the root and comes back is judged where
+		// it lands; one that leaves it is outside, whatever its spelling.
+		{"missing, a ../ path that returns", filepath.Join("d", "..", "nope.json"), "--config:nope.json: no such file"},
+		{"missing, a ../ path that leaves", filepath.Join("d", "..", "..", "nope.json"), "--config nope.json: no such file"},
+		// Resolves: judged by where it resolves to, outside, so the file
+		// name typed, though the link sits inside the root.
+		{"a link inside to a directory outside", "link", "--config link is a directory, not a configuration"},
+		// Does not fully resolve: judged by the cleaned path, inside, though
+		// its parent resolves outside the root.
+		{"missing, under that link", filepath.Join("link", "missing.json"), "--config:link/missing.json: no such file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, root := layout(t)
+			if err := discover(t, root, tc.typed); err.Error() != tc.want {
+				t.Errorf("--config %s: got %q, want %q", tc.typed, err, tc.want)
+			}
+		})
+	}
+
+	// Typed absolutely: an absolute argument is cleaned, not joined.
+	t.Run("missing, absolute, inside", func(t *testing.T) {
+		_, root := layout(t)
+		real, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = discover(t, root, filepath.Join(real, "d", ".", "nope.json"))
+		if want := "--config:d/nope.json: no such file"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
+	t.Run("a directory, absolute, outside", func(t *testing.T) {
+		base, root := layout(t)
+		err := discover(t, root, filepath.Join(base, "out"))
+		if want := "--config out is a directory, not a configuration"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
+
+	// The stat fails for a reason other than absence: a path through a
+	// regular file. The operating system's error follows whole, as §4.6
+	// permits.
+	for _, tc := range []struct{ name, typed, want string }{
+		{"stat fails, inside", filepath.Join("c.json", "x"), "--config:c.json/x: "},
+		{"stat fails, outside", filepath.Join("..", "c.json", "x"), "--config x: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, root := layout(t)
+			err := discover(t, root, tc.typed)
+			if !strings.HasPrefix(err.Error(), tc.want) || !strings.HasSuffix(err.Error(), "not a directory") {
+				t.Errorf("got %q, want %q, then the stat error", err, tc.want)
+			}
+			if errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the stat error is reported as absence: %v", err)
+			}
+		})
+	}
+
+	// The resolution fails after the stat succeeded. The filesystem cannot
+	// be made to do that without a race, since a dangling link fails at the
+	// stat, so the resolution is replaced.
+	for _, tc := range []struct{ name, typed, want string }{
+		{"resolution fails, inside", "c.json", "--config:c.json: resolution refused"},
+		{"resolution fails, outside", filepath.Join("..", "c.json"), "--config c.json: resolution refused"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, root := layout(t)
+			refused := errors.New("resolution refused")
+			original := evalSymlinks
+			evalSymlinks = func(string) (string, error) { return "", refused }
+			t.Cleanup(func() { evalSymlinks = original })
+			err := discover(t, root, tc.typed)
+			if err.Error() != tc.want || !errors.Is(err, refused) {
+				t.Errorf("got %q, want %q wrapping the resolution's error", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestExplicitFailures(t *testing.T) {
 	root := t.TempDir()
 	for _, tc := range []struct{ name, path, want string }{

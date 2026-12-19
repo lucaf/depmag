@@ -154,21 +154,44 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 // effect (its digest and its declared rule count): the build context above
 // the heading and those lines carry the result's identity, and nothing else
 // may read as a measurement.
+//
+// A subject whose expected first sentence names a `local` class has ownership
+// that is not established (§2.3), and its answer neither calls it third-party
+// code nor not third-party code: it is not external, and `who` reports owners
+// only for the external surface (DEFECTS.md D19). Every other subject keeps
+// the third-party sentence. The rider after that sentence, on a screen with no
+// `local` reading, stays unpinned, as PENDING-DECISIONS O7 leaves it.
 func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	t.Helper()
 	got := flatten(out)
-	for _, want := range []string{
+	local := strings.Contains(first, "`local`")
+	wants := []string{
 		first,
 		"`who` answers which third-party dependencies keep something reachable",
-		"This subject is not third-party code, so that question is not about it.",
 		"DepMag does not answer which of your packages import your own code, a `local` module or the standard library.",
-	} {
+	}
+	wrongs := []string{"not found", "no match", "no direct-root owner", "sole owner",
+		"shared by", "INCOMPLETE", "none", "The analysis itself completed"}
+	heading, otherHeading := "Reachable, and not third-party code", "Reachable, and not external"
+	if local {
+		heading, otherHeading = otherHeading, heading
+		wants = append(wants, "This subject is not external, so that question is not about it.",
+			"`who` reports direct-root owners only for subjects in the target's external surface.")
+		wrongs = append(wrongs, "not third-party code", "defined only for third-party code")
+	} else {
+		wants = append(wants, "This subject is not third-party code, so that question is not about it.")
+		wrongs = append(wrongs, "This subject is not external",
+			"`who` reports direct-root owners only for subjects in the target's external surface.")
+	}
+	for _, want := range wants {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s: answer missing %q:\n%s", subject, want, out)
 		}
 	}
-	for _, wrong := range []string{"not found", "no match", "no direct-root owner", "sole owner",
-		"shared by", "INCOMPLETE", "none", "The analysis itself completed"} {
+	if !slices.Contains(screenHeadings(out), heading) || slices.Contains(screenHeadings(out), otherHeading) {
+		t.Errorf("%s: the answer's heading is not %q:\n%s", subject, heading, out)
+	}
+	for _, wrong := range wrongs {
 		if strings.Contains(got, wrong) {
 			t.Errorf("%s: a non-external subject's answer says %q:\n%s", subject, wrong, out)
 		}
@@ -195,8 +218,13 @@ func checkNotThirdParty(t *testing.T, subject, out, first string) {
 // nonExternalHeadings are the block headings a non-external answer prints:
 // its unindented, non-empty lines after the title. The configuration and
 // findings blocks are indented and are not headings.
+//
+// The fourth and fifth are alternatives: the fifth is a subject's with a
+// `local` reading (DEFECTS.md D19), and checkNotThirdParty holds which one a
+// screen prints.
 var nonExternalHeadings = []string{"Target", "Build context", "Subject",
-	"Reachable, and not third-party code", "Not a question about this subject"}
+	"Reachable, and not third-party code", "Reachable, and not external",
+	"Not a question about this subject"}
 
 func screenHeadings(out string) []string {
 	var hs []string

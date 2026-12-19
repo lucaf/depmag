@@ -118,3 +118,24 @@ its `target` member, which must be followed by `effective_context`, as
 field, or whose `target` member is not followed by `effective_context`,
 fails the insertion. "Every other byte is the capture's", above, excepts
 this field as well, and the program's output is still never altered.
+
+## Case 14, edited on the owner's decision of 2026-12-19 on D19
+
+`14.text.stdout` is no longer the capture throughout. Its subject,
+`example.com/lb/tools`, is a `local` module, whose ownership is not
+established, and on the owner's decision on DEFECTS.md D19 the screen no
+longer calls it "not third-party code". Three statements changed, on lines
+14 and 21 to 23: the heading reads "Reachable, and not external"; the
+sentence reads "This subject is not external, so that question is not about
+it."; and the sentence after it reads "`who` reports direct-root owners only
+for subjects in the target's external surface." in place of the one that
+said direct-root ownership is defined only for third-party code.
+
+This is the second case named under *Regenerating*: a decision that this
+baseline no longer describes, for those lines only. They are what a build of
+the commit that edits them prints, with the producer line taken out and the
+version put back as `{{GOVERSION}}`. Every other line of the file, the other
+35 files and `cases.json` are as captured. `14.json.stdout` does not change:
+the document's `not_third_party` answer is the same. The text hash that
+`original_context_check` records for this invocation describes the
+2,610-case comparison's output, as before, and not this file.

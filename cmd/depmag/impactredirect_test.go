@@ -81,7 +81,8 @@ func isDirectRoot(res *collect.Result, id model.ModuleID) bool {
 // one `who` command whose vector is exactly the effective context flags,
 // --module, the target as typed - order and repeats kept - and the subject.
 // The printed line is CommandLine of that vector. The vector runs, exit 0,
-// and answers that the module is reachable and not third-party code; with
+// and answers that the module is reachable and not external, in the wording
+// its class allows (checkWhoNonExternalWording); with
 // --json added, its payload is not_third_party with one module reading and
 // no owners or count.
 func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
@@ -167,13 +168,14 @@ func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
 			for _, w := range []string{
 				"DepMag who — " + string(c.subject) + "\n",
 				"  module " + string(c.subject) + "\n",
-				"Reachable, and not third-party code",
 				"classified `" + string(c.class) + "`",
 			} {
 				if !strings.Contains(out2.String(), w) {
 					t.Errorf("the suggested command's answer is missing %q:\n%s", w, out2.String())
 				}
 			}
+
+			checkWhoNonExternalWording(t, out2.String(), c.class == model.Local)
 
 			doc := decodeValue(t, runOK(t, append([]string{"who", "--json"}, argv[1:]...)...))
 			w, _ := doc["who"].(map[string]any)

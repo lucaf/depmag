@@ -593,14 +593,14 @@ func TestAnyListedPackageOutsideItsModuleStopsEveryCommand(t *testing.T) {
 	t.Run("a-configuration-error-comes-first", func(t *testing.T) {
 		drFrom(t, edit)
 		got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m"})
-		if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+		if got != exitError || out != "" || stderr != "depmag: --config:nope.json: no such file\n" {
 			t.Errorf("exit %d, stderr\n%q\nwant the configuration's error and not the stop", got, stderr)
 		}
 		// A configuration error comes before stop B too, on a pattern
 		// naming one directory and on a `...` pattern.
 		for _, p := range []string{"../o/modcache/dep.example/q@v1.0.0/sub", "../o/modcache/dep.example/q@v1.0.0/..."} {
 			got, out, stderr := drRuns([]string{"surface", "--config", "./nope.json", "./m", p})
-			if got != exitError || out != "" || stderr != "depmag: --config nope.json: no such file\n" {
+			if got != exitError || out != "" || stderr != "depmag: --config:nope.json: no such file\n" {
 				t.Errorf("with %s: exit %d, stderr\n%q\nwant the configuration's error and not the stop", p, got, stderr)
 			}
 		}

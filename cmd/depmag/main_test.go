@@ -564,12 +564,12 @@ func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
 			for _, want := range []string{
 				"Yes, " + subject + " is reachable from " + rebased(c.dir) + ": " + c.what,
 				"`who` answers which third-party dependencies keep something reachable",
-				"This subject is not third-party code, so that question is not about it.",
 			} {
 				if !strings.Contains(flat, want) {
 					t.Errorf("answer missing %q:\n%s", want, out.String())
 				}
 			}
+			checkWhoNonExternalWording(t, out.String(), strings.Contains(c.what, "`local`"))
 			for _, wrong := range []string{"no package or module named", "internal invariant",
 				"Direct-root owners\n", "Removal condition\n", "no direct-root owner", "none"} {
 				if strings.Contains(raw, wrong) {
@@ -634,12 +634,12 @@ func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
 			"example.com/ld/tools is reachable from ./app/cmd/app",
 			"classified `local`",
 			c.form,
-			"This subject is not third-party code, so that question is not about it.",
 		} {
 			if !strings.Contains(flat, want) {
 				t.Errorf("who %v: answer missing %q:\n%s", args, want, raw)
 			}
 		}
+		checkWhoNonExternalWording(t, raw, true)
 		if !strings.Contains(raw, c.subjectLine) {
 			t.Errorf("who %v: the Subject block does not read %q:\n%s", args, c.subjectLine, raw)
 		}
@@ -748,8 +748,12 @@ var (
 	// avoids the word "owner" is caught. An indented one is not a heading, so
 	// this check does not see it; the patterns below still read it, since they
 	// run on the flattened text. DEFECTS.md D6 records what passes both.
+	//
+	// The second heading is a subject's with a `local` reading (DEFECTS.md
+	// D19); checkWhoNonExternalWording holds which of the two a screen prints.
 	whoNonExternalHeadings = []string{"Target", "Build context", "Subject",
-		"Reachable, and not third-party code", "Not a question about this subject"}
+		"Reachable, and not third-party code", "Reachable, and not external",
+		"Not a question about this subject"}
 	whoListingInPlace = regexp.MustCompile(`(?i)\b((sole\s+)?owners?|removal\s+condition|reachable\s+packages)\s*[:=]|` +
 		`\(\s*(sole\s+)?owner\s*\)|\bowned\s+by\b|\bownership\s+cardinality\b|\bshared\s+by\s+\S+\s+direct\s+roots?\b`)
 	whoOwnerNamed = regexp.MustCompile(`(?i)\bowners?\s+[\w.-]+\.[\w.-]+/|[\w.-]+\.[\w.-]+/\S*\s+owns\b|` +
@@ -760,6 +764,42 @@ var (
 	whoRemovalConditions = []string{"may not be sufficient", "cannot remove it",
 		"No single root is sufficient", "makes it unreachable from"}
 )
+
+// checkWhoNonExternalWording holds the non-external `who` answer to the
+// wording its subject's class allows. A subject with a `local` reading has
+// ownership that is not established (§2.3), so its screen does not call it
+// third-party code or not third-party code: it is not external, and `who`
+// reports owners only for the external surface, a sentence that does not say
+// whether the subject's owner set is undefined or empty (DEFECTS.md D19,
+// PENDING-DECISIONS O7). Every other non-external subject keeps the
+// third-party wording, word for word.
+func checkWhoNonExternalWording(t *testing.T, out string, local bool) {
+	t.Helper()
+	flat := strings.Join(strings.Fields(out), " ")
+	//
+	// The rider on a screen without a `local` reading, "Direct-root
+	// ownership is defined only for third-party code, ...", stays unpinned,
+	// as PENDING-DECISIONS O7 leaves it; on a `local` screen it must be gone.
+	thirdParty := []string{"\nReachable, and not third-party code\n",
+		"This subject is not third-party code, so that question is not about it."}
+	external := []string{"\nReachable, and not external\n",
+		"This subject is not external, so that question is not about it.",
+		"`who` reports direct-root owners only for subjects in the target's external surface."}
+	want, wrong := thirdParty, external
+	if local {
+		want, wrong = external, []string{"not third-party code", "defined only for third-party code"}
+	}
+	for _, w := range want {
+		if !strings.Contains(out, w) && !strings.Contains(flat, w) {
+			t.Errorf("answer missing %q:\n%s", w, out)
+		}
+	}
+	for _, w := range wrong {
+		if strings.Contains(out, w) || strings.Contains(flat, w) {
+			t.Errorf("answer says %q:\n%s", w, out)
+		}
+	}
+}
 
 // numberedLines returns every line of a `who` answer after its Subject heading
 // that carries a digit, other than the subject's own name and the two lines
