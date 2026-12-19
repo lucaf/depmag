@@ -237,9 +237,9 @@ func explicitCandidate(opt Options) (*resolved, error) {
 func load(r resolved, analysisRoot string) (*model.ConfigRef, error) {
 	data, err := readFile(r.real)
 	if err != nil {
-		// An explicit file outside the analysis root is named by the file
-		// name typed, then the read error, as when it is missing: the path
-		// the operating system put in its error is the one the name withholds.
+		// When the read fails, an explicit file outside the analysis root is
+		// named by the file name typed, then the read error without its path.
+		// A failed stat or resolution in explicitCandidate keeps it whole.
 		var pe *os.PathError
 		if outsideExplicit(r, analysisRoot) && errors.As(err, &pe) {
 			err = pe.Err
