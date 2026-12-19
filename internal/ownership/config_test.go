@@ -653,6 +653,30 @@ func TestAnExplicitConfigurationThatCannotBeAcceptedIsNamedByItsLocator(t *testi
 			t.Errorf("got %q, want %q", err, want)
 		}
 	})
+	t.Run("missing, relative, leaving the root given through a link", func(t *testing.T) {
+		// A relative argument is joined to the directory the analysis root
+		// resolves to, not to the root as given. With the root given as
+		// base/elsewhere/alias -> base/root, "../alias/nope.json" lands at
+		// base/alias/nope.json, under neither spelling, so it is named by
+		// its file name, though joined to the root as given it would be
+		// inside; "../root/nope.json" lands inside the resolved root.
+		base, root := layout(t)
+		alias := filepath.Join(base, "elsewhere", "alias")
+		if err := os.MkdirAll(filepath.Dir(alias), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(root, alias); err != nil {
+			t.Skipf("cannot make a symbolic link here: %v", err)
+		}
+		err := discover(t, alias, filepath.Join("..", "alias", "nope.json"))
+		if want := "--config nope.json: no such file"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+		err = discover(t, alias, filepath.Join("..", "root", "nope.json"))
+		if want := "--config:nope.json: no such file"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
 	t.Run("resolution fails, through the root as given", func(t *testing.T) {
 		alias, _ := spellings(t)
 		refused := errors.New("resolution refused")

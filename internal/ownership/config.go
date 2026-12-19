@@ -250,8 +250,9 @@ func explicitCandidate(opt Options, given string) (*resolved, error) {
 // not accept, before anything was read (§4.6). Where its full path resolves,
 // which side of the analysis root it is on is judged by where it resolves to,
 // as describe judges a resolved file. Where it does not fully resolve, it is
-// judged by the cleaned path: the argument joined to the analysis root when
-// typed relative, as explicitCandidate joins it (unresolvedLocator). A link
+// judged by the cleaned path: a relative argument is joined to the directory
+// the analysis root resolves to, as explicitCandidate joins it
+// (unresolvedLocator). A link
 // inside the root to an existing directory outside it therefore names that
 // directory by the file name typed, and a missing file under such a link by
 // its relative path.
@@ -263,13 +264,15 @@ func unreadExplicit(p, typed, analysisRoot, given string) string {
 }
 
 // unresolvedLocator names an explicit configuration whose path does not fully
-// resolve. The cleaned path is inside the analysis root when it lies under
-// either spelling of it: the canonical root, or the root as given, which an
-// absolute argument typed through a symlinked spelling of the root lies under
-// (/tmp for /private/tmp on macOS, a linked checkout). Its relative path is
-// taken from the spelling that contains it. Under neither spelling it is
-// outside, whatever third spelling would reach the root, and is named by the
-// file name typed.
+// resolve. A relative argument has already been joined to the directory the
+// analysis root resolves to. The cleaned path is inside the analysis root when
+// it lies under either spelling of it: that directory, or the root as given,
+// which an absolute argument typed through a symlinked spelling of the root
+// lies under (/tmp for /private/tmp on macOS, a linked checkout). It is named
+// relative to the spelling that contains it, and a path under both spellings
+// is named relative to the directory the analysis root resolves to. Under
+// neither spelling it is outside, whatever third spelling would reach the
+// root, and is named by the file name typed.
 func unresolvedLocator(at, typed, analysisRoot, given string) string {
 	if _, ok := relInside(at, analysisRoot); !ok {
 		if rel, ok := relInside(at, given); ok {
