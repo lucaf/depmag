@@ -4097,6 +4097,24 @@ its text is applied in §§2.1, 9.1.1, 9.4, 11 and 16, and it amends ADR-0001, A
   repaired to pass on Go 1.26, by asking the Go command what it does
   rather than its version, with `9ffccb2` before it.
 
+The tests that pin the fix are those registered in
+`internal/docs/matrix_test.go`, and checked there by
+`TestFixtureMatrixIsRegistered`, on §11's row "a filesystem-path pattern
+outside the analysis root that matched a package the Go command places in
+a module its import path is not within", whose expected result is "exit 2
+with no result" (`spec/depmag_spec.md:2908` at `3797550`):
+`TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw`
+(`cmd/depmag/outsidemodule_test.go`), on D68's layout, a pattern naming
+one directory; `TestAPackageAPatternMatchedOutsideItsModuleStops`
+(`cmd/depmag/dotsstops_test.go`), `...` patterns and patterns naming one
+directory; `TestTheCacheStopsPlaceAmongTheErrors`
+(`cmd/depmag/dotscache_test.go`);
+`TestAPatternTheVendorRuleLabelsStopsForAPackageOutsideItsModule`
+(`internal/collect/outsidenaming_test.go`); and the control
+`TestAPackageWithinItsModuleOutsideTheRootIsLabelled`
+(`cmd/depmag/outsidemodule_test.go`), a pattern into the same vendor
+directory whose package is within its module, labelled.
+
 Relayed from the owner: CI is green at `48e920e` on Go 1.26.3, 1.26.8 and
 1.27.1 (2026-12-18), and `make check` passed at `48e920e` in a
 `golang:1.26.8` linux/arm64 container.

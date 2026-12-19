@@ -18,6 +18,19 @@ Every measurement here used go1.27.1 and no other Go version, and the Go
 command's source was read at go1.27.1 only, most of it by the reviews,
 whose reading is relayed.
 
+**Note of 2026-12-19.** The owner accepted this record on 2026-12-18, in
+`3797550` (`37975501b180345c4879378db2ea8bce63198b1c`), which applies its
+specification text in §§2.1, 9.1.1, 9.4, 11 and 16, S23's amendment
+paragraphs in ADR-0001, ADR-0003, ADR-0011 and ADR-0012, and an
+annotation to `PENDING-DECISIONS.md`'s entry O8. The sentences here and
+below that say the record would amend them, applies none of them, stays
+Proposed, or is not applied describe it before that commit and are left
+as written. So does "main" where it names the code DepMag had, as in "The
+defect at main, measured" and the column "At main": that is the code at
+`b533899`, which `main` no longer is. The Go 1.26 facts in "Limits,
+stated" were not measured for this record: they are relayed, with the
+version each was measured on.
+
 Every citation of the specification, the ADRs, the code and the tests is
 pinned to `b533899` (`b5338990d6a93eacb9e4e4a57d88e4f31c8fa7e3`), the commit
 this candidate branched from. Every measurement used go1.27.1,
@@ -336,7 +349,7 @@ How far they reach is the handoff's reading and not the owner's words
   the one comparison with the module cache left is the start folder's,
   and decision 12 governs it.)
 - Decision 4, third point, applies to the cache stop the owner's ruling
-  of 2026-10-29 (read, `docs/implementation/DEFECTS.md:5827-5831`: "a
+  of 2026-10-29 (read, `docs/implementation/DEFECTS.md:5827-5831` at `b533899`: "a
   conflict does not displace any other target finding its records
   establish, each kept in its existing order"), and settles where the
   fix-it line stands.
@@ -1911,6 +1924,29 @@ first in byte order, `a/z`, is the longer.
   vendored gives `sole owner: dep.example/q` (pinned by
   `TestTheParentModuleAssignmentTheGoCommandReportsIsUsed`). DepMag does
   not detect it.
+- **One folder replacing two modules (TWOP)**, added on 2026-12-19:
+  `dep.example/q` and `dep.example/q9` both replaced by the folder
+  `o/third/q@v1`, inside a workspace, the pattern `../o/third/q@v1/...`.
+  With go1.27.1 the Go command refuses the listing ("used for two
+  different module paths"; relayed from `9ffccb2`'s message), and DepMag
+  passes the refusal on (the TWOP subtest asserts it; measured passing
+  through that branch with go1.27.1 on darwin/arm64 by this patch's
+  review, 2026-12-19). **Relayed** from the final report of
+  `candidate/d69g` to the owner (2026-12-18), measured there natively
+  with go1.26.8 on darwin/arm64: `go list` accepts, with one record,
+  `dep.example/q`, in module `dep.example/q`, replaced by
+  `../o/third/q@v1`; DepMag reports the label `module:dep.example/q:...`,
+  and its matched packages and first-party modules are both
+  `[dep.example/q]`; in the run with the pattern typed beside `./m`, the
+  other module, `dep.example/q9`, stayed local. **Relayed** there from
+  its semantic review, with go1.26.8 on darwin/arm64: outside a
+  workspace, go1.26.8 refuses that go.mod; inside one, which of the two
+  modules gets the shared folder follows the build list's order, the
+  other stays local, and no external code is hidden. As with EDITP,
+  DepMag uses the Go command's choice and does not detect it
+  (`TestTheDotsRouteReportsTheGoCommandsRefusal`, subtest TWOP, accepts
+  the go1.27.1 refusal or the go1.26.8 record, and fails on any other
+  outcome, a folder given to `dep.example/q9` included).
 - **No comparison with sources.** DepMag does not compare a vendor
   directory with the module sources, rebuild it, run `go mod verify`, or
   fingerprint a cache. The user is responsible for the dependency copies
@@ -1975,6 +2011,9 @@ The answers are quoted with the rulings. What each settles here:
   "The count of refusals", in the search below.
 
 ## Still for the owner
+
+**Note of 2026-12-19.** Nothing: the owner accepted the record in
+`3797550`.
 
 Answered by the owner's decision 23 of 2026-12-17, which approves the
 hashed proposed text and keeps decision 22's two corner answers in this
@@ -2173,6 +2212,9 @@ candidate's tip, go1.27.1 on macOS). The 56 leaves that passed at main:
 All of them keep passing after the code round (measured).
 
 ## Proposed specification text
+
+**Note of 2026-12-19.** Applied in `3797550`. The text between the
+markers is kept as approved, and its hash is unchanged.
 
 Not applied. The text between the markers is what this record proposes;
 its hash is reported with each revision, by:
@@ -2674,6 +2716,9 @@ at `b533899`:
 
 ## Changes to Accepted ADRs (proposed, not applied)
 
+**Note of 2026-12-19.** Applied in `3797550`: each of the four ADRs
+carries its paragraph under "Amended by ADR-0013".
+
 Each Accepted ADR would gain a dated amendment paragraph, as ADR-0001 and
 ADR-0003 did for ADR-0011, and the lines below would be marked as amended
 by this record. The paragraphs are drafted as S23, inside the hashed
@@ -2816,9 +2861,17 @@ since ADR-0013 a `...` pattern outside the analysis root is labelled by
 the package of the folder it starts in where the Go command's listing
 identifies one, and otherwise by a module's or a workspace member's
 folder, and that a run stops in the three cases §9.4 adds instead of
-recording a label. Lines 2105-2110, in the open entry O9, quote
+recording a label. Lines 2105-2110 at `b533899`, in the open entry O9, quote
 §9.4's condition on one `target` per analysis and depend on S10 (relayed).
 The rest of the file was not read.
+
+**Note of 2026-12-19.** The annotation applied in `3797550`, after line
+2095, is not the one proposed above: it does not summarize the rule, and
+only says that ADR-0013 amends the treatment of filesystem targets
+outside the analysis root and points to §9.4 for the current naming rules
+and when a run stops. It moves the file's later lines down by four, so
+this record's line numbers in `PENDING-DECISIONS.md` are those at
+`b533899`.
 
 ### Tests
 
@@ -2919,10 +2972,10 @@ order of errors, or speaks of the module cache. Everything here is
   the root `README.md` and `docs/implementation/*.md` by `grep` and
   around the hits). The lines are in the amendments table. Outside the
   Accepted ADRs, not amended by an ADR and named for the owner:
-  `PENDING-DECISIONS.md:75`, `:2086-2093` and `:2168-2178`;
+  `PENDING-DECISIONS.md:75`, `:2086-2093` and `:2168-2178` at `b533899`;
   `docs/implementation/DEFECTS.md:5417-5423` (D1, "no pattern is refused
   for lying outside the analysis root") and `:3034-3055` (D54, "No record
-  names GOCACHE or GOMODCACHE"); `FIRST-RELEASE-SCOPE.md:1074`;
+  names GOCACHE or GOMODCACHE"), both at `b533899`; `FIRST-RELEASE-SCOPE.md:1074`;
   `MILESTONE-0002.md:69-71`; and `MILESTONE-0012.md:196-202`, which says
   §2.1's paragraph was edited "so that its list of fatal grounds is the
   whole list", which S12 now makes it by the owner's answer Q5.
@@ -2970,7 +3023,7 @@ refused" and "fatal ground", letter case ignored. Each hit was read
 Not searched for this count: ADR-0002 and ADR-0004 to ADR-0010,
 `PENDING-DECISIONS.md`, `docs/implementation/`, and the code's comments,
 beyond the places the cache stop's search above already names
-(`PENDING-DECISIONS.md:75`, `DEFECTS.md:5417-5423`,
+(`PENDING-DECISIONS.md:75`, `DEFECTS.md:5417-5423` at `b533899`,
 `FIRST-RELEASE-SCOPE.md:1074`, `internal/collect/collect.go:198` and
 `internal/collect/target.go:130-133`). A place that counts the refusals in
 other words than the phrases searched can have been missed.
@@ -2983,7 +3036,7 @@ other words than the phrases searched can have been missed.
   data files; non-test Go code beyond the functions and comments named;
   ADR-0002 and ADR-0004 to ADR-0010 beyond their `grep` hits.
 
-- `PENDING-DECISIONS.md` outside lines 2060-2110.
+- `PENDING-DECISIONS.md` outside lines 2060-2110 at `b533899`.
 - Non-test Go code beyond the comments above, which are keyword hits.
 - About 37 test files beyond their `grep` lines; a pattern a test
   assembles at run time other than with `+"/..."` or `filepath.Join`; the
