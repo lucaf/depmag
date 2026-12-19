@@ -404,8 +404,8 @@ type row struct {
 // analysis of the same target would add one. The per-rule caveat in
 // assertions() is gated on more than one row, and that gate is NOT copied
 // here: it belongs to §4.6, a different section over different quantities
-// (per-rule EXCLUDED counts), and DEFECTS.md D14 records that the gate is
-// wrong even there.
+// (per-rule EXCLUDED counts), whose rule it is by the owner's decision of
+// 2026-12-19 on DEFECTS.md D14.
 //
 // §6.3's normative example carries no such statement, which is why impact.go
 // does not print one: §7.2 is quantified over tables that show REACH or

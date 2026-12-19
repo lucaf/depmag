@@ -242,8 +242,8 @@ func checkRowWidths(t *testing.T, s screen) {
 // cannot tell from a single row whether the same target analysed under another
 // build context would add a second. internal/report's per-rule caveat is gated
 // on more than one row; that gate belongs to §4.6, over different quantities,
-// and DEFECTS.md D14 records that it is wrong even there. It is deliberately
-// NOT the model for this one.
+// whose rule it is by the owner's decision of 2026-12-19 on DEFECTS.md D14. It
+// is deliberately NOT the model for this one.
 func TestOverlapIsStatedWhereverReachOrSharedIsShown(t *testing.T) {
 	oneRow, manyRows, splitTables, plainTables := 0, 0, 0, 0
 	for _, s := range screens(t) {

@@ -405,14 +405,18 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 		}
 	})
 
+	// Outside the root, an invalid file is named by the full sha256 of the
+	// bytes read, the digest §4.6 defines, and not by anything derived from
+	// where it sits (DEFECTS.md D29).
 	t.Run("--config locator", func(t *testing.T) {
 		base := t.TempDir()
 		root := filepath.Join(base, "root")
 		inside := write(t, filepath.Join(root, "..cache"), "{")
 		outside := write(t, base, "{")
+		sum := sha256.Sum256([]byte("{"))
 		for _, tc := range []struct{ path, want, not string }{
 			{inside, "--config:..cache/.depmag.json:", ""},
-			{outside, "--config:", "--config:../"},
+			{outside, "--config:" + hex.EncodeToString(sum[:]) + ": ", "--config:../"},
 		} {
 			_, err := Discover(Options{AnalysisRoot: root, Explicit: tc.path})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -421,6 +425,113 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 			if tc.not != "" && err != nil && strings.Contains(err.Error(), tc.not) {
 				t.Errorf("a configuration outside the root was named by path: %v", err)
 			}
+		}
+	})
+}
+
+// An explicit configuration outside the analysis root that DepMag has not
+// read, or could not read, has no digest to be named by. It is named by the
+// file name typed after --config, with a space, so that it does not read as a
+// file at the analysis root; inside the root the relative path names it, read
+// or not (DEFECTS.md D29).
+func TestAnUnreadExplicitConfigurationIsNamedByItsFileName(t *testing.T) {
+	// failRead makes every read fail as os.ReadFile does, with a *PathError
+	// carrying the real path, and counts the reads.
+	failRead := func(t *testing.T) *int {
+		t.Helper()
+		reads := 0
+		original := readFile
+		readFile = func(name string) ([]byte, error) {
+			reads++
+			return nil, &os.PathError{Op: "open", Path: name, Err: os.ErrPermission}
+		}
+		t.Cleanup(func() { readFile = original })
+		return &reads
+	}
+
+	t.Run("unreadable, outside the root", func(t *testing.T) {
+		base := t.TempDir()
+		root := filepath.Join(base, "root")
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, "c.json"), []byte(valid), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		failRead(t)
+		// Typed relative to the analysis root: the name is the file name of
+		// the argument, not the argument.
+		_, err := Discover(Options{AnalysisRoot: root, Explicit: filepath.Join("..", "c.json")})
+		if err == nil || err.Error() != "--config c.json: permission denied" {
+			t.Fatalf("got %v, want %q", err, "--config c.json: permission denied")
+		}
+		if !errors.Is(err, os.ErrPermission) {
+			t.Errorf("the read error is no longer wrapped: %v", err)
+		}
+	})
+
+	t.Run("unreadable, inside the root: the relative path, unchanged", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "sub"), valid)
+		failRead(t)
+		_, err := Discover(Options{AnalysisRoot: root, Explicit: filepath.Join("sub", FileName)})
+		if err == nil || !strings.HasPrefix(err.Error(), "--config:sub/.depmag.json: ") {
+			t.Fatalf("got %v, want the relative locator", err)
+		}
+	})
+
+	// A conflict is reported before either file is read. A named pipe passes
+	// explicitCandidate's existence check, so a read on this path could block;
+	// the zero-read assertion guards that, without a real pipe.
+	t.Run("conflict, --config outside the root", func(t *testing.T) {
+		base := t.TempDir()
+		root := filepath.Join(base, "root")
+		mod := filepath.Join(root, "app")
+		write(t, mod, valid)
+		ext := filepath.Join(base, "c.json")
+		if err := os.WriteFile(ext, []byte(valid), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		reads := failRead(t)
+		_, err := Discover(Options{
+			AnalysisRoot:   root,
+			MatchedModules: []MatchedModule{{Path: "example.com/app", Dir: mod}},
+			Explicit:       ext,
+		})
+		var conflict *ConflictError
+		if !errors.As(err, &conflict) {
+			t.Fatalf("got %v, want a conflict", err)
+		}
+		want := []string{"--config c.json", "module:example.com/app:" + FileName}
+		if strings.Join(conflict.Locators, "|") != strings.Join(want, "|") {
+			t.Errorf("locators = %q, want %q", conflict.Locators, want)
+		}
+		if *reads != 0 {
+			t.Errorf("a configuration was read %d times before the conflict was reported", *reads)
+		}
+	})
+
+	t.Run("conflict, --config inside the root: the relative path, unchanged", func(t *testing.T) {
+		root := t.TempDir()
+		mod := filepath.Join(root, "app")
+		write(t, mod, valid)
+		other := write(t, filepath.Join(root, "other"), valid)
+		reads := failRead(t)
+		_, err := Discover(Options{
+			AnalysisRoot:   root,
+			MatchedModules: []MatchedModule{{Path: "example.com/app", Dir: mod}},
+			Explicit:       other,
+		})
+		var conflict *ConflictError
+		if !errors.As(err, &conflict) {
+			t.Fatalf("got %v, want a conflict", err)
+		}
+		want := []string{"--config:other/" + FileName, "module:example.com/app:" + FileName}
+		if strings.Join(conflict.Locators, "|") != strings.Join(want, "|") {
+			t.Errorf("locators = %q, want %q", conflict.Locators, want)
+		}
+		if *reads != 0 {
+			t.Errorf("a configuration was read %d times before the conflict was reported", *reads)
 		}
 	})
 }

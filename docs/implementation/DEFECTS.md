@@ -1553,7 +1553,7 @@ review of `34878dc`; the measurement below is this entry's own.
 
 **The read error.** `load` wraps the read error under the configuration's
 locator, `fmt.Errorf("%s: %w", describe(r, analysisRoot), err)`
-(`internal/ownership/config.go:232`). The locator withholds the path of a
+(`internal/ownership/config.go:232` at `ac2266c`). The locator withholds the path of a
 configuration outside the analysis root; the wrapped `*PathError` prints it
 anyway, inside the root or out.
 
@@ -1650,7 +1650,7 @@ ADR-0001 defines `digest` as "full sha256 of the bytes read"
 locator carries it where the file is outside the root:
 "`--config:<relative path, or the digest when outside the analysis root>`"
 (`:#`). The code hashes the absolute path instead,
-`sha256.Sum256([]byte(r.real))` (`internal/ownership/config.go:316`), and
+`sha256.Sum256([]byte(r.real))` (`internal/ownership/config.go:316` at `ac2266c`), and
 prints four bytes of it. Code against Accepted authority. Found by the
 semantic review of `0d4a1e1`; the measurement below is this entry's own.
 
@@ -1685,7 +1685,7 @@ comparable" (`spec/depmag_spec.md:171-172`).
 **Not a dependency on O8.** O8 asks how far ADR-0001's absolute-path rule
 reaches and whether a diagnostic may carry a path. Neither answer makes a hash
 of the path the digest :181 defines. The recorded `ConfigRef.Digest` is the
-content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:243`);
+content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:250`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
@@ -1728,9 +1728,9 @@ from how it was recorded.
 
 **A specification observation, for the owner.** The locator §4.6 specifies
 for a file outside the root (`spec/depmag_spec.md:1133`) has one
-implementation, `describe` (`internal/ownership/config.go:302-318`). Its
+implementation, `describe` (`internal/ownership/config.go:328-346`). Its
 shape is already asserted: the "--config locator" case, which calls `Discover`
-(`internal/ownership/config_test.go:408-424`), writes `{` so that it fails at
+(`internal/ownership/config_test.go:411-428`), writes `{` so that it fails at
 parse. It asserts the relative form for a file inside the root, and
 for one outside it a message containing `--config:` and not `--config:../`.
 Nothing asserts the digest's input, whether those eight hex characters hash
@@ -1758,13 +1758,13 @@ mention no locator, so a test can close either without reading one.
 Any parse or validation refusal of an explicit file outside the root renders
 the same locator, `Collect`-level ones included; none asserts its input.
 
-**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:281-289`)
+**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:297-305`)
 has a default branch returning a bare `--config`, and it is unreachable.
-`locator` is called only inside `resolveCandidate` (`:174-198`), whose one
-call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:156`), runs once per
+`locator` is called only inside `resolveCandidate` (`:178-202`), whose one
+call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:160`), runs once per
 candidate in `discovered`, over the only two kinds of `Candidate` the package
-builds, `workspace` (`:143`) and `module` (`:151`). The explicit kind exists
-only as a `model.ConfigSource` (`:224`), built by `explicitCandidate`, which
+builds, `workspace` (`:147`) and `module` (`:155`). The explicit kind exists
+only as a `model.ConfigSource` (`:230`), built by `explicitCandidate`, which
 never calls `locator`. Measured at `6cc6dcd`: count coverage of `go test` over
 `internal/collect`, `internal/ownership` and `cmd/depmag` executes that branch
 zero times. `locator`'s `analysisRoot` parameter is unused by every branch.
@@ -10971,7 +10971,7 @@ hazard §9 now names.
 
 **Fixed at `cfe0bf4`.** All four sites D25's *The predicate, measured at four
 sites* records now test the first path component, as `within`'s
-`rel != ".."` (`internal/ownership/config.go:278`) does. The one that fires
+`rel != ".."` (`internal/ownership/config.go:294`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
 (`internal/buildctx/buildctx.go:573`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
@@ -10989,7 +10989,7 @@ the defect generator rather than the defect: three copies had drifted from
 replaces them with one helper returning `(rel, inside)`, and the helper is
 what gets pinned. `within` is
 unpinned, on purpose: measured by the code review of `34878dc` and relayed
-here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:278`)
+here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:294`)
 to the prefix form leaves the ownership tests passing. A pin on a function
 part 2 deletes would ship to be removed.
 
@@ -11219,7 +11219,7 @@ internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
 All four rejected any relative path whose first component merely began with
-`..`. `internal/ownership/config.go:278` (`rel != ".."`) in the same file
+`..`. `internal/ownership/config.go:294` (`rel != ".."`) in the same file
 already had the correct form. D24's stated repair applied unchanged to all
 four; this entry recorded the scope, and left D24's finding untouched.
 

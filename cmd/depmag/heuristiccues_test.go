@@ -72,10 +72,10 @@ const versionPlaceholder = "{{GOVERSION}}"
 // each with the replacement that makes it `local`; B1 and C1 list lib alone;
 // and every bucket ends with §4.4's instruction to classify in .depmag.json.
 //
-// B1 and C1 include the current behaviour recorded as open D14 in
-// docs/implementation/DEFECTS.md. A3 and B3 include the wording recorded as
-// open D19 there. Repairing either defect requires updating the affected
-// expected files.
+// B1 and C1 show one per-rule row and the distinct total, without the overlap
+// caveat, which §4.6 requires only for two or more rows under the owner's
+// decision of 2026-12-19 on D14 (docs/implementation/DEFECTS.md). A3 and B3
+// include the wording recorded as open D19 there; repairing it updates them.
 //
 // It runs the program, not run(). The program is built once, for this host,
 // and every invocation is a child process of this test whose exit status,

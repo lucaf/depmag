@@ -135,6 +135,10 @@ func Discover(opt Options) (*model.ConfigRef, error) {
 type resolved struct {
 	real    string
 	sources []model.ConfigSource
+	// typed is the file name of --config as the user typed it, set only for
+	// the explicit candidate. It names a file outside the analysis root that
+	// DepMag has not read, or could not read (§4.6).
+	typed string
 }
 
 func discovered(opt Options) ([]resolved, error) {
@@ -221,7 +225,11 @@ func explicitCandidate(opt Options) (*resolved, error) {
 	if err != nil {
 		return nil, fmt.Errorf("--config %s: %w", filepath.Base(opt.Explicit), err)
 	}
-	return &resolved{real: real, sources: []model.ConfigSource{{Kind: "explicit"}}}, nil
+	return &resolved{
+		real:    real,
+		sources: []model.ConfigSource{{Kind: "explicit"}},
+		typed:   filepath.Base(opt.Explicit),
+	}, nil
 }
 
 // load reads the file once, so the digest and the parse share bytes and it
@@ -229,22 +237,30 @@ func explicitCandidate(opt Options) (*resolved, error) {
 func load(r resolved, analysisRoot string) (*model.ConfigRef, error) {
 	data, err := readFile(r.real)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot), err)
+		// An explicit file outside the analysis root is named by the file
+		// name typed, then the read error, as when it is missing: the path
+		// the operating system put in its error is the one the name withholds.
+		var pe *os.PathError
+		if outsideExplicit(r, analysisRoot) && errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot, ""), err)
 	}
 	sum := sha256.Sum256(data)
+	digest := hex.EncodeToString(sum[:])
 
 	rules, err := parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot), err)
+		return nil, fmt.Errorf("%s: %w", describe(r, analysisRoot, digest), err)
 	}
 
 	ref := &model.ConfigRef{
 		Sources:       orderSources(r.sources),
-		Digest:        hex.EncodeToString(sum[:]),
+		Digest:        digest,
 		DeclaredRules: rules,
 	}
-	if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		ref.Path = filepath.ToSlash(rel)
+	if rel, ok := insideRoot(r, analysisRoot); ok {
+		ref.Path = rel
 	}
 	return ref, nil
 }
@@ -292,14 +308,24 @@ func locator(c Candidate, analysisRoot string) string {
 func locators(rs []resolved, analysisRoot string) []string {
 	var out []string
 	for _, r := range rs {
-		out = append(out, describe(r, analysisRoot))
+		// Nothing has been read on this path, and nothing is: a conflict is
+		// reported before either file is opened.
+		out = append(out, describe(r, analysisRoot, ""))
 	}
 	sort.Strings(out)
 	return out
 }
 
 // describe names a configuration by locator, never by directory (§4.6).
-func describe(r resolved, analysisRoot string) string {
+//
+// digest is the full sha256 of the bytes read, the digest §4.6 defines, or
+// empty when the file has not been read. An explicit file outside the analysis
+// root is named by that digest once it has been read; before, or when it
+// cannot be read, there is no digest to name it by, and it is named by the
+// file name typed after --config, with a space, so that it does not read as
+// a path relative to the analysis root. Inside the root, and for discovered
+// files, the locator does not depend on whether the file was read.
+func describe(r resolved, analysisRoot, digest string) string {
 	s := orderSources(r.sources)
 	if len(s) == 0 {
 		return "configuration"
@@ -310,12 +336,37 @@ func describe(r resolved, analysisRoot string) string {
 	case "module":
 		return "module:" + string(s[0].Owner) + ":" + FileName
 	default:
-		if rel, err := filepath.Rel(analysisRoot, r.real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return "--config:" + filepath.ToSlash(rel)
+		if rel, ok := insideRoot(r, analysisRoot); ok {
+			return "--config:" + rel
 		}
-		sum := sha256.Sum256([]byte(r.real))
-		return "--config:" + hex.EncodeToString(sum[:4])
+		if digest != "" {
+			return "--config:" + digest
+		}
+		return "--config " + r.typed
 	}
+}
+
+// insideRoot gives the slash-separated path of r relative to the analysis
+// root, when r is inside it. The recorded path and the locator both read it,
+// so the two cannot disagree about which side of the root a file is on.
+func insideRoot(r resolved, analysisRoot string) (string, bool) {
+	rel, err := filepath.Rel(analysisRoot, r.real)
+	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.ToSlash(rel), true
+	}
+	return "", false
+}
+
+// outsideExplicit reports whether r is named as an explicit configuration
+// outside the analysis root: its first source is --config and it is not
+// inside the root.
+func outsideExplicit(r resolved, analysisRoot string) bool {
+	s := orderSources(r.sources)
+	if len(s) == 0 || s[0].Kind != "explicit" {
+		return false
+	}
+	_, inside := insideRoot(r, analysisRoot)
+	return !inside
 }
 
 // file is the on-disk shape of a configuration.

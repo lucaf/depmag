@@ -80,10 +80,10 @@ func classCounts(w io.Writer, r *collect.Result) {
 //
 // The caveat's row-count gate below is governed by §4.6 ("What an assertion
 // excluded"), NOT by §7.2: these are per-rule EXCLUDED counts, not REACH and
-// not SHARED. DEFECTS.md D14 records that §4.6's own sentence carries no
-// row-count condition while this gate does; it is filed rather than repaired
-// here, because repairing a different normative section inside §13.1 step 10
-// would be scope creep. §6.2's table does NOT inherit this gate - see
+// not SHARED. The distinct total is always printed; the caveat is required
+// only where two or more per-rule rows are shown, a rule that excluded
+// nothing counted. That is §4.6 as the owner's decision of 2026-12-19 on
+// DEFECTS.md D14 amends it. §6.2's table does NOT inherit this gate - see
 // surface.go, where §7.2's statement is unconditional.
 func assertions(w io.Writer, r *collect.Result) {
 	c := r.Classification
@@ -99,12 +99,12 @@ func assertions(w io.Writer, r *collect.Result) {
 	t := c.ExcludedTotal
 	fmt.Fprintf(w, "\n    excluded in total          %s, %s\n",
 		plural(t.Modules, "module"), plural(t.Packages, "package"))
-	// The caveat belongs beside figures that can actually overlap. With one
-	// row there is nothing to add up, and printing it anyway would train the
-	// reader to skip the line in the case where it matters. It says "may":
-	// whether these particular rows overlap is not something the reader can
-	// tell from the figures, which is precisely why the sum is never the
-	// answer.
+	// The caveat is printed when two or more rows are shown, a rule that
+	// excluded nothing counted. With one row there is nothing to add up, and
+	// printing it anyway would train the reader to skip the line in the case
+	// where it matters. It says "may": whether these particular rows overlap
+	// is not something the reader can tell from the figures, which is
+	// precisely why the sum is never the answer.
 	if len(c.ExcludedByRule) > 1 {
 		fmt.Fprintln(w, "                               rows may overlap; use the distinct total, never their sum")
 	}

@@ -47,8 +47,7 @@ func digestOf(t *testing.T, path string) string {
 
 // wantDiscoveryConflict asserts that Collect refused with a discovery
 // conflict naming exactly the given locators, in any order, and returned no
-// result. A --config locator is written as its prefix, "--config:", since
-// its remainder is D29's.
+// result. Every locator is compared whole, a --config one included.
 func wantDiscoveryConflict(t *testing.T, res *Result, err error, want ...string) {
 	t.Helper()
 	wantNoResult(t, res, err)
@@ -56,13 +55,7 @@ func wantDiscoveryConflict(t *testing.T, res *Result, err error, want ...string)
 	if !errors.As(err, &conflict) {
 		t.Fatalf("error = %v, want an ownership conflict", err)
 	}
-	got := make([]string, 0, len(conflict.Locators))
-	for _, l := range conflict.Locators {
-		if strings.HasPrefix(l, "--config:") {
-			l = "--config:"
-		}
-		got = append(got, l)
-	}
+	got := slices.Clone(conflict.Locators)
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -112,13 +105,15 @@ func TestAConfigOnlyInAMemberOwningNoMatchedPackageIsNotACandidate(t *testing.T)
 
 // §11 "`--config` different from the single candidate": conflict, exit 2.
 // The single candidate is the owning member's file; --config is another file,
-// outside the analysis root. Neither wins.
+// outside the analysis root. Neither wins. Neither file is read before the
+// conflict is reported, so the --config file is named by the file name typed,
+// "config.json", after a space (DEFECTS.md D29).
 func TestAConfigDifferentFromTheSingleCandidateConflicts(t *testing.T) {
 	res, err := Collect(Options{
 		Dir: fixture(t, "cfgmember"), Patterns: []string{"./a/..."},
 		Config: explicitConfig(t, `{"ownership": {"external": ["absent.example/*"]}}`),
 	})
-	wantDiscoveryConflict(t, res, err, "module:example.com/cfm/a:"+ownership.FileName, "--config:")
+	wantDiscoveryConflict(t, res, err, "module:example.com/cfm/a:"+ownership.FileName, "--config config.json")
 }
 
 // §11 "workspace `use` naming a module outside the analysis root": a

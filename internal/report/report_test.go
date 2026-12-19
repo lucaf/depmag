@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -130,5 +131,41 @@ func TestNoConfigurationPrintsNoAssertionSections(t *testing.T) {
 	}
 	if !strings.Contains(out, "ownership:") {
 		t.Errorf("every module is still classified, so the counts belong here:\n%s", out)
+	}
+}
+
+// The overlap caveat is printed when two or more per-rule rows are shown, a
+// rule that excluded nothing counted, and the distinct total always is (§4.6
+// as the owner's decision of 2026-12-19 on DEFECTS.md D14 amends it). Here
+// both rules are applied and neither excludes anything: one names the
+// target's own module, first-party already, and the other promotes the
+// sibling, a local workspace member, which removes nothing from the external
+// surface. Nothing overlaps, and the caveat is printed all the same: whether
+// rows overlap is not something the reader can tell from the figures.
+func TestTheCaveatCountsARowThatExcludedNothing(t *testing.T) {
+	root, _ := copyFixture(t, "classified")
+	cfg := `{"ownership":{"first_party":["example.com/cl/app","example.com/cl/sibling"]}}`
+	if err := os.WriteFile(filepath.Join(root, ".depmag.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := collect.Collect(collect.Options{Dir: root, Patterns: []string{"./app/cmd/app"}})
+	if err != nil {
+		t.Fatalf("collecting the fixture: %v", err)
+	}
+	rows := res.Classification.ExcludedByRule
+	if len(rows) != 2 || rows[0].Rule.Pattern != "example.com/cl/app" ||
+		rows[1].Rule.Pattern != "example.com/cl/sibling" ||
+		rows[0].Modules+rows[0].Packages+rows[1].Modules+rows[1].Packages != 0 {
+		t.Fatalf("fixture broken: want two applied rules, each excluding nothing, got %+v", rows)
+	}
+	out := summary(t, res)
+	for _, want := range []string{
+		"(0 modules, 0 packages excluded)",
+		"excluded in total",
+		"rows may overlap; use the distinct total, never their sum",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary lacks %q:\n%s", want, out)
+		}
 	}
 }
