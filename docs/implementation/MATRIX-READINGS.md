@@ -373,7 +373,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   `ownership_complete` is false. The record's note, not the ruling's words:
   the owner stated that the ruling could be wrong and directed that both
   passages be read before it was built on. They were, and they read as relayed
-  (`spec/depmag_spec.md:1513–1516`, and the example at `:1523–1535`). The gap
+  (`spec/depmag_spec.md:1533–1536`, and the example at `:1543–1555`). The gap
   reason had offered a second route, a ruling that the row withdraws the
   permission under incomplete attribution; this ruling declines that route.
   Gap batch 6 built the fixture, `impactlocal`, and registered the row on it.
@@ -441,7 +441,7 @@ completion inventory's result, and checked against the current test and
 source by the session that filed it, by reading alone.
 
 The row asks that reversed and repeated target patterns "give one entry per
-distinct rendered string in byte order" (`spec/depmag_spec.md:2827`).
+distinct rendered string in byte order" (`spec/depmag_spec.md:2847`).
 
 - `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`) expects the target `./app/...`, `./sib/...`. Byte

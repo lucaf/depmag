@@ -112,6 +112,14 @@ The facts the rulings rest on, each with the line it is read from.
   analysis root>" (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`).
   A module's configuration is named `module:example.com/app:.depmag.json`
   (`spec/depmag_spec.md:1122`).
+  *Note added by the commit that applies the owner's decisions of 2026-12-19
+  on DEFECTS.md D29.* The digest names a file DepMag has read. One outside
+  the analysis root that DepMag has not read, because a conflict with a
+  discovered candidate is reported first, or cannot read, is named by the
+  file name typed after `--config`, as ADR-0001's amendment on those
+  decisions states. This bullet, and the boundary "a configuration outside
+  the root is named by digest" under *Required fixtures*, hold for a file
+  DepMag has read.
 - **Targets are re-based, and one outside the root keeps its climb.** "An
   absolute pattern never reaches `target`." (within `spec/depmag_spec.md:2590`).
   Outside the root the rendering keeps a leading `..`: `surface ../wsout/lib`

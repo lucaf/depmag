@@ -4,7 +4,7 @@
 **Date:** 2026-08-27
 **Accepted:** 2026-08-27, by explicit human instruction
 **Amended:** 2026-09-18 — the matched/reachable distinction defers to §8's
-`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011); 2026-12-18 — the acquisition order, a path in a `...` pattern's label, and a cached module's configuration (ADR-0013).
+`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011); 2026-12-18 — the acquisition order, a path in a `...` pattern's label, and a cached module's configuration (ADR-0013); 2026-12-19 — the name of an explicit configuration outside the analysis root that DepMag has not read or cannot read (the owner's decisions on DEFECTS.md D29; the last section below).
 
 Resolves **O1** in `PENDING-DECISIONS.md`.
 
@@ -443,3 +443,23 @@ it. And a dependency's `.depmag.json` in the module cache is never a
 candidate while the dependency is only reachable; a cached module a
 target matched is a candidate, as it was, in a run the cache stop does
 not end first.
+
+## Amendment — an explicit configuration outside the analysis root that DepMag has not read
+
+On the owner's decisions of 2026-12-19 on DEFECTS.md D29. The locator block
+under *Decision* stands as written. Below it:
+
+The digest in the last locator is `digest` in the record above, a hash of the bytes DepMag
+read, so it names an explicit configuration outside the analysis root only
+once DepMag has read it. A conflict between `--config` and a discovered
+candidate is reported before either file is read, and a file that cannot be
+read has no digest. In those two cases the file outside the analysis root is
+named by its file name, the last element of the argument as typed, after
+`--config` and a space, so that the name does not read as a file at the
+analysis root. When the file cannot be read, the error follows; as above, an
+error the operating system reports may show the file's path:
+
+```text
+--config c.json
+--config c.json: permission denied
+```

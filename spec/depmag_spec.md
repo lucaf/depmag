@@ -1005,8 +1005,11 @@ The module count is the modules contributing those packages.
 
 **The per-rule sets are inclusive, may overlap, and do not sum.** Every rule
 that claims a module is credited with it; there is no tiebreak, for the reason
-provenance is plural. Output therefore also carries the distinct total — the
-union — and says that the rows may overlap and must not be summed:
+provenance is plural. When the "Ownership assertions" block is shown, it
+displays the distinct total — the union — alongside the per-rule rows. With
+two or more per-rule rows, including rows with zero exclusions, the block must
+warn that the rows may overlap and must not be summed. With one row, the
+warning is optional.
 
 ```text
 Ownership assertions
@@ -1023,6 +1026,8 @@ and `corp.example/auth`, so its 9 packages are counted in two rows. Adding the
 rows gives 14 modules and 124 packages, and both are wrong. The distinct total
 is the number that may be compared with a surface count; a per-rule number
 never may.
+
+The JSON document carries the rows and the total as §8 states.
 
 **A rule may be `applied` and exclude nothing.** An assertion on a module that
 is already first-party, and one promoting a `local` module, both match, both
@@ -1131,6 +1136,21 @@ Diagnostics name a configuration by locator, never by directory, though an error
 workspace:.depmag.json
 module:example.com/app:.depmag.json
 --config:<relative path, or the digest when outside the analysis root>
+```
+
+The digest in the last locator is `digest` above, a hash of the bytes DepMag
+read, so it names an explicit configuration outside the analysis root only
+once DepMag has read it. A conflict between `--config` and a discovered
+candidate is reported before either file is read, and a file that cannot be
+read has no digest. In those two cases the file outside the analysis root is
+named by its file name, the last element of the argument as typed, after
+`--config` and a space, so that the name does not read as a file at the
+analysis root. When the file cannot be read, the error follows; as above, an
+error the operating system reports may show the file's path:
+
+```text
+--config c.json
+--config c.json: permission denied
 ```
 
 An explicit configuration outside the analysis root is permitted, and the

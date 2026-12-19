@@ -343,6 +343,12 @@ tiebreak decision 4 refused. Output therefore also carries the **distinct
 total** — the union — and says the rows overlap. A per-rule number is not
 comparable with a surface count; only the distinct total is.
 
+*Note added by the commit that applies the owner's decision of 2026-12-19 on
+DEFECTS.md D14.* §4.6 now states this for the "Ownership assertions" block of
+the human-readable output: it always shows the distinct total, and the
+statement that the rows overlap is required only where two or more per-rule
+rows are shown, a rule that excluded nothing counted.
+
 `applied` and *excluded something* are different predicates. A no-op assertion
 on an already-first-party module is applied and excludes nothing, and reporting
 it as a broken rule would be wrong.

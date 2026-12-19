@@ -803,6 +803,12 @@ D19 included, and both product resolutions stay open. B4 is not among them:
 its subject is first-party, where D19 says the stronger wording holds.
 Neither defect concerns a proposed class, and this record changes neither.
 
+*Note added by the commit that applies the owner's decision of 2026-12-19 on
+DEFECTS.md D14.* D14 is resolved by amending §4.6, not the output: the overlap
+caveat is required only where two or more per-rule rows are shown, so B1 and
+C1, with one row each, stay as recorded. "Repairing either updates the
+affected recorded files" no longer holds for D14; it still holds for D19.
+
 ### The depth of a `/*` pattern
 
 *Inspected* at `2789d95`. §4.6's pattern language makes a `/*` pattern match
