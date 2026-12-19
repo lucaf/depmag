@@ -623,6 +623,48 @@ func TestAnExplicitConfigurationThatCannotBeAcceptedIsNamedByItsLocator(t *testi
 		}
 	})
 
+	// The analysis root given through a link to it, as a run from a
+	// symlinked checkout gives it (DEFECTS.md D70, finding F1 of its review).
+	// A path that does not resolve is inside when it lies under either
+	// spelling of the root, the one given or the canonical one, and outside
+	// under any third spelling, by rule.
+	spellings := func(t *testing.T) (alias, other string) {
+		t.Helper()
+		base, root := layout(t)
+		alias, other = filepath.Join(base, "alias"), filepath.Join(base, "other")
+		for _, l := range []string{alias, other} {
+			if err := os.Symlink(root, l); err != nil {
+				t.Skipf("cannot make a symbolic link here: %v", err)
+			}
+		}
+		return alias, other
+	}
+	t.Run("missing, absolute, through the root as given", func(t *testing.T) {
+		alias, _ := spellings(t)
+		err := discover(t, alias, filepath.Join(alias, "d", "nope.json"))
+		if want := "--config:d/nope.json: no such file"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
+	t.Run("missing, absolute, through a third spelling of the root", func(t *testing.T) {
+		alias, other := spellings(t)
+		err := discover(t, alias, filepath.Join(other, "nope.json"))
+		if want := "--config nope.json: no such file"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
+	t.Run("resolution fails, through the root as given", func(t *testing.T) {
+		alias, _ := spellings(t)
+		refused := errors.New("resolution refused")
+		original := evalSymlinks
+		evalSymlinks = func(string) (string, error) { return "", refused }
+		t.Cleanup(func() { evalSymlinks = original })
+		err := discover(t, alias, filepath.Join(alias, "c.json"))
+		if want := "--config:c.json: resolution refused"; err.Error() != want {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	})
+
 	// The stat fails for a reason other than absence: a path through a
 	// regular file. The operating system's error follows whole, as §4.6
 	// permits.

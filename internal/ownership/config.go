@@ -97,7 +97,10 @@ func Discover(opt Options) (*model.ConfigRef, error) {
 	// The analysis root is canonicalised once, because candidate files are.
 	// Comparing a resolved file against an unresolved root makes every path
 	// look as if it escaped: on macOS /var is a symlink to /private/var, and a
-	// symlinked checkout does the same thing anywhere.
+	// symlinked checkout does the same thing anywhere. The root as given is
+	// kept for one purpose: judging an explicit path that does not resolve,
+	// which may be spelled through either (explicitCandidate).
+	given := filepath.Clean(opt.AnalysisRoot)
 	if real, err := filepath.EvalSymlinks(opt.AnalysisRoot); err == nil {
 		opt.AnalysisRoot = real
 	}
@@ -107,7 +110,7 @@ func Discover(opt Options) (*model.ConfigRef, error) {
 		return nil, err
 	}
 
-	explicit, err := explicitCandidate(opt)
+	explicit, err := explicitCandidate(opt, given)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +211,9 @@ func resolveCandidate(c Candidate, analysisRoot string) (*resolved, error) {
 	return &resolved{real: real, sources: []model.ConfigSource{{Kind: c.Kind, Owner: c.Owner}}}, nil
 }
 
-func explicitCandidate(opt Options) (*resolved, error) {
+// given is the analysis root as Discover received it, before it was
+// canonicalised; opt.AnalysisRoot is the canonical root.
+func explicitCandidate(opt Options, given string) (*resolved, error) {
 	if opt.Explicit == "" {
 		return nil, nil
 	}
@@ -219,20 +224,20 @@ func explicitCandidate(opt Options) (*resolved, error) {
 	typed := filepath.Base(opt.Explicit)
 	info, err := os.Stat(p)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("%s: no such file", unreadExplicit(p, typed, opt.AnalysisRoot))
+		return nil, fmt.Errorf("%s: no such file", unreadExplicit(p, typed, opt.AnalysisRoot, given))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", unreadExplicit(p, typed, opt.AnalysisRoot), err)
+		return nil, fmt.Errorf("%s: %w", unreadExplicit(p, typed, opt.AnalysisRoot, given), err)
 	}
 	if info.IsDir() {
 		return nil, fmt.Errorf("%s is a directory, not a configuration",
-			unreadExplicit(p, typed, opt.AnalysisRoot))
+			unreadExplicit(p, typed, opt.AnalysisRoot, given))
 	}
 	real, err := evalSymlinks(p)
 	if err != nil {
 		// The resolution has just failed, so the name is judged by the
 		// cleaned path, not by a second attempt that could disagree.
-		return nil, fmt.Errorf("%s: %w", explicitLocator(filepath.Clean(p), typed, opt.AnalysisRoot), err)
+		return nil, fmt.Errorf("%s: %w", unresolvedLocator(filepath.Clean(p), typed, opt.AnalysisRoot, given), err)
 	}
 	return &resolved{
 		real:    real,
@@ -246,13 +251,30 @@ func explicitCandidate(opt Options) (*resolved, error) {
 // which side of the analysis root it is on is judged by where it resolves to,
 // as describe judges a resolved file. Where it does not fully resolve, it is
 // judged by the cleaned path: the argument joined to the analysis root when
-// typed relative, as explicitCandidate joins it. A link inside the root to an
-// existing directory outside it therefore names that directory by the file
-// name typed, and a missing file under such a link by its relative path.
-func unreadExplicit(p, typed, analysisRoot string) string {
-	at := filepath.Clean(p)
+// typed relative, as explicitCandidate joins it (unresolvedLocator). A link
+// inside the root to an existing directory outside it therefore names that
+// directory by the file name typed, and a missing file under such a link by
+// its relative path.
+func unreadExplicit(p, typed, analysisRoot, given string) string {
 	if real, err := evalSymlinks(p); err == nil {
-		at = real
+		return explicitLocator(real, typed, analysisRoot)
+	}
+	return unresolvedLocator(filepath.Clean(p), typed, analysisRoot, given)
+}
+
+// unresolvedLocator names an explicit configuration whose path does not fully
+// resolve. The cleaned path is inside the analysis root when it lies under
+// either spelling of it: the canonical root, or the root as given, which an
+// absolute argument typed through a symlinked spelling of the root lies under
+// (/tmp for /private/tmp on macOS, a linked checkout). Its relative path is
+// taken from the spelling that contains it. Under neither spelling it is
+// outside, whatever third spelling would reach the root, and is named by the
+// file name typed.
+func unresolvedLocator(at, typed, analysisRoot, given string) string {
+	if _, ok := relInside(at, analysisRoot); !ok {
+		if rel, ok := relInside(at, given); ok {
+			return "--config:" + rel
+		}
 	}
 	return explicitLocator(at, typed, analysisRoot)
 }
