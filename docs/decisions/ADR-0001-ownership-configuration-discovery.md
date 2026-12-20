@@ -4,7 +4,7 @@
 **Date:** 2026-08-27
 **Accepted:** 2026-08-27, by explicit human instruction
 **Amended:** 2026-09-18 — the matched/reachable distinction defers to §8's
-`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011); 2026-12-18 — the acquisition order, a path in a `...` pattern's label, and a cached module's configuration (ADR-0013); 2026-12-19 — the name of an explicit configuration outside the analysis root that DepMag has not read or cannot read (the owner's decisions on DEFECTS.md D29; the last section below).
+`MatchedPackages`, not `DepOnly` alone; 2026-09-24 — the analysis root (below); 2026-11-26 — the absolute-path rule's scope, and targets outside the analysis root (ADR-0011); 2026-12-18 — the acquisition order, a path in a `...` pattern's label, and a cached module's configuration (ADR-0013); 2026-12-19 — the name of an explicit configuration outside the analysis root that DepMag has not read or cannot read (the owner's decisions on DEFECTS.md D29; the second-last section below); 2026-12-19 — which side of the analysis root an explicit configuration DepMag cannot accept is on (the owner's decisions on DEFECTS.md D70, filed as N5; the last section below).
 
 Resolves **O1** in `PENDING-DECISIONS.md`.
 
@@ -462,4 +462,29 @@ error the operating system reports may show the file's path:
 ```text
 --config c.json
 --config c.json: permission denied
+```
+
+## Amendment — which side of the analysis root an explicit configuration DepMag cannot accept is on
+
+On the owner's decisions of 2026-12-19 on DEFECTS.md D70, filed as N5. The
+locator block under *Decision* and the amendment above stand as written. An
+explicit configuration that is missing, whose stat or resolution fails, or
+that is a directory is named as any configuration is: inside the analysis
+root by `--config:<relative path>`, and outside it by the file name typed
+after `--config` and a space. Inside or outside is judged, and the file
+named, by where the path given to `--config` resolves. When that path does
+not fully resolve, it is judged and named by the argument as typed and
+cleaned; a relative argument is joined to the directory the analysis root
+resolves to. It is inside when it lies under the analysis root as DepMag was
+given it or under the directory that root resolves to, and is named relative
+to the one it lies under; a path under both spellings is named relative to
+the directory the analysis root resolves to. Under neither it is outside,
+whatever other spelling would reach the root. §4.6 states this below
+its locator block, in the commit that applies this text:
+
+```text
+--config:sub/c.json: no such file
+--config c.json: no such file
+--config link is a directory, not a configuration
+--config:link/c.json: no such file
 ```

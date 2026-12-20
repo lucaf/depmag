@@ -1210,3 +1210,28 @@ superseded, rather than rebased.
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
+
+## Exception — the non-external answer for a `local` subject or reading
+
+Added by the commit that applies the owner's decisions of 2026-12-19 on
+DEFECTS.md D19, option A. C6 is excepted for the corrected `local` wording
+and nothing else: where `who` answers a subject that is `local`, or one of whose two readings
+is `local`, the heading reads "Reachable, and not external"; the sentence
+reads "This subject is not external, so that question is not about it.";
+and the sentence after it reads "`who` reports direct-root owners only for
+subjects in the target's external surface." in place of the one that said
+direct-root ownership is defined only for third-party code. On the
+ambiguous-name screen whose reading that is not external is `local`, the
+first sentence ends "only one reading is external." and the explanation says
+that the reading's ownership is not established. That reading's class and
+the suggested command are as they were. Every screen
+without a `local` reading, every other byte of the screens above, every
+document and every exit status are as C6 states.
+
+*Non-external subject (C3)* calls `localboundary/app`'s text answer for
+`example.com/lb/tools`, a `local` module, the existing "Reachable, and not
+third-party code" screen. That screen now carries the wording above; its
+JSON payload is unchanged. Condition D's baseline holds that answer as case
+14; its changed lines were edited on these decisions, as
+`cmd/depmag/testdata/whobaseline/README.md` records, and every other
+expected file is as captured.

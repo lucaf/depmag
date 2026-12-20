@@ -2691,3 +2691,16 @@ decision. O8 proceeds independently.
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
+
+## Note — recorded files edited on the owner's decisions of 2026-12-19 on D23 and D19
+
+Added by the commit that applies the owner's decisions of 2026-12-19 on
+DEFECTS.md D23 and D19. *The who-baseline captures and their provenance*
+says the 36 files and `cases.json` are not edited or regenerated, and the
+reconciliation chosen for the `heuristiccues` recordings keeps the ten files
+as captured with their README's provenance true. On those decisions, lines
+of five files were edited: `whobaseline/14.text.stdout` and the recordings
+A3 and B3, on D19, and the recordings A1 and B1, on D23. Each README records
+the edit in a dated section, which is now the provenance of those lines; the
+capture remains the provenance of every other line. The declared insertion
+is unchanged.

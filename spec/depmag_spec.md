@@ -1153,6 +1153,29 @@ error the operating system reports may show the file's path:
 --config c.json: permission denied
 ```
 
+Inside or outside the analysis root is judged, and the file named, by where
+the path given to `--config` resolves, as for any configuration. When that
+path does not fully resolve, because the file does not exist or resolving it
+fails, it is judged and named by the argument as typed and cleaned; a
+relative argument is joined to the directory the analysis root resolves to.
+That path is inside when it lies under the analysis root as DepMag was given
+it or under the directory that root resolves to, and is named relative to the
+one it lies under; a path under both spellings is named relative to the
+directory the analysis root resolves to. Under neither it is outside,
+whatever other spelling would reach the analysis root, and is named by its
+file name. A missing file inside the analysis root is
+therefore named by its relative path and one outside it by its file name; a
+link inside the analysis root to a directory outside it resolves, and is
+named by its file name; and a missing file beneath that link does not
+resolve, and is named by its relative path:
+
+```text
+--config:sub/c.json: no such file
+--config c.json: no such file
+--config link is a directory, not a configuration
+--config:link/c.json: no such file
+```
+
 An explicit configuration outside the analysis root is permitted, and the
 analysis is valid. DepMag has no corpus mode and cannot know why it was run, so
 this is not a runtime refusal; §14.4 states the admission criterion.
@@ -1481,7 +1504,7 @@ github.com/prometheus/client_golang        38      7      31     5     4
   FULL    modules losing every reachable package
 
   Every row satisfies REACH = LOST + SHARED.
-  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+  Rows overlap across roots; do not sum REACH, SHARED or AFF down the columns.
 ```
 
 Default ordering:
@@ -1821,6 +1844,13 @@ sets wherever the `SHARED` column splits (§4.8): `S_X^local` excludes every
 package any other root reaches, so a package in one root's via-local column
 appears in no other's. `REACH` and the retained-through-another-root column
 overlap, and are what the rule above is about.
+
+`AFF` counts modules, and it overlaps too. A module is affected under a root
+when at least one of its packages is in that root's `L_X` (§3.5). `LOST` sets
+are disjoint by package, not by module: two roots can each lose a different
+package of one module, and that module then counts toward both roots' `AFF`.
+Summing `AFF` down a column can therefore count one module more than once.
+Every table that shows `AFF` states this.
 
 ### 7.3 No scores
 

@@ -955,13 +955,13 @@ below gives the history.
 §6.3 promises a redirect for every reachable module that is not a direct
 root: *"`impact` accepts direct roots only. For a reachable module that is not
 a direct root:"*, followed by a `Use: depmag who …` block
-(`spec/depmag_spec.md:1560–1567`). The rule does not restrict the module's
+(`spec/depmag_spec.md:1583–1590`). The rule does not restrict the module's
 class.
 
 With §6.4 applied, that redirect resolves rather than dead-ends, and this is
 the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
 class", and that for such a subject `who` "answers it and exits 0"
-(`spec/depmag_spec.md:1589–1592`). A redirect to a command that refused the
+(`spec/depmag_spec.md:1612–1615`). A redirect to a command that refused the
 subject would be worth little; before the fix, a redirect to one that
 answers it was an answer `impact` withheld.
 
@@ -1064,7 +1064,7 @@ naming the module's class and suggests `who` with the context flags,
 `--module`, the target as typed and the subject. The branch follows the
 external-package one, so a package reading of the same path is not external,
 and under §6.4's rule 3 a bare `who` names both readings when both match and
-their classes differ (`spec/depmag_spec.md:1620–1623`). `--module` answers the
+their classes differ (`spec/depmag_spec.md:1643–1646`). `--module` answers the
 module question `impact` was asked. The external branches, a direct
 root, an unreachable module and a reachable package that is not a module path
 keep their behaviour, and the final branch's "Checked" sentence now names the
@@ -1088,7 +1088,7 @@ introduces no second suggestion for the non-external module reading.
 That decision, not §6.4, governs `impact`. §6.4's rule is a rule of
 `who`: "When exactly one reading is `external`, the ambiguity is reported
 and only that reading's `--package` or `--module` form is offered"
-(`spec/depmag_spec.md:1624–1625`).
+(`spec/depmag_spec.md:1647–1648`).
 The two commands are consistent, for independent reasons: `who` offers only
 the external reading's form under §6.4, and `impact` keeps the
 external-package precedence by the owner's decision. The measurement is of
@@ -1098,7 +1098,7 @@ exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/..
 corp.example/e/tools` names the package reading `external` and the module
 reading `local`. A reachable first-party or `local` package whose path is
 not a module path gets no redirect. §6.3's promise is "For a reachable
-module that is not a direct root" (`spec/depmag_spec.md:1560`). Redirects
+module that is not a direct root" (`spec/depmag_spec.md:1583`). Redirects
 for external packages already exist; §6.3 does not require one for a
 reachable non-external package whose path is not a module path, and
 extending that normative promise to such packages would require amending
@@ -1114,197 +1114,6 @@ an entry within this enforced record causes. The placement is deliberate
 and does not mean the defect as filed is unresolved. The findings carried
 in `CARRIED-FINDINGS.md` under *D18's implementation,
 carried on 2026-11-05* are separate items, not open parts of this entry.
-
-### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
-
-`who`'s answer for a reachable non-external subject heads a block "Reachable,
-and not third-party code" (`internal/report/who.go:258` at `d08e629`) and states "This
-subject is not third-party code, so that question is not about it" (`:265–266`).
-
-§6.4 specifies what that answer says, and the phrase the screen prints is not
-it. As applied, the answer "states that the subject is reachable, says what it
-is, and says that `who` answers which third-party dependencies keep something
-reachable, which is not a question about this subject"
-(`spec/depmag_spec.md:1593–1595`). It places the subject outside the question,
-not outside third-party code, and it is the stronger evidence here: it
-specifies this very screen, where §2.3 and §4.3 specify the class.
-
-For a first-party package or module and for a standard-library package the
-screen's stronger claim holds anyway. For a `local` one it is not established:
-§2.3 defines the class as
-"resolves to a directory; ownership not established"
-(`spec/depmag_spec.md:246`); §4.3's classification table gives the basis for a
-`replace` into a directory inside the analysis root as "may be own code, may be
-a vendored fork" (`:660`), and §4.2 says of that case "This is a fork of
-external code living inside the analysis root" (`:651`); and §11 carries a row
-for a local replace to a vendored fork (`:2844`). The specification licenses
-"outside the third-party surface" — `local` does not contribute to it
-(`:249`) — and not the stronger claim.
-
-**Measured** with a binary built from `b997118`, in
-`internal/collect/testdata/localboundary/app`:
-
-```text
-$ depmag who --module ./cmd/app example.com/lb/tools
-…
-Reachable, and not third-party code
-  Yes, example.com/lb/tools is reachable from ./cmd/app: it is a module of
-  this target's graph, classified `local`.
-
-Not a question about this subject
-  … This subject is not third-party code, so that question is not about it. …
-exit 0
-```
-
-The class line beneath the heading is right; the heading and the sentence
-overclaim. `mixedlocal`'s answer, whose `local` reading is one of two, carries
-the same sentence.
-
-**A second site, on another screen.** The ambiguous-name screen prints "The
-%s reading is %s, not third-party code, so the question `who` answers is not
-about it" (`not third-party code, so the question`,
-`internal/report/who.go:195–197` at `d08e629`), which makes the same claim of a
-`local` reading. Measured with a binary built from `e9d1906`, run in
-`internal/collect/testdata/mixedexternal/app` — from the fixture root
-`./cmd/app` matches no package and the exit-2 message is a different one —
-`who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
-not third-party code, …" and exits 2. It is pinned
-verbatim at `cmd/depmag/printed_test.go:317` (`The module reading is`), and
-rewording it fails
-`TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
-Both sites are in scope here: one defect, two places that say it.
-
-**What a repair costs, measured at `1188f29`** by rewording each piece and
-running `go test -count=1 ./...`. The sentence and the heading are pinned
-separately, and this candidate added the heading's pins:
-
-- The **sentence** (`This subject is not third-party code`,
-  `internal/report/who.go:265–266` at `d08e629`) is asserted at four sites —
-  `This subject is not third-party code` (`cmd/depmag/main_test.go:567` at
-  `d08e629` and `:637`, `cmd/depmag/printed_test.go:424` at `d08e629` and
-  `internal/report/who_test.go:163` at `d08e629`) —
-  and rewording it fails five test functions, since the last site is in the
-  shared helper `checkNotThirdParty`, which two functions call.
-- The **heading** (`Reachable, and not third-party code`,
-  `internal/report/who.go:258` at `d08e629`) is asserted at two sites, the
-  heading-membership lists added at `32ccf8e`:
-  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` at
-  `d08e629` and `internal/report/who_test.go:198–199` at `d08e629`). Rewording it fails three test
-  functions, all of them already in the five. `git grep "Reachable, and not
-  third-party code" b997118 -- '*_test.go'` has no matches, so before this
-  batch the heading half of this defect was unpinned; this round raised the
-  repair's cost.
-- The second site adds one more, `cmd/depmag/printed_test.go:317`
-  (`The module reading is`), and one
-  more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
-  five. **Seven sites in six test functions** for the defect as a whole, at
-  `1188f29`.
-- The repair is not string-for-string either: `checkNotThirdParty` asserts the
-  same sentence for `local`, first-party and standard-library subjects (`This
-  subject is not third-party code`, `internal/report/who_test.go:160–166` at
-  `d08e629`), as does the table at `cmd/depmag/main_test.go:564–568` at
-  `d08e629` (`This subject is not third-party code`), so a repair that says something different for a `local`
-  subject needs a per-subject expected string and a helper-signature change.
-
-**Re-measured at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`.** The
-definition, stated so that a later measurement can reproduce it:
-
-- An *assertion site* is a line of a `*_test.go` file, at the commit
-  measured, that holds one of three template strings, each found with
-  `git grep -nF '<string>' <commit> -- '*_test.go'`: the sentence,
-  `This subject is not third-party code`; the heading,
-  `Reachable, and not third-party code`; and the ambiguous-name screen's
-  template, for any reading and class,
-  `not third-party code, so the question`.
-- For this inventory, an *affected test function* is one that fails when
-  a template is reworded alone in `internal/report/who.go`, excluding the
-  documentation citation check — which fails only because this record
-  quotes the wording. The rewording is made on a `git archive` of the
-  commit, and `go test -count=1 ./...` is run there.
-- For this inventory, a *golden expectation file* is a committed CLI output
-  expectation read by `TestWhoDefaultOutputMatchesTheBaseline` that detects
-  the same rewording. Documentation records quoting the wording are not
-  golden expectation files.
-
-Membership at that commit:
-
-- **Nine assertion sites.** The sentence at
-  `cmd/depmag/main_test.go:567` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`This subject is not third-party code`), `:637` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`This subject is not third-party code`),
-  `cmd/depmag/printed_test.go:424` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`This subject is not third-party code`) and
-  `internal/report/who_test.go:163` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`This subject is not third-party code`). The heading at
-  `cmd/depmag/main_test.go:752` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`Reachable, and not third-party code`),
-  `internal/report/who_test.go:199` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`Reachable, and not third-party code`) and, added at `a86708d`,
-  `cmd/depmag/impactredirect_test.go:170` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`Reachable, and not third-party code`). The template at
-  `cmd/depmag/printed_test.go:317` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`The module reading is`), a `local` reading, and
-  `cmd/depmag/printed_test.go:354` at
-  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
-  (`The package reading is`), a first-party reading. The second template
-  line was already present at `1188f29`; the inventory above counted only
-  the `local` reading's line.
-- **Seven test functions reach those sites**:
-  `TestWhoAnswersANonExternalSubjectEndToEnd`,
-  `TestWhoAnswersANonExternalSubjectARootPathReaches`,
-  `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
-  `TestWhoAnswersANonExternalSubjectWithoutANumber`,
-  `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
-  `TestWhoMixedClassNamesThroughRun` and
-  `TestImpactRedirectsAReachableNonExternalModule`. The sites in
-  `checkNotThirdParty` and in the two heading lists are reached through the
-  functions that call or read them.
-- **Two golden expectation files**,
-  `cmd/depmag/testdata/whobaseline/14.text.stdout` and `16.text.stdout`.
-  Each holds the sentence and the heading, not the template. Both are read
-  by `TestWhoDefaultOutputMatchesTheBaseline` (`cmd/depmag`), which was
-  added at `7032934`, after the measurement above, and holds no assertion
-  site.
-
-Rewording, measured by this records task: the sentence fails the first five
-functions listed and `TestWhoDefaultOutputMatchesTheBaseline`; the heading
-fails the second, fourth and fifth,
-`TestImpactRedirectsAReachableNonExternalModule` and
-`TestWhoDefaultOutputMatchesTheBaseline`; and the template fails
-`TestWhoMixedClassNamesThroughRun`, in its `mixedexternal` and `mixedclass`
-subtests. So the affected test functions are the seven and, through the
-golden files, `TestWhoDefaultOutputMatchesTheBaseline`.
-
-**Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
-candidate's own commit, where the exit-0 answer was built. The ruling that
-filed this entry recorded it as predating the candidate; the measurement says
-otherwise, and the entry records what was measured.
-
-**Filed, not fixed — settled by the owner, and not to be revisited in this
-candidate.** Three reasons, recorded so the posture is not reopened:
-
-- the defect predates this candidate's work on the batch: the answer and its
-  wording shipped at `8d5506a`, before the drafts that describe it;
-- the replacement wording is a semantic choice, not a correction. §2.3 says a
-  `local` module's ownership is "not established"
-  (`spec/depmag_spec.md:246`) and §11 carries a row for a vendored fork
-  (`:2844`), so what the screen should say about such a subject needs its own
-  drafting and review — the same shape as D18;
-- this batch exists because the specification does not yet carry the
-  behaviour. Changing shipped, user-visible text ahead of the specification
-  inverts that order.
-
-It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals measured
-at `1188f29` — seven sites in six test functions, across the two screens —
-stood as the reviews confirmed them. What a later repair has to move is the
-re-measured set above: at `1b743d3`, nine assertion sites, reached by seven
-test functions, and the two golden expectation files.
 
 ### D21 — The citation check is enforced on five files; the rest of `docs/` carries a backlog
 
@@ -1458,39 +1267,6 @@ enforced set. It is not applied, and this entry stays open.
 - The task that implements the promotion establishes the remaining
   requirements and performs the final validation.
 
-### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
-
-§7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
-between roots" (`spec/depmag_spec.md:1817`). The `surface` table also shows
-`AFF` per root, and `AFF` sets overlap too. The legend beneath it says "do not
-sum REACH or SHARED down the columns" and nothing about `AFF`, so a reader is
-free to sum a column that overlaps.
-
-**Measured** at `14097d1` with a binary built from it, in
-`internal/collect/testdata/xgroup`:
-
-```text
-$ depmag surface ./...
-DIRECT ROOT         REACH   LOST  SHARED   AFF  FULL
-corp.example/c          3      3       0     3     2
-golang.org/x/text       1      1       0     1     0
-  Rows overlap across roots; do not sum REACH or SHARED down the columns.
-```
-
-`depmag impact ./... corp.example/c` and `depmag impact ./...
-golang.org/x/text` both list `golang.org/x/text` with `LOST 1`, so it is
-affected under both roots: the `AFF` column sums to 4 over 3 distinct
-affected modules.
-
-`FULL` is not shown to overlap. That it cannot is an inference from §3.4's
-pairwise-disjoint `LOST` sets, not a measurement.
-
-A specification gap, not an implementation defect: the screen follows §7.2
-as written. Filed from §13.1 step 15, where the brief first gave §7.2 as a
-ground for not splitting the `AFF`/`FULL` cells; that ground is withdrawn,
-and the exclusion stands on the cells not being standalone counts
-(`docs/implementation/MILESTONE-0010.md`).
-
 ### D27 — A configuration read error prints an absolute path, and an overlay outside the root prints a blank one
 
 Two paths, filed as one entry on the owner's ruling. Both found by the code
@@ -1596,7 +1372,7 @@ $ depmag surface ./app/...
 
 No rule is broken: §9.4 asks for a path relative to the analysis root, and
 `./.` is one. §8.4's `rel_dir`, "relative and without a leading `./`"
-(`spec/depmag_spec.md:2239`), would carry `.`. Presentation only.
+(`spec/depmag_spec.md:2269`), would carry `.`. Presentation only.
 
 ### D34 — The diagnostic sanitizer rewrites the root inside a longer path
 
@@ -1709,7 +1485,7 @@ the measurement above priced it at four before the form changed.
 ### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
 
 §11 says "The matrix must be green before any corpus measurement"
-(`spec/depmag_spec.md:2805`). Until this entry nothing connected a row of the
+(`spec/depmag_spec.md:2835`). Until this entry nothing connected a row of the
 matrix to a test, so the sentence gated nothing. `TestFixtureMatrixIsRegistered`
 (`internal/docs/matrix_test.go`) now gives "green" a meaning: every row, the
 table rows keyed by their verbatim first cell (111 when this entry was
@@ -1811,7 +1587,7 @@ holding the module, both overlays and the replacement source, to which the
 test writes nothing; the row stayed registered and no gap was added, so the
 counts are unchanged. Once that repair is accepted the matrix is green, and
 §11's precondition for corpus measurement, "The matrix must be green before
-any corpus measurement" (`spec/depmag_spec.md:2805`), is met; that
+any corpus measurement" (`spec/depmag_spec.md:2835`), is met; that
 precondition only, since
 `PILOT-OBSERVATIONS.md`'s "Coverage gaps and gates on the confirmatory
 corpus" records further gates on collecting the corpus, and
@@ -2018,7 +1794,7 @@ given on a false claim: the record at `70f0212` stated that the mutant's
 modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
 
 **The consequence.** While the gap list is non-empty the matrix is not
-green, and §11 (`spec/depmag_spec.md:2805`) blocks corpus measurement. This had
+green, and §11 (`spec/depmag_spec.md:2835`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
@@ -2372,7 +2148,7 @@ the exit code but the counterfactual"
 (`docs/decisions/ADR-0003-matched-packages.md:#`), that with the rule
 removed the same fixture reports two first-party modules and none external.
 §11's `all` row carries the same "with the rule removed the same fixture
-reports" (`spec/depmag_spec.md:2905`).
+reports" (`spec/depmag_spec.md:2935`).
 
 Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
 both again by the reviews of `b8d5ce5` and `26a804c`, relayed from those
@@ -3576,20 +3352,20 @@ two commits on `internal/` exits 0.
 What the authority and the code say:
 
 - The boolean counts owners. §8.2's comment on the field reads
-  "len(Owners) >= 2" (`spec/depmag_spec.md:2196`), and the code computes it
+  "len(Owners) >= 2" (`spec/depmag_spec.md:2226`), and the code computes it
   so,
   "out.RequiresAllOwnershipPaths = len(out.Owners) >= 2"
   (`internal/reach/who.go:230` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The comment's first clause,
   "more than one direct root owns the", agrees.
 - It is not by itself the removal condition. §8.2: "It is not by itself the
-  removal condition" (`spec/depmag_spec.md:2197`), "which also depends on
-  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2198`). The comment
+  removal condition" (`spec/depmag_spec.md:2227`), "which also depends on
+  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2228`). The comment
   presents the boolean as the choice between the shared condition and the
   sole-owned one.
 - Completeness decides the qualified condition. §6.4: "An incomplete result
   keeps its qualified condition (§4.8), however many paths its owner has"
-  (`spec/depmag_spec.md:1784–1785`). With one owner and an incomplete
+  (`spec/depmag_spec.md:1807–1808`). With one owner and an incomplete
   result, the sole-owned shape does not apply. The renderer tests
   completeness first: "case !o.Complete:" (`internal/report/who.go:153` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) comes before "case
@@ -3597,7 +3373,7 @@ What the authority and the code say:
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
 - A sole owner can have several paths. §6.4 names the case in which "it has
   exactly one owner, and that owner has more than one listed path"
-  (`spec/depmag_spec.md:1772–1773`), and ADR-0008's D8 says that a sole
+  (`spec/depmag_spec.md:1795–1796`), and ADR-0008's D8 says that a sole
   owner can have several listed paths while the boolean is false. "The
   single path" assumes one.
 
@@ -3653,8 +3429,8 @@ What the flag does. On the screen each owner's list of every path takes the
 place of its shortest-path block, and the list includes the shortest path.
 §6.4: "On the screen, with the flag, each owner lists every path, each in the
 form above, one after another, where without the flag it shows its one
-shortest" (`spec/depmag_spec.md:1751–1752`). §8.4 says each owner's
-`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2389`).
+shortest" (`spec/depmag_spec.md:1774–1775`). §8.4 says each owner's
+`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2419`).
 The renderer swaps the heading and the list
 (`internal/report/who.go:77–79` (`if opt.AllPaths {`) at
 `cd5180078164e9e8c1763117fb818bab292ba8e3`). The document keeps
@@ -3683,7 +3459,7 @@ one" (`internal/report/allpaths.go:25–26` at
 What is accurate. The behaviour is §6.4's. `expectedScreen` and
 `TestWhoAllPathsLayoutIsTheSpecsExample` (`cmd/depmag`) pin the replacement.
 The flag's help text uses §6.1's wording, "every path per owner, not only one
-shortest" (`spec/depmag_spec.md:1431`), and so does the README since
+shortest" (`spec/depmag_spec.md:1454`), and so does the README since
 `cd51800` corrected it. The help text is `cmd/depmag/main.go:112` at
 `cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
 one shortest"; the README's is `README.md:9` at
@@ -3799,6 +3575,369 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 here.
 
 ## Fixed
+
+### D70 — An explicit configuration inside the analysis root that DepMag cannot accept is named by its file name, not its locator
+
+Filed as N5 in the owner's decisions of 2026-12-19. Four messages of
+`explicitCandidate` named an explicit configuration by the file name typed
+after `--config` wherever it was: a missing file, a stat that fails, a
+directory, and a resolution that fails, each formatted from
+`filepath.Base(opt.Explicit)` (`internal/ownership/config.go:215–226` at
+`d08e629`). §4.6 names a configuration by locator, and an explicit
+configuration's locator inside the analysis root is
+`--config:<relative path>`; the file-name form is for a file outside it that
+DepMag has not read or cannot read.
+
+Measured at `d08e629`: with `--config ./nope.json`, a missing file inside
+the analysis root, `TestTheCacheStopsPlaceAmongTheErrors` and
+`TestAnyListedPackageOutsideItsModuleStopsEveryCommand` (`cmd/depmag`)
+asserted `depmag: --config nope.json: no such file`.
+
+**Fixed,** on the owner's decisions of 2026-12-19, by `4b864fa`
+(`4b864fabe7854d941e23d6bb5e6d8cfbdb1c32bd`), `776a7bc` (`776a7bc5d8b8ab8103a6c4d2f6023e27f590998d`) and `9249d87` (`9249d87f3e4bcbe8c9903c29f30d6fdef36e2011`), and by the
+commit that applies this text, which states the rule below the locator block
+of §4.6 and in an amendment section at the end of ADR-0001. The rule, as of
+`9249d87`: where the full path given to `--config` resolves, inside or
+outside the analysis root is judged, and the file named, by where it
+resolves, as `describe` does. Where it does not fully resolve, it is judged
+and named by the argument as typed and cleaned; a relative argument is joined
+to the directory the analysis root resolves to. That path is inside when it
+lies under the analysis root as given or under the directory that root
+resolves to, and is named relative to the one it lies under; a path under
+both spellings is named relative to the directory the analysis root resolves
+to. Under neither it is outside, whatever other spelling would reach the
+analysis root, and is named by the file name typed. Outside the analysis root
+the four messages are unchanged. The two `cmd/depmag` tests above now assert
+`depmag: --config:nope.json: no such file`.
+
+History, superseded by the rule above:
+
+- `4b864fa` judged a path that does not fully resolve against the directory
+  the analysis root resolves to only, so a missing file typed absolutely
+  through a symlinked spelling of the root was named by its file name;
+- `776a7bc`, on the owner's ruling on finding F1 of the code review of
+  `4b864fa`, also judged it against the analysis root as given;
+- `9249d87`, on the owner's ruling on finding N1 of the re-review of
+  `776a7bc`, changed no behaviour: it stated which directory a relative
+  argument is joined to and which spelling names a path under both, in the
+  code's comments and in this text.
+
+Pinned by `TestAnExplicitConfigurationThatCannotBeAcceptedIsNamedByItsLocator`
+(`internal/ownership/config_test.go`): each of the four messages inside the
+analysis root and outside it; a `../` path that returns into the root and one
+that leaves it; a link inside the root to a directory outside it, which
+resolves and keeps the file-name form; a missing file under that link, which
+does not fully resolve and takes `--config:link/missing.json`; an absolute
+path; the resolution failure, made deterministic by replacing the
+resolution, since a dangling link fails at the stat; a missing file and a
+failed resolution typed through the root as given, which take the relative
+path; a missing file typed through a third spelling of the root, which takes
+the file name; and, from a root given through a link elsewhere, a relative
+`../` argument that lands under neither spelling, which takes the file name,
+and one that lands in the directory the root resolves to, which takes the
+relative path.
+
+Measured with `d08e629`'s `config.go` under the test at `9249d87`, changed
+only to make the resolution replaceable (a package variable
+`evalSymlinks = filepath.EvalSymlinks`, called in place of the one
+`filepath.EvalSymlinks(p)` in `explicitCandidate`): the test fails, with 11
+of its 19 subtests failing on 11 assertions, every one getting the file-name
+form where the relative path is wanted. They are the five table rows inside
+the root (missing; missing in a directory; a directory; a `../` path that
+returns; missing under the link), the absolute missing file inside, the
+missing file and the failed resolution through the root as given, the
+relative `../` argument that lands in the directory the root resolves to
+(the second assertion of its subtest; the first, which takes the file name,
+passes), the stat failure inside, and the resolution failure inside. The 8
+others pass: the outside forms, the `../` path that leaves, the link to a
+directory outside, and the third spelling. The two `cmd/depmag` tests fail
+too.
+
+### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
+
+§7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
+between roots" (`spec/depmag_spec.md:1840`). The `surface` table also shows
+`AFF` per root, and `AFF` sets overlap too. The legend beneath it says "do not
+sum REACH or SHARED down the columns" and nothing about `AFF`, so a reader is
+free to sum a column that overlaps.
+
+**Measured** at `14097d1` with a binary built from it, in
+`internal/collect/testdata/xgroup`:
+
+```text
+$ depmag surface ./...
+DIRECT ROOT         REACH   LOST  SHARED   AFF  FULL
+corp.example/c          3      3       0     3     2
+golang.org/x/text       1      1       0     1     0
+  Rows overlap across roots; do not sum REACH or SHARED down the columns.
+```
+
+`depmag impact ./... corp.example/c` and `depmag impact ./...
+golang.org/x/text` both list `golang.org/x/text` with `LOST 1`, so it is
+affected under both roots: the `AFF` column sums to 4 over 3 distinct
+affected modules.
+
+`FULL` is not shown to overlap. That it cannot is an inference from §3.4's
+pairwise-disjoint `LOST` sets, not a measurement.
+
+A specification gap, not an implementation defect: the screen follows §7.2
+as written. Filed from §13.1 step 15, where the brief first gave §7.2 as a
+ground for not splitting the `AFF`/`FULL` cells; that ground is withdrawn,
+and the exclusion stands on the cells not being standalone counts
+(`docs/implementation/MILESTONE-0010.md`).
+
+**Fixed by two commits,** on the owner's decision of 2026-12-19:
+
+- `4b864fa` (`4b864fabe7854d941e23d6bb5e6d8cfbdb1c32bd`): both overlap statements under the `surface` table
+  name `AFF`: "do not sum REACH, SHARED or AFF down the columns", and on the
+  split table "do not sum REACH, RETAINED or AFF down the columns" (`table`,
+  `internal/report/surface.go`). `FULL` is not named. The recorded screens
+  A1 and B1 of `heuristiccues` carry the new statement, and their README
+  says so;
+- the commit that applies this text, which states in §7.2, apart from its
+  statement about summing package sets, that `AFF` counts modules and that
+  one module can count toward several roots' `AFF`, and puts the new
+  statement in §6.2's example.
+
+Pinned by `TestOverlapIsStatedWhereverReachOrSharedIsShown`
+(`internal/report/render_test.go`), which now compares the whole statement
+on both table shapes; by `TestAFFOverlapsAcrossRoots` (same file), which
+requires a `surface` screen of the fixture matrix to count one module toward
+two roots' `AFF`; and by A1 and B1 of
+`TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`. Measured with
+`d08e629`'s `surface.go`: the first and the last fail, and
+`TestAFFOverlapsAcrossRoots` passes, since it reads the sets, not the screen.
+
+### D19 — the non-external `who` answer calls a `local` subject "not third-party code"
+
+`who`'s answer for a reachable non-external subject heads a block "Reachable,
+and not third-party code" (`internal/report/who.go:258` at `d08e629`) and states "This
+subject is not third-party code, so that question is not about it" (`:265–266`).
+
+§6.4 specifies what that answer says, and the phrase the screen prints is not
+it. As applied, the answer "states that the subject is reachable, says what it
+is, and says that `who` answers which third-party dependencies keep something
+reachable, which is not a question about this subject"
+(`spec/depmag_spec.md:1616–1618`). It places the subject outside the question,
+not outside third-party code, and it is the stronger evidence here: it
+specifies this very screen, where §2.3 and §4.3 specify the class.
+
+For a first-party package or module and for a standard-library package the
+screen's stronger claim holds anyway. For a `local` one it is not established:
+§2.3 defines the class as
+"resolves to a directory; ownership not established"
+(`spec/depmag_spec.md:246`); §4.3's classification table gives the basis for a
+`replace` into a directory inside the analysis root as "may be own code, may be
+a vendored fork" (`:660`), and §4.2 says of that case "This is a fork of
+external code living inside the analysis root" (`:651`); and §11 carries a row
+for a local replace to a vendored fork (`:2874`). The specification licenses
+"outside the third-party surface" — `local` does not contribute to it
+(`:249`) — and not the stronger claim.
+
+**Measured** with a binary built from `b997118`, in
+`internal/collect/testdata/localboundary/app`:
+
+```text
+$ depmag who --module ./cmd/app example.com/lb/tools
+…
+Reachable, and not third-party code
+  Yes, example.com/lb/tools is reachable from ./cmd/app: it is a module of
+  this target's graph, classified `local`.
+
+Not a question about this subject
+  … This subject is not third-party code, so that question is not about it. …
+exit 0
+```
+
+The class line beneath the heading is right; the heading and the sentence
+overclaim. `mixedlocal`'s answer, whose `local` reading is one of two, carries
+the same sentence.
+
+**A second site, on another screen.** The ambiguous-name screen prints "The
+%s reading is %s, not third-party code, so the question `who` answers is not
+about it" (`not third-party code, so the question`,
+`internal/report/who.go:195–197` at `d08e629`), which makes the same claim of a
+`local` reading. Measured with a binary built from `e9d1906`, run in
+`internal/collect/testdata/mixedexternal/app` — from the fixture root
+`./cmd/app` matches no package and the exit-2 message is a different one —
+`who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
+not third-party code, …" and exits 2. It is pinned
+verbatim at `cmd/depmag/printed_test.go:317` (`The module reading is`), and
+rewording it fails
+`TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
+Both sites are in scope here: one defect, two places that say it.
+
+**What a repair costs, measured at `1188f29`** by rewording each piece and
+running `go test -count=1 ./...`. The sentence and the heading are pinned
+separately, and this candidate added the heading's pins:
+
+- The **sentence** (`This subject is not third-party code`,
+  `internal/report/who.go:265–266` at `d08e629`) is asserted at four sites —
+  `This subject is not third-party code` (`cmd/depmag/main_test.go:567` at
+  `d08e629` and `:637`, `cmd/depmag/printed_test.go:424` at `d08e629` and
+  `internal/report/who_test.go:163` at `d08e629`) —
+  and rewording it fails five test functions, since the last site is in the
+  shared helper `checkNotThirdParty`, which two functions call.
+- The **heading** (`Reachable, and not third-party code`,
+  `internal/report/who.go:258` at `d08e629`) is asserted at two sites, the
+  heading-membership lists added at `32ccf8e`:
+  `Reachable, and not third-party code` (`cmd/depmag/main_test.go:751–752` at
+  `d08e629` and `internal/report/who_test.go:198–199` at `d08e629`). Rewording it fails three test
+  functions, all of them already in the five. `git grep "Reachable, and not
+  third-party code" b997118 -- '*_test.go'` has no matches, so before this
+  batch the heading half of this defect was unpinned; this round raised the
+  repair's cost.
+- The second site adds one more, `cmd/depmag/printed_test.go:317`
+  (`The module reading is`), and one
+  more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
+  five. **Seven sites in six test functions** for the defect as a whole, at
+  `1188f29`.
+- The repair is not string-for-string either: `checkNotThirdParty` asserts the
+  same sentence for `local`, first-party and standard-library subjects (`This
+  subject is not third-party code`, `internal/report/who_test.go:160–166` at
+  `d08e629`), as does the table at `cmd/depmag/main_test.go:564–568` at
+  `d08e629` (`This subject is not third-party code`), so a repair that says something different for a `local`
+  subject needs a per-subject expected string and a helper-signature change.
+
+**Re-measured at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`.** The
+definition, stated so that a later measurement can reproduce it:
+
+- An *assertion site* is a line of a `*_test.go` file, at the commit
+  measured, that holds one of three template strings, each found with
+  `git grep -nF '<string>' <commit> -- '*_test.go'`: the sentence,
+  `This subject is not third-party code`; the heading,
+  `Reachable, and not third-party code`; and the ambiguous-name screen's
+  template, for any reading and class,
+  `not third-party code, so the question`.
+- For this inventory, an *affected test function* is one that fails when
+  a template is reworded alone in `internal/report/who.go`, excluding the
+  documentation citation check — which fails only because this record
+  quotes the wording. The rewording is made on a `git archive` of the
+  commit, and `go test -count=1 ./...` is run there.
+- For this inventory, a *golden expectation file* is a committed CLI output
+  expectation read by `TestWhoDefaultOutputMatchesTheBaseline` that detects
+  the same rewording. Documentation records quoting the wording are not
+  golden expectation files.
+
+Membership at that commit:
+
+- **Nine assertion sites.** The sentence at
+  `cmd/depmag/main_test.go:567` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`This subject is not third-party code`), `:637` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`This subject is not third-party code`),
+  `cmd/depmag/printed_test.go:424` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`This subject is not third-party code`) and
+  `internal/report/who_test.go:163` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`This subject is not third-party code`). The heading at
+  `cmd/depmag/main_test.go:752` at `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`Reachable, and not third-party code`),
+  `internal/report/who_test.go:199` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`Reachable, and not third-party code`) and, added at `a86708d`,
+  `cmd/depmag/impactredirect_test.go:170` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`Reachable, and not third-party code`). The template at
+  `cmd/depmag/printed_test.go:317` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`The module reading is`), a `local` reading, and
+  `cmd/depmag/printed_test.go:354` at
+  `1b743d383ff428942a68ee02d776feb3dd4d5fbe`
+  (`The package reading is`), a first-party reading. The second template
+  line was already present at `1188f29`; the inventory above counted only
+  the `local` reading's line.
+- **Seven test functions reach those sites**:
+  `TestWhoAnswersANonExternalSubjectEndToEnd`,
+  `TestWhoAnswersANonExternalSubjectARootPathReaches`,
+  `TestWhoAnswersAnAmbiguousNonExternalNameDirectly`,
+  `TestWhoAnswersANonExternalSubjectWithoutANumber`,
+  `TestWhoNonExternalAnswerHasNoNumberUnderTestsOnlyOrAssertions`,
+  `TestWhoMixedClassNamesThroughRun` and
+  `TestImpactRedirectsAReachableNonExternalModule`. The sites in
+  `checkNotThirdParty` and in the two heading lists are reached through the
+  functions that call or read them.
+- **Two golden expectation files**,
+  `cmd/depmag/testdata/whobaseline/14.text.stdout` and `16.text.stdout`.
+  Each holds the sentence and the heading, not the template. Both are read
+  by `TestWhoDefaultOutputMatchesTheBaseline` (`cmd/depmag`), which was
+  added at `7032934`, after the measurement above, and holds no assertion
+  site.
+
+Rewording, measured by this records task: the sentence fails the first five
+functions listed and `TestWhoDefaultOutputMatchesTheBaseline`; the heading
+fails the second, fourth and fifth,
+`TestImpactRedirectsAReachableNonExternalModule` and
+`TestWhoDefaultOutputMatchesTheBaseline`; and the template fails
+`TestWhoMixedClassNamesThroughRun`, in its `mixedexternal` and `mixedclass`
+subtests. So the affected test functions are the seven and, through the
+golden files, `TestWhoDefaultOutputMatchesTheBaseline`.
+
+**Origin.** Not inherited: `git log -L` puts both lines at `8d5506a`, this
+candidate's own commit, where the exit-0 answer was built. The ruling that
+filed this entry recorded it as predating the candidate; the measurement says
+otherwise, and the entry records what was measured.
+
+**Filed, not fixed — settled by the owner, and not to be revisited in this
+candidate.** Three reasons, recorded so the posture is not reopened:
+
+- the defect predates this candidate's work on the batch: the answer and its
+  wording shipped at `8d5506a`, before the drafts that describe it;
+- the replacement wording is a semantic choice, not a correction. §2.3 says a
+  `local` module's ownership is "not established"
+  (`spec/depmag_spec.md:246`) and §11 carries a row for a vendored fork
+  (`:2874`), so what the screen should say about such a subject needs its own
+  drafting and review — the same shape as D18;
+- this batch exists because the specification does not yet carry the
+  behaviour. Changing shipped, user-visible text ahead of the specification
+  inverts that order.
+
+It does not block D6, O4, O7 or §13.1 steps 15–17. The site totals measured
+at `1188f29` — seven sites in six test functions, across the two screens —
+stood as the reviews confirmed them. What a later repair has to move is the
+re-measured set above: at `1b743d3`, nine assertion sites, reached by seven
+test functions, and the two golden expectation files.
+
+**Fixed by two commits,** on the owner's decisions of 2026-12-19, option A:
+
+- `4b864fa` (`4b864fabe7854d941e23d6bb5e6d8cfbdb1c32bd`): where `who` describes a `local` subject or a `local`
+  reading, it no longer calls it "not third-party code". On the
+  non-external answer for a subject with a `local` reading, the heading reads
+  "Reachable, and not external", the sentence "This subject is not external,
+  so that question is not about it.", and the sentence after it is the
+  owner's, "`who` reports direct-root owners only for subjects in the
+  target's external surface.", which does not say whether the owner set is
+  undefined or empty: PENDING-DECISIONS O7 stays open. On the ambiguous-name
+  screen whose reading that is not external is `local`, the first sentence ends
+  "only one reading is external." and the explanation says that the
+  reading's ownership is not established; that reading's class and the
+  suggested command are as they were. Screens with no `local` reading,
+  every document and every exit status are unchanged. The recorded A3, B3
+  and `whobaseline/14.text.stdout` carry the new wording, and their READMEs
+  say which lines changed;
+- the commit that applies this text, which appends to ADR-0007 and ADR-0008
+  an exception to C6 and S12 scoped to that wording, and to ADR-0009 and
+  ADR-0010 notes where their statements about the recorded files no longer
+  hold.
+
+Pinned by `checkNotThirdParty` (`internal/report/who_test.go`) and
+`checkWhoNonExternalWording` (`cmd/depmag/main_test.go`), which require the
+`local` wording on a screen with a `local` reading and the third-party
+heading and sentence, word for word, on every other; by
+`TestWhoMixedClassNamesThroughRun`, whose `mixedexternal` subtest requires
+the ambiguous-name screen's `local` wording and whose `mixedclass` subtest
+the first-party one; by `TestImpactRedirectsAReachableNonExternalModule`; by
+A3, B3 and B4 of `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`; and
+by case 14 of `TestWhoDefaultOutputMatchesTheBaseline`. Measured with
+`d08e629`'s `who.go`: `TestWhoAnswersANonExternalSubjectWithoutANumber`,
+the `local` subtests of `TestWhoAnswersANonExternalSubjectEndToEnd`,
+`TestWhoAnswersAnAmbiguousNonExternalNameDirectly` and
+`TestImpactRedirectsAReachableNonExternalModule`,
+`TestWhoAnswersANonExternalSubjectARootPathReaches`, the `mixedexternal` and
+`mixedlocal` subtests of `TestWhoMixedClassNamesThroughRun`, A3, B3 and case
+14 fail; the first-party and standard-library subtests, `mixedclass` and B4
+pass.
 
 ### D29 — The `--config` locator outside the analysis root hashes the path, not the file
 
@@ -4764,7 +4903,7 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   second carried its own gate, "until §6.1 lands", which had passed; all three
   quotations are of the row text before `47610fe`. That commit gave both
   invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2916`, `:2919`). Neither is on the gap list as
+  (`spec/depmag_spec.md:2946`, `:2949`). Neither is on the gap list as
   unmappable as written. The file-argument row stays on it, its remaining
   shortfall in the registry's gap reason; gap batch 3 registered the
   stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
@@ -4774,7 +4913,7 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
   permitted to miss these", and stage 2 must refuse each as a reserved name
-  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2908`).
+  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2938`).
   Measured at `aeec316` by a probe calling
   `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
   names, because `cleanPattern` rewrites backslashes before it cleans. The
@@ -4793,15 +4932,15 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   before that commit, but a `local` module was never on that surface. The
   invariant the owner reads for it is the one the local-promotion
   quantification row states, "the external surface is unchanged"
-  (`spec/depmag_spec.md:2897`). That commit replaced the clause with it and
+  (`spec/depmag_spec.md:2927`). That commit replaced the clause with it and
   kept "assertion recorded": the row's last cell reads "the external surface
-  is unchanged; assertion recorded" (`spec/depmag_spec.md:2848`).
+  is unchanged; assertion recorded" (`spec/depmag_spec.md:2878`).
 - **Observations: two keys over one row. Both keys stay, by the owner's
   ruling.** In §11, the versioned-module
-  assertion rows at `spec/depmag_spec.md:2824` and `:2850` are the same
+  assertion rows at `spec/depmag_spec.md:2854` and `:2880` are the same
   semantic row, reached from the ownership-assertion cluster and the
   configuration cluster; the local-promotion rows at
-  `spec/depmag_spec.md:2848` and `:2897` are two keys over one fixture. One
+  `spec/depmag_spec.md:2878` and `:2927` are two keys over one fixture. One
   test may register both keys of each pair. The owner's ruling, relayed from
   the owner's brief of 2026-11-12: both rows of each pair stay, none merged or
   removed, and each key stays registered on its existing tests, so no first
@@ -4817,7 +4956,7 @@ reported as a **warning** rather than a hard incompatibility, because most
 minor upgrades do not change reachability — but it is never silently
 ignored" (`spec/depmag_spec.md:225–227`), and §8.4 restates it for
 `effective_context`, "where a toolchain difference is a warning, never
-silently ignored but not a hard incompatibility" (`:2252–2254`). That
+silently ignored but not a hard incompatibility" (`:2282–2284`). That
 sentence describes behaviour the tool does not have. DepMag produces one
 result and compares it with nothing, so no difference between two results'
 toolchains is ever seen and no warning is issued; the one toolchain
@@ -4832,8 +4971,8 @@ results"; that leaves the rule in place and does not reach the sentence's
 own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3481`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3478`), so the warning waits
+diffing" (`spec/depmag_spec.md:3511`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3508`), so the warning waits
 on a decision §15 has deferred. Found while closing §11's two comparability
 rows, which the owner's `3a00f9a` reworded to what each result owes for the
 same reason; neither row cites this sentence now, and what each result
@@ -5439,11 +5578,11 @@ directory; a pattern that is not a filesystem path passes through unchanged.
 - **Whether relative patterns are re-based at all.** This defect stands on
   §9.4's rule that machine-local absolute paths "must be stripped or normalized
   at the collection boundary and must never reach canonical output"
-  (`spec/depmag_spec.md:2616`). A pattern such as `../sibling/...` carries
+  (`spec/depmag_spec.md:2646`). A pattern such as `../sibling/...` carries
   nothing machine-local, so re-basing it is a separate question. The reason to
   re-base it is that `target` is part of a result's identity and a join between
   documents "needs their identities equal field for field"
-  (`spec/depmag_spec.md:2248-2250`): measured at `221c48d`, the same analysis
+  (`spec/depmag_spec.md:2278-2280`): measured at `221c48d`, the same analysis
   run from two member directories produces byte-identical output except the
   target line. Read strictly, §2.1's canonical form is "the canonical form the
   toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
@@ -5496,7 +5635,7 @@ since the apply that followed; before that apply §9.4 listed the spelling as
 its second open question, and this entry recorded the ruling as
 conversational. The root itself renders as `.`, because `./` cleans to `.` — the
 §11 row, "`./` yields `Match=["."]` with the prefix dropped"
-(`spec/depmag_spec.md:2917`). Relative and import-path patterns pass through
+(`spec/depmag_spec.md:2947`). Relative and import-path patterns pass through
 unchanged. Measured at `74d42d9` with a binary built from it: from the
 repository root, `depmag surface <abs>/internal/model` prints
 `./internal/model` under `Target`, exit 0; on
@@ -5659,7 +5798,7 @@ example.com/app                                        (exit 0)
 naming D25 called this "a live §9.4 violation". It is live and it is measured,
 but §9.4 is not the authority: that section governs canonical output — "These
 must be stripped or normalized at the collection boundary and must never reach
-canonical output" (`spec/depmag_spec.md:2616`) — and whether its clause that
+canonical output" (`spec/depmag_spec.md:2646`) — and whether its clause that
 the path of a `replace` target outside the analysis root "appears only in
 diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`) permits a path in a diagnostic or
 only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
@@ -5957,11 +6096,11 @@ receive a refusal. Neither record is kept, and `PackageID`, the graph, the
 JSON and the schema are unchanged. The refusal is implementation-only work.
 Its direct authority is §16 principle 26, "Graph-affecting inputs that
 disagree are rejected, never resolved by a silent precedence rule"
-(`spec/depmag_spec.md:3555-3556`), which is what keeping the later record
+(`spec/depmag_spec.md:3585-3586`), which is what keeping the later record
 was; principle 7, "When ownership is uncertain, never resolve it in the
-direction that hides code" (`:3511`), and principle 33, "Unknown is
-preferable to a misleading value" (`:3576`), point the same way. §9's "A
-failed load is not analysed" (`:2433`) does not prescribe it: that rule is
+direction that hides code" (`:3541`), and principle 33, "Unknown is
+preferable to a misleading value" (`:3606`), point the same way. §9's "A
+failed load is not analysed" (`:2463`) does not prescribe it: that rule is
 about a `go list` that exits non-zero, and a collision exits 0, so §9
 supports the refusal only through its reason, that under-reported
 third-party surface is a defect.
@@ -6875,7 +7014,7 @@ on it.
 owner before this repair, and relayed from that reviewer's interpretation
 of 2026-10-25, not an owner ruling: "DepMag does not reimplement module
 resolution, build-tag evaluation, vendor selection, or workspace semantics"
-(`spec/depmag_spec.md:2419`) names the engines that resolve the graph, which
+(`spec/depmag_spec.md:2449`) names the engines that resolve the graph, which
 stay with the Go command, while §9.3's "vendor context detected ->
 -mod=vendor" and §2.2.1's "vendor detection versus `-mod`" assign the mode
 DepMag passes, and records, to DepMag; the three came in one commit,
@@ -8490,13 +8629,13 @@ registered both at `321da48`.
 §11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
 "the mixed forms succeed today", a quotation of the row text before
-`47610fe`, which removed the clause (`spec/depmag_spec.md:2912`). §2.1 states
+`47610fe`, which removed the clause (`spec/depmag_spec.md:2942`). §2.1 states
 the rule that clause contradicted: rejection "applies to a rejected spelling
 in any `TARGET` pattern position, not only as the sole pattern"
 (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved names
 in its table, whose list "is normative for reserved names"
 (`spec/depmag_spec.md:105`). The next row, "every rejected spelling in mixed
-position" (`spec/depmag_spec.md:2913`), is derived from that paragraph, not a
+position" (`spec/depmag_spec.md:2943`), is derived from that paragraph, not a
 competing reading: its general phrase governs and its enumeration is
 illustrative.
 
@@ -8506,7 +8645,7 @@ column states what must hold, not what a build once did. Two consequences,
 both the owner's to apply, and both applied by the owner at `47610fe`: the
 `std`/`cmd` row lost its closing clause, and the next row now states that
 "the list illustrates the rule and does not exhaust it"
-(`spec/depmag_spec.md:2913`).
+(`spec/depmag_spec.md:2943`).
 
 **Measured against §2.1.** At `afce3e9`, relayed from the registry's gap
 reason for the row: through `Collect` on `versioned`, `std` and `cmd` each
@@ -8535,7 +8674,7 @@ added or edited here.
 **Fixed at `47610fe`**, moved here from *Open* by the commit after it. The
 owner's specification commit added the row "the same external package imported
 by the target and by a local module the target imports"
-(`spec/depmag_spec.md:2820`), a §3.4 identity guard row. The commit after it
+(`spec/depmag_spec.md:2850`), a §3.4 identity guard row. The commit after it
 put that row on the gap list as partial and raised `gapBudget` from 31 to 32,
 under the cause this entry names below. Gap batch 3 registered it at
 `5da45d5`, on a test that pins the row's screen on `localboundary`; the
@@ -8545,7 +8684,7 @@ registry's reading says what is asserted. The rest of this entry describes
 ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
 `ownership_complete` is true and every `S_X^local` is empty, and §4.8's Rules
 carry it: "when either condition fails the identity is not asserted, and the
-report states which one did" (`spec/depmag_spec.md:1345–1346`). No §11 row
+report states which one did" (`spec/depmag_spec.md:1368–1369`). No §11 row
 carries that invariant, and neither does any of the named fixtures §11.1 to
 §11.4. Measured on 2026-10-01 by `grep -i` for "identity", "S_X", "guard",
 "ownership_complete" and "retained" over §11's lines: it returns sixteen
@@ -8731,7 +8870,7 @@ backstop below stays. Two grounds, the second decisive:
 
 - *The toolchain boundary*, argued from §9's principle and not its text. §9
   says "DepMag does not reimplement module resolution, build-tag evaluation,
-  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2419`);
+  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2449`);
   symlink resolution is not in that list, so this is an argument from what the
   sentence is for. `go list` accepts the spellings it accepts and reports
   `Match` lexically, and `target` takes its canonical form from `Match`, so
@@ -9657,13 +9796,13 @@ that reading's `--package` or `--module` form is offered. When both are
 - The sentence *"The machine-readable result carries the subject, its kind and
   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
   standard-library package has no class: §8 allows exactly three values,
-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1880`), and
+  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1910`), and
   `reach.SubjectError.Class` is left empty for it (`Class`,
   `internal/reach/who.go:70–72`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
-  (`spec/depmag_spec.md:1891`), against §8.1's "One source of truth per fact"
-  (`:2150`) and principle 24 (`:3552`). The machine-readable form is left
+  (`spec/depmag_spec.md:1921`), against §8.1's "One source of truth per fact"
+  (`:2180`) and principle 24 (`:3582`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -9698,25 +9837,25 @@ that reading's `--package` or `--module` form is offered. When both are
   the third-party code surface of a selected build target"
   (`spec/depmag_spec.md:9`); a first-party or `local` module does not
   contribute to that surface (`:249`); and a standard-library package is
-  excluded from every metric over it (`:1362`). So the count is a figure of a
+  excluded from every metric over it (`:1385`). So the count is a figure of a
   surface this subject is outside, and E6 has it absent rather than zero —
   which is how E6 states the other three. The question the user asked is
   still answered; the count is not part of that answer.
   - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
     (`:241`), and a standard-library package belongs to none, as E6's own
-    text says. Without `:1362` the ground would have a hole exactly where O4
+    text says. Without `:1385` the ground would have a hole exactly where O4
     has a case, `dupimport`'s `testing`.
   - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
     not cited: it carries no class, so it would reopen the argument the next
     point closes.
   - An earlier draft derived the count from the per-owner counts, and that is
     withdrawn: §6.4's sole-owned screen prints the count with no per-owner
-    figure (`:1660–1678`), §8.2 declares `DistinctPackages` without reference
-    to owners (`:2193`), and the code counts the subject's reachable packages
+    figure (`:1683–1701`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:2223`), and the code counts the subject's reachable packages
     of any class.
   - That §6.4 labels the figure "Reachable packages", with no third-party
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
-    "Reachable packages" too (`spec/depmag_spec.md:1514`), and that one is
+    "Reachable packages" too (`spec/depmag_spec.md:1537`), and that one is
     `R_X`, external by §3.4's definition (`:458`) — which
     `internal/report/impact.go:152–157` (`Reachable packages is this root's
     REACH`) states where it prints the label.
@@ -9733,7 +9872,7 @@ that reading's `--package` or `--module` form is offered. When both are
     (`spec/depmag_spec.md:660`), and §4.2 says of the same case "This is a
     fork of external code living inside the analysis root" (`:651`); §2.3 calls
     the class "ownership not established" (`:246`), and §11 carries a row for
-    a local replace to a vendored fork (`:2844`). An earlier draft of this
+    a local replace to a vendored fork (`:2874`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
     on lines inside §4.3.1 (`:738–768`), not on §4.3, which spans `:653–717`,
     and it was wrong. The shipped screen overclaims here, which is D19.
@@ -9777,8 +9916,8 @@ and that subject still gets a removal condition, qualified (§4.8). It is what
 an `R_X` can contain. `R_X` is the external packages reached from
 `X`'s entry edges (`spec/depmag_spec.md:458–459`), a restriction §3.4 states
 and justifies (`:465–471`); `owners(p) = { X : p ∈ R_X }` is read off it
-(`:1264`); `ownership_complete` quantifies over reachable external packages
-(`:1266`); and `who` shows one path per owner (`:1688`). An ownerless external
+(`:1287`); `ownership_complete` quantifies over reachable external packages
+(`:1289`); and `who` shows one path per owner (`:1711`). An ownerless external
 subject is one an `R_X` could contain and none does. A first-party, `local` or
 standard-library subject is one no `R_X` can contain, so there are no roots
 over which to state a condition. That distinction is on what an `R_X` can
@@ -9845,7 +9984,7 @@ incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
 either: 1274 never mentions `who`, and it defines the target-wide figure
 (`ownership_complete` is false iff some reachable external package is
 ownerless), while `who` judges completeness per subject (§8.2,
-`spec/depmag_spec.md:2201`, "no unowned path reaches the subject"). The two
+`spec/depmag_spec.md:2231`, "no unowned path reaches the subject"). The two
 differ on a real graph, measured with a binary built from `a3ef2d5` on
 `whoincomplete/app`: `surface ./...`
 prints "Ownership attribution / complete", and `who ./... corp.example/y`
@@ -9859,7 +9998,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
 Fixture semantics are part of the specification (§11,
-`spec/depmag_spec.md:2805`), so a row that contradicts E6 puts the matrix and
+`spec/depmag_spec.md:2835`), so a row that contradicts E6 puts the matrix and
 §6.4 out of step.
 
 Current (line 2328):
@@ -9951,20 +10090,20 @@ first-party package reading and a `local` module reading) and `dupimport`
   on a root's path satisfies the broader wording and misses the case: what
   makes this one sharp is a subject whose class leaves its ownership open
   while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2818`, "local module downstream of a direct root", on
+  `spec/depmag_spec.md:2848`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2859` and `:2860` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2889` and `:2890` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2858` is on
+  `spec/depmag_spec.md:2888` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2857`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2887`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2834`, `:2835`), because the case is not buildable
+  (`spec/depmag_spec.md:2864`, `:2865`), because the case is not buildable
   without them: measured at `e9d1906` in `dupimport`,
   `who ./cmd/app testing` exits 2 — the runtime load does not reach
   `testing` — while `who --tests=include ./cmd/app testing` and
@@ -9973,7 +10112,7 @@ first-party package reading and a `local` module reading) and `dupimport`
 - The rows say "outside the third-party surface" rather than "not third-party
   code", for the reason E6's `local` bound gives above. For the
   standard-library row that licenses less than the screen delivers: §5.1
-  (`spec/depmag_spec.md:1362`) does support the stronger claim there, and the
+  (`spec/depmag_spec.md:1385`) does support the stronger claim there, and the
   screen makes it.
   The uniform phrase is kept so that one row does not appear to license, for
   `local`, what only the standard-library case earns; the screen's own
@@ -9985,7 +10124,7 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=343 && NR<=369 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2868–2881`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2898–2911`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#` (`single
@@ -9993,7 +10132,7 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   (`config outside the analysis root → origin and digest recorded`), a
   configuration outside that root. `:#` (`--config outside the analysis
   root`) is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2881` is the verbatim row for that one, not for either of
+  `spec/depmag_spec.md:2911` is the verbatim row for that one, not for either of
   these;
 - four bullets collapse into one row:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`
@@ -10001,14 +10140,14 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   the four discovered-`.depmag.json` error cases — unreadable, a
   directory, invalid JSON, a malformed pattern — with
   `:#` (`missing / unreadable / malformed JSON`), the `--config` error
-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2877`
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2907`
   together, and gives the `--config` bullet its own row,
-  `spec/depmag_spec.md:2876`;
+  `spec/depmag_spec.md:2906`;
 - two more collapse into one: `equal to the single discovered candidate`
   (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) and
   `resolving to the discovered candidate` (`:#`), both about `--config`
   naming the discovered candidate, are §11's
-  `spec/depmag_spec.md:2873`, whose outcome column merges them as "accepted;
+  `spec/depmag_spec.md:2903`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
@@ -10034,7 +10173,7 @@ instances of one test:
   function, and the cases beside it are unguarded — N1 below is one, and the
   screen shapes that pass are another. A row is what stops that from being
   one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2818`, "local module downstream of a
+  same fixture at `spec/depmag_spec.md:2848`, "local module downstream of a
   direct root", about attribution completeness rather than about what `who`
   answers for such a subject.
 - **Row 2, a name whose two readings are both non-external and differ in
@@ -10239,7 +10378,7 @@ deleted, E6 describes no machine-readable form at all. The no-number
 guarantee still reaches one. E6's sentence *"It reports no owners, no package
 count and no removal condition, and no zero or empty list in their place"* is
 not specific to the screen, and §8.3 requires that "JSON exposes the same
-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2215`).
+semantic objects the text reporter consumes" (`spec/depmag_spec.md:2245`).
 So a JSON form of the answer, whatever step 16 decides, carries no owner,
 count or removal-condition field, zero or empty. The form is undecided (O4);
 the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
@@ -10376,7 +10515,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `docs/decisions/PENDING-DECISIONS.md:#`, the clause itself at 182–183),
   and is not restated here. What is open is narrower: whether exit 2 fits a
   well-formed question, since §6.1 defines 2 as "analysis or configuration
-  error" (`spec/depmag_spec.md:1441`), the argument that reversed O4. It arrived
+  error" (`spec/depmag_spec.md:1464`), the argument that reversed O4. It arrived
   in `795ec79` and `mixedclass` tests it, so it is a design question, not a
   missing test. It may deserve its own pending decision; none is opened here.
   The drafts do not leave it open at no cost: E6's rule-3 paragraph and E10's
@@ -10875,7 +11014,7 @@ against had no row.**
 
 Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
 [a.test]` carrying `Match` with `DepOnly=true`
-(`spec/depmag_spec.md:2444–2448`), while §11's seed row required that node not
+(`spec/depmag_spec.md:2474–2478`), while §11's seed row required that node not
 to seed.
 
 Both were true, because they are measured under different targets.
@@ -10898,13 +11037,13 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
 [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
 which §9 does not name, is pinned under both targets by `Match` value by
 `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
-§11 now carries one row per target (`spec/depmag_spec.md:2903–2904`).
+§11 now carries one row per target (`spec/depmag_spec.md:2933–2934`).
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
 exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:#`,
 "The two rules stand or fall together"). §8 now
-names the exclusion directly (`spec/depmag_spec.md:1971–1974`).
+names the exclusion directly (`spec/depmag_spec.md:2001–2004`).
 
 **3. The zero-match configuration row said *rejected*,** against §4.6, which
 lists "a pattern matching no module in this target's graph"
@@ -10912,10 +11051,10 @@ lists "a pattern matching no module in this target's graph"
 implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
 `internal/ownership/classify.go:274`), pinned at
 `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
-so (`spec/depmag_spec.md:2851`).
+so (`spec/depmag_spec.md:2881`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
-removes nothing from `F0`" (`spec/depmag_spec.md:1973`) is inherited from
+removes nothing from `F0`" (`spec/depmag_spec.md:2003`) is inherited from
 ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
 observable follows on this fixture.
 ### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
@@ -11022,7 +11161,7 @@ test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
 `-e`: it is the §4.1-safe direction, it states what is already true rather than
 changing behaviour, and it is reversible with evidence if the §14 corpus shows
 a meaningful fraction of repositories cannot be analysed at all. §9 now carries
-that rule (`spec/depmag_spec.md:2433`).
+that rule (`spec/depmag_spec.md:2463`).
 
 **Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
 seven further shapes built from patterns the existing fixtures use — a
@@ -11112,9 +11251,9 @@ so it is inside both; only the prefix test says otherwise.
 The effect is conservative — a path is withheld, never leaked — which is why
 it survived: §9.4 requires that "These must be stripped or normalized at the
 collection boundary and must never reach canonical output"
-(`spec/depmag_spec.md:2616`), and withholding one satisfies that. What it
+(`spec/depmag_spec.md:2646`), and withholding one satisfies that. What it
 breaks is the other direction: "A `replace` target inside the analysis root
-(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2629`,
+(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2659`,
 §9.4). A directory named `..cache` inside the analysis root falls under that
 sentence, so it requires a path for it, and it gets none.
 
@@ -11164,12 +11303,12 @@ renders replacement paths against it
 reword, measured with
 `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
 §4.2 at `spec/depmag_spec.md:651`; §4.3 at `:660`, `:661` and `:681`; §4.5 at
-`:832`; §9.4 at `:2629`; and §11 at `:2843` and `:2845`.
+`:832`; §9.4 at `:2659`; and §11 at `:2873` and `:2875`.
 
 Two corrections to this entry's earlier survey, which said "five further places"
 and named line 1747. That line is **not** a site: in §8 it reads "the
 inside/outside distinction is a display concern (§9.4) and"
-(`spec/depmag_spec.md:1896`), deferring by reference, so it needs no edit. And
+(`spec/depmag_spec.md:1926`), deferring by reference, so it needs no edit. And
 §4.5's scaffolding heuristic, which may "propose" a classification and never
 apply one (`spec/depmag_spec.md:794` at `c16e691`), **is** one and was missed. Beyond the
 specification the wording also sat in ADR-0001's fixture list, reworded by

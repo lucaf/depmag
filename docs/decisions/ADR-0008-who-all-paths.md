@@ -1789,3 +1789,26 @@ rebased.
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
+
+## Exception — the non-external answer for a `local` subject or reading
+
+Added by the commit that applies the owner's decisions of 2026-12-19 on
+DEFECTS.md D19, option A. S12 is excepted, and with it its restatements
+under *Consequences* and *Compatibility / migration*, for the corrected
+`local` wording and nothing else: where `who` answers a subject that is `local`, or one of whose two readings
+is `local`, the heading reads "Reachable, and not external"; the sentence
+reads "This subject is not external, so that question is not about it.";
+and the sentence after it reads "`who` reports direct-root owners only for
+subjects in the target's external surface." in place of the one that said
+direct-root ownership is defined only for third-party code. On the
+ambiguous-name screen whose reading that is not external is `local`, the
+first sentence ends "only one reading is external." and the explanation says
+that the reading's ownership is not established. That reading's class and
+the suggested command are as they were. Every
+other default screen and document is as S12 states.
+
+AC7 says `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected
+files untouched. That no longer holds of `14.text.stdout`, the text answer
+for a `local` subject, whose changed lines were edited on these decisions.
+It holds of the other 35 expected files, among them those of the sole-owner
+cases AC7 concerns.

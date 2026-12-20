@@ -1128,3 +1128,17 @@ of principle 9; D25's annotation; and the meaning of "their evidence".
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
+
+## Note — the recorded outputs after the owner's decisions of 2026-12-19 on D23 and D19
+
+Added by the commit that applies the owner's decisions of 2026-12-19 on
+DEFECTS.md D23 and D19. *Required fixtures*, under *What the executable
+coverage establishes*, records that the recorded files stay a baseline of
+current behaviour, D19 included, and that repairing D19 updates the affected
+recorded files. It has: A3 and B3, whose subjects are
+`local`, now carry the wording that decision chose. A1 and B1 changed too,
+on D23, which this record does not mention: their table's overlap statement
+names `AFF`. A4, B4, C1 and the documents A2, B2 and C2 are unchanged. The
+fixture's README states which lines changed. The `who` baseline's case 14,
+which this record names as a `local` subject's answer, was edited on D19
+likewise; the comparison is otherwise as described.
