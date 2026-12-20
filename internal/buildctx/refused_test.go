@@ -139,6 +139,7 @@ func TestTheRefusalComesAfterValidationAndConflicts(t *testing.T) {
 		{"a quoted entry", Flags{}, Observed{GOFLAGS: "-race '-x'"}, says("contains a quote")},
 		{"a non-flag entry", Flags{}, Observed{GOFLAGS: "-race stray"}, says("is not a flag")},
 		{"an invisible character", Flags{}, Observed{GOFLAGS: "-race -trimpath\v-x"}, says("invisible character")},
+		{"a vertical tab in a flag name", Flags{}, Observed{GOFLAGS: "-race -a\vb"}, says("invisible character")},
 		{"a bare -modfile", Flags{}, Observed{GOFLAGS: "-race -modfile"}, says("needs a value")},
 		{"two -mod values", Flags{}, Observed{GOFLAGS: "-race -mod=readonly -mod=vendor"}, isConflict("-mod")},
 		{"GOOS", Flags{GOOS: "linux"}, Observed{GOFLAGS: "-race", ExplicitGOOS: "darwin"}, isConflict("GOOS")},

@@ -355,6 +355,7 @@ func TestTheRefusalsOnAVendoredRepositoryFollowDetection(t *testing.T) {
 		{"invalid GOFLAGS, modules.txt unreadable", "-race foo -modfile=missing.mod", "dir", detection("vendor/modules.txt could not be read to detect vendor mode")},
 		{"invalid GOFLAGS ignores the -modfile", "-race foo -modfile=missing.mod", "", detection(`GOFLAGS entry "foo" is not a flag`)},
 		{"invalid GOFLAGS ignores the -overlay", "-race foo -overlay=ROOT/ovgomissing.json", "", detection(`GOFLAGS entry "foo" is not a flag`)},
+		{"a vertical tab in a flag name ignores the -modfile", "-race -a\vb -modfile=missing.mod", "", detection("its name holds an invisible character")},
 		{"-race", "-race", "", isD43},
 		{"-race, readable -modfile", "-race -modfile=alt.mod", "", isD43},
 		{"-race, unreadable -overlay", "-race -overlay=ROOT/missing.json", "", isD43},
@@ -395,6 +396,149 @@ func TestTheRefusalsOnAVendoredRepositoryFollowDetection(t *testing.T) {
 			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/v"}})
 			if res != nil || !tc.want(err) {
 				t.Errorf("GOFLAGS=%q: result %v, error %v", tc.goflags, res != nil, err)
+			}
+		})
+	}
+}
+
+// vendorRefusal reports whether err is the refusal of an overlay entry at or
+// below the analysis root's vendor directory, at entry as spelled.
+func vendorRefusal(err error, entry string) bool {
+	return err != nil && strings.HasPrefix(err.Error(), "the -overlay named in GOFLAGS has an entry at or below "+
+		"the vendor directory of the analysis root, at "+entry+"; ")
+}
+
+// The owner's ruling of 2026-12-20 on the semantic review of rel2's repairs:
+// an -overlay with any entry at or below the analysis root's vendor directory
+// is refused with exit 2 before any package is loaded, vendor matched as a
+// whole path element after the Go command's normalization of overlay keys.
+// DepMag detects vendor mode from vendor/ on disk while the Go command reads
+// it through the overlay; measured by that review, an overlay marking
+// vendor/modules.txt as a workspace's had the Go command load in readonly
+// mode while DepMag recorded vendor mode and a vendored graph, exit 0.
+// Refused: the marker replaced, vendor/ deleted, and vendor/ created where
+// there is none, also as an absolute and an unclean key. Applied: a source
+// overlay under the sibling vendor-tools/. The order: a failed detection and
+// the D43 refusal first, then D46, then this refusal, then D44. At 6cd25c4
+// each refused case was applied (or, for the deletion, reached the Go
+// command), and each order row reported another error or none.
+func TestAnOverlayAtOrBelowVendorIsRefused(t *testing.T) {
+	log := loggingGo(t)
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOENV", "off")
+	vendored := func(t *testing.T) string {
+		root := copyFixture(t, "vendored")
+		goMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFiles(t, root, map[string]string{
+			"alt.mod": string(goMod), "alt2.mod": string(goMod),
+			"ws.txt": "## workspace\n", "tools.go": "package main\n",
+		})
+		return root
+	}
+	overlay := func(t *testing.T, root string, replace map[string]string) string {
+		body := `{"Replace":{`
+		keys := make([]string, 0, len(replace))
+		for k := range replace {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for i, k := range keys {
+			if i > 0 {
+				body += ","
+			}
+			body += jsonString(filepath.FromSlash(strings.ReplaceAll(k, "ROOT", root))) + ":" +
+				jsonString(filepath.FromSlash(strings.ReplaceAll(replace[k], "ROOT", root)))
+		}
+		ov := filepath.Join(t.TempDir(), "ov.json")
+		writeFiles(t, filepath.Dir(ov), map[string]string{"ov.json": body + `}}`})
+		return ov
+	}
+
+	for _, c := range []struct {
+		name    string
+		replace map[string]string
+		entry   string
+	}{
+		{"the marker replaced", map[string]string{"vendor/modules.txt": "ws.txt"}, "vendor/modules.txt"},
+		{"vendor deleted", map[string]string{"vendor": ""}, "vendor"},
+		{"absolute key", map[string]string{"ROOT/vendor/modules.txt": "ws.txt"}, "ROOT/vendor/modules.txt"},
+		{"unclean key", map[string]string{"./cmd/../vendor//modules.txt": "ws.txt"}, "./cmd/../vendor//modules.txt"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := vendored(t)
+			resetLog(t, log)
+			t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, c.replace))
+			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/v"}})
+			entry := filepath.FromSlash(strings.ReplaceAll(c.entry, "ROOT", root))
+			if res != nil || !vendorRefusal(err, entry) {
+				t.Errorf("result %v, error %v; want the refusal at %s", res != nil, err, entry)
+			}
+			if saw, ok := ranOnly(t, log, "env", "mod"); !ok {
+				t.Errorf("the Go command ran %q, want environment discovery and detection's read alone", saw)
+			}
+		})
+	}
+
+	t.Run("vendor created", func(t *testing.T) {
+		root := modfileModule(t)
+		writeFiles(t, root, map[string]string{"x.go": "package x\n"})
+		resetLog(t, log)
+		t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, map[string]string{"vendor/modules.txt": "x.go"}))
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if res != nil || !vendorRefusal(err, filepath.FromSlash("vendor/modules.txt")) {
+			t.Errorf("result %v, error %v; want the refusal", res != nil, err)
+		}
+		if saw, ok := ranOnly(t, log, "env"); !ok {
+			t.Errorf("the Go command ran %q, want environment discovery alone", saw)
+		}
+	})
+
+	t.Run("a sibling vendor-tools is applied", func(t *testing.T) {
+		root := vendored(t)
+		t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, map[string]string{"vendor-tools/t.go": "tools.go"}))
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/v"}})
+		if err != nil || res.Context.Mode != "vendor" || res.Context.Overlay == nil {
+			t.Fatalf("error %v; want the overlay applied in vendor mode", err)
+		}
+	})
+
+	for _, c := range []struct {
+		name, extra string
+		replace     map[string]string
+		modulesDir  bool
+		want        func(error) bool
+	}{
+		{"a failed detection first", "", map[string]string{"vendor/modules.txt": "ws.txt"}, true,
+			func(err error) bool {
+				return err != nil && strings.Contains(err.Error(), "vendor/modules.txt could not be read to detect vendor mode")
+			}},
+		{"D43 first", "-race ", map[string]string{"vendor/modules.txt": "ws.txt"}, false,
+			func(err error) bool { return d43(err, "-race") }},
+		{"D46 before it", "", map[string]string{"go.mod": "", "vendor/modules.txt": "ws.txt"}, false,
+			func(err error) bool {
+				return err != nil && strings.Contains(err.Error(), "the -overlay named in GOFLAGS deletes go.mod")
+			}},
+		{"it before D44", "-modfile=alt.mod ", map[string]string{"alt.mod": "alt2.mod", "vendor/modules.txt": "ws.txt"}, false,
+			func(err error) bool { return vendorRefusal(err, filepath.FromSlash("vendor/modules.txt")) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := vendored(t)
+			if c.modulesDir {
+				modules := filepath.Join(root, "vendor", "modules.txt")
+				if err := os.Remove(modules); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(modules, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("GOFLAGS", c.extra+"-overlay="+overlay(t, root, c.replace))
+			res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/v"}})
+			if res != nil || !c.want(err) {
+				t.Errorf("result %v, error %v", res != nil, err)
 			}
 		})
 	}

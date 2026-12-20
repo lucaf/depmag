@@ -2873,7 +2873,7 @@ day), on the replacement diagnostic this entry left undecided:* when no
 pattern is positively established as matching nothing, the diagnostic is
 the target's original Go failure through the existing renderer
 (`withConflict(describe(err, opt.AllowDownload), conflict)`,
-`internal/collect/collect.go:394`). It is the owner's instruction, not a
+`internal/collect/collect.go:399`). It is the owner's instruction, not a
 rule §4.3.1 states, and it settles no other question of how mixed failures
 are presented. Applied with D60's order: a conflict the successful loads
 establish follows the failure, as it follows a pattern matching nothing; at
@@ -3007,7 +3007,7 @@ nothing and some other pattern's own load failed without establishing
 anything, DepMag reports the zero-match line naming the established
 patterns, then the target's original combined Go failure, once, through
 the existing `describe`, then any conflict the successful loads establish
-(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:388`).
+(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:393`).
 Where every failed pattern is established, the zero-match is reported
 alone; where none is, the original failure, as before. `probeUnresolved`
 reports only that such a failure occurred (`failed = true`,
@@ -5982,8 +5982,8 @@ tells them apart.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:825`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:792`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:830`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:797`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -6209,11 +6209,11 @@ to different modules", naming neither.
 The target's findings beside a conflict. Decoding goes on past a conflict,
 and `ConflictError` carries every record listed, both of each pair.
 `Collect` takes them, at `if errors.As(err, &conflict) {`
-(`internal/collect/collect.go:359`), only for the checks the target's
+(`internal/collect/collect.go:364`), only for the checks the target's
 patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
 check and the matched packages owning no module (§4.3.1), run in their
 existing order. The finding is reported first and the conflict after it, a
-line each (`withConflict`, `:1063`). With no finding the conflict is reported
+line each (`withConflict`, `:1068`). With no finding the conflict is reported
 alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
@@ -6678,7 +6678,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:1005`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:1010`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:582`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -6840,11 +6840,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise drops (D43). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1304`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1309`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1323`). Blank, not empty: with a go env file of the author's holding
+`:1328`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -11121,7 +11121,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:953`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:958`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -11294,7 +11294,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:168-172`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:932-940`).
+(`m.Replace.Dir`, `internal/collect/collect.go:937-945`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1119`).

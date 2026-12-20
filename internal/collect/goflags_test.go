@@ -778,19 +778,30 @@ func TestAnOverlayThatMovesDiscoveryIsRefused(t *testing.T) {
 		})
 	}
 
-	// The controls: an overlay of a source file, of a file in a vendor
-	// directory that does not exist, and of vendor/modules.txt, move nothing
-	// and are applied.
+	// The control: an overlay of a source file moves nothing and is applied.
+	// Overlays of a file in a vendor directory that does not exist and of
+	// vendor/modules.txt moved nothing here either and were applied too,
+	// until the owner's ruling of 2026-12-20 refused every overlay entry at or
+	// below the analysis root's vendor directory (DEFECTS.md D44,
+	// TestAnOverlayAtOrBelowVendorIsRefused); each is refused now.
 	root := modfileModule(t)
 	writeFiles(t, root, map[string]string{
 		"cmd/app/alt.go": "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { lib.G() }\n",
-		"ov.json": `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/x.txt":"ov.json",` +
-			`"vendor/modules.txt":"ov.json"}}`,
+		"ov.json":        `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go"}}`,
+		"ovx.json":       `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/x.txt":"ov.json"}}`,
+		"ovm.json":       `{"Replace":{"cmd/app/main.go":"cmd/app/alt.go","vendor/modules.txt":"ov.json"}}`,
 	})
 	t.Setenv("GOFLAGS", "-overlay=ov.json")
 	res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
 	if err != nil || !loaded(res)["example.com/m/lib"] || res.Context.Mode != "readonly" {
-		t.Errorf("an overlay of a source file and two vendor files: error %v", err)
+		t.Errorf("an overlay of a source file: error %v", err)
+	}
+	for _, c := range []struct{ ov, entry string }{{"ovx.json", "vendor/x.txt"}, {"ovm.json", "vendor/modules.txt"}} {
+		t.Setenv("GOFLAGS", "-overlay="+c.ov)
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/app"}})
+		if res != nil || !vendorRefusal(err, c.entry) {
+			t.Errorf("%s: result %v, error %v; want the refusal of an entry below vendor/", c.ov, res != nil, err)
+		}
 	}
 }
 

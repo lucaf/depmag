@@ -294,6 +294,11 @@ func collect(opt Options, second bool) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	// After D46's guard and before D44's, by the owner's order of 2026-12-20:
+	// vendor mode was detected above from vendor/ on disk.
+	if err := overlayTouchesVendor(overlay, opt.Dir, root); err != nil {
+		return nil, err
+	}
 	// After D46's guard, so an entry both refuse is reported as moving
 	// discovery, and before any package is loaded (DEFECTS.md D44).
 	if err := overlayReplacesModfile(overlay, opt.Dir, goflags); err != nil {
@@ -1416,6 +1421,65 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 			return fmt.Errorf("the -overlay named in GOFLAGS %s, at %s; DepMag finds the module "+
 				"and workspace without the overlay and does not follow it there; remove that entry",
 				why, from)
+		}
+	}
+	return nil
+}
+
+// overlayTouchesVendor refuses an -overlay with an entry at or below the
+// analysis root's vendor directory, by the owner's ruling of 2026-12-20 on the
+// semantic review of rel2's repairs. vendorMode detects vendor mode from
+// vendor/ and vendor/modules.txt on disk, while the Go command reads both
+// through the overlay, so an overlay replacing modules.txt, deleting vendor/
+// or creating it could have the two select different modes, and DepMag
+// record and load a graph the project does not build. The rule is broad on
+// purpose: an overlay of a vendored source file is refused too, which the
+// owner accepted for simplicity. The guard runs after D46's and before
+// D44's, and a failed detection and the D43 refusal come before it.
+//
+// An entry is matched as the Go command spells overlay paths (fsys.abs): the
+// key joined to the Go command's working directory, filepath.Abs(dir), and
+// cleaned, then compared with root/vendor by whole path elements, as spelled.
+// The analysis root here is the module root as `go env GOMOD` reports it, in
+// the same spelling (a workspace's overlay was refused already, D53). A
+// sibling such as vendor-tools is not below vendor. Keys are taken in sorted
+// order, so the entry named is the same on every run. An overlay that cannot
+// be read or parsed is left to the Go command, which refuses it.
+func overlayTouchesVendor(overlay, dir, root string) error {
+	if overlay == "" {
+		return nil
+	}
+	data, err := os.ReadFile(overlay)
+	if err != nil {
+		return nil
+	}
+	var ov struct{ Replace map[string]string }
+	if json.Unmarshal(data, &ov) != nil {
+		return nil
+	}
+	base, err := filepath.Abs(dir)
+	if err != nil {
+		return nil
+	}
+	vendor := filepath.Join(root, "vendor")
+	froms := make([]string, 0, len(ov.Replace))
+	for from := range ov.Replace {
+		froms = append(froms, from)
+	}
+	sort.Strings(froms)
+	for _, from := range froms {
+		if from == "" {
+			continue
+		}
+		key := from
+		if !filepath.IsAbs(key) {
+			key = filepath.Join(base, key)
+		}
+		key = filepath.Clean(key)
+		if key == vendor || hasFilePathPrefix(key, vendor) {
+			return fmt.Errorf("the -overlay named in GOFLAGS has an entry at or below the vendor "+
+				"directory of the analysis root, at %s; DepMag detects vendor mode from that directory "+
+				"on disk and does not follow the overlay there; remove that entry", from)
 		}
 	}
 	return nil
