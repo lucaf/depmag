@@ -230,9 +230,12 @@ func TestAModfileInWorkspaceModeIsRefused(t *testing.T) {
 // §2.2.1, §9.3: "Non-graph-affecting `GOFLAGS` entries are preserved". Seen
 // from the Go command's side, by a `go` on PATH that logs the GOFLAGS each
 // invocation receives and runs the real one: every `go list` carries the
-// preserved entries, and none carries -race, which changes the graph without
-// being in the recorded context (DEFECTS.md D43). The `go env` that discovers
-// the context runs under the inherited GOFLAGS, unchanged. The directive
+// preserved entries, and none carries -e, which changes how a load fails
+// without being in the recorded context and is dropped (DEFECTS.md D43).
+// This was -race until the owner ruled the ten refused on 2026-12-20 (D43):
+// -race now ends the run (TestARefusedGoflagsEntryLoadsNoPackage). The
+// `go env` that discovers the context runs under the inherited GOFLAGS,
+// unchanged. The directive
 // queries, `go mod edit` and `go work edit`, read a file and load nothing:
 // they carry no entry at all, since GOFLAGS would apply their edit flags and
 // no preserved entry acts on a read (DEFECTS.md D16). On the vendored module
@@ -254,7 +257,7 @@ func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", shim+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("GOFLAGS", "-modcacherw -race -trimpath")
+	t.Setenv("GOFLAGS", "-modcacherw -e -trimpath")
 
 	for _, tc := range []struct{ fixture, pattern string }{
 		{"twotargets", "./cmd/alpha"},
@@ -289,8 +292,8 @@ func TestNonGraphGoflagsReachTheGoCommand(t *testing.T) {
 			for _, f := range strings.Fields(goflags) {
 				got[f] = true
 			}
-			if !got["-modcacherw"] || !got["-trimpath"] || got["-race"] {
-				t.Errorf("%s: go %s ran with GOFLAGS %q: want -modcacherw and -trimpath, and no -race",
+			if !got["-modcacherw"] || !got["-trimpath"] || got["-e"] {
+				t.Errorf("%s: go %s ran with GOFLAGS %q: want -modcacherw and -trimpath, and no -e",
 					tc.fixture, cmd, goflags)
 			}
 		}
@@ -470,7 +473,11 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 	// -modfile, and an overlay whose relative replacement of go.mod is
 	// ../../over.mod, which is base/over.mod as spelled and
 	// base/deep/a/over.mod to the operating system. The Go command uses the
-	// first, so the graph reaches lib and the directives are go 1.25.
+	// first, so the graph reaches lib and the directives are go 1.25. The
+	// first was applied too until the owner's ruling of 2026-12-20 (DEFECTS.md
+	// D44): an overlay replacing the -modfile is refused now, and its
+	// diagnostic may name the absolute -modfile CommandPath passes from here,
+	// which ADR-0011 permits in an error message.
 	linked := func(t *testing.T) (base, dir string) {
 		base = canonical(t, t.TempDir())
 		writeModfileModule(t, filepath.Join(base, "deep", "a", "b", "m"))
@@ -498,7 +505,11 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 				jsonString(filepath.Join(base, "repl.mod")) + `}}`,
 		})
 		t.Setenv("GOFLAGS", "-modfile="+filepath.Join(base, "alt.mod")+" -overlay="+filepath.Join(base, "ov.json"))
-		check(t, dir)
+		res, err := Collect(Options{Dir: dir, Patterns: []string{"./cmd/app"}})
+		if res != nil || err == nil || !strings.HasPrefix(err.Error(), "the -overlay named in GOFLAGS replaces the -modfile named in GOFLAGS") ||
+			!strings.Contains(err.Error(), ", at "+filepath.Join(base, "alt.mod")+"; ") {
+			t.Errorf("result %v, error %v; want the D44 refusal naming the entry", res != nil, err)
+		}
 	})
 	t.Run("relative replacement across a link", func(t *testing.T) {
 		base, dir := linked(t)
@@ -571,7 +582,10 @@ func TestGoflagsFilesFollowTheGoCommandAcrossLinks(t *testing.T) {
 
 	// The reviews of 9357840: the -modfile's own replacement, which D46 does
 	// not refuse since it is not named go.mod, through a regular file. No
-	// reading finds it, and its refusal names it relatively.
+	// reading finds it, and its refusal names it relatively. Since the
+	// owner's ruling of 2026-12-20 (DEFECTS.md D44) the refusal is the D44
+	// guard's, which names the entry and the -modfile as spelled, both
+	// relative here.
 	t.Run("modfile replacement through a file", func(t *testing.T) {
 		root := modfileModule(t)
 		writeFiles(t, root, map[string]string{

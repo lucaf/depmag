@@ -172,7 +172,10 @@ func TestWellFormedGoflagsEntriesAreAdmitted(t *testing.T) {
 		{"-tags=a\u00a0b", false, ModeReadonly, []string{"a\u00a0b"}},
 		{"-tags=a,b\v", false, ModeReadonly, []string{"a", "b\v"}},
 		{"-trimpath --trimpath -v=false --v=true -modcacherw", false, ModeReadonly, nil},
-		{"-race -e -bogus -ldflags -p -p=maybe -x=notabool", false, ModeReadonly, nil},
+		// A bare value-taking entry DepMag does not interpret is admitted; it
+		// was a bare -ldflags beside -race until the owner ruled both refused
+		// (DEFECTS.md D43, TestTheTenRefusedGoflagsEntriesAreRefused).
+		{"-e -bogus -gcflags -p -p=maybe -x=notabool", false, ModeReadonly, nil},
 		{"-modfile= -overlay=", false, ModeReadonly, nil},
 	} {
 		got, err := Resolve(Flags{}, Observed{GOFLAGS: tc.goflags, VendorPresent: tc.vendor})
@@ -196,7 +199,7 @@ func TestWellFormedGoflagsEntriesAreAdmitted(t *testing.T) {
 // the dropped and the interpreted entries are transformed by design
 // (TestGoFlagsKeepsOnlyThePreservedInheritedEntries).
 func TestGoFlagsForwardsThePreservedEntriesAsSplit(t *testing.T) {
-	o := Observed{GOFLAGS: " \t-v=false\n--modcacherw\r\n-race -tags=a\u00a0b -pkgdir=out\u00a0dir -mod=readonly\t-trimpath -x=notabool\n"}
+	o := Observed{GOFLAGS: " \t-v=false\n--modcacherw\r\n-tags=a\u00a0b -pkgdir=out\u00a0dir -mod=readonly\t-trimpath -x=notabool\n"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)

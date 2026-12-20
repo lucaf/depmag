@@ -464,7 +464,9 @@ func TestInheritedEditFlagsLeaveDetectionAlone(t *testing.T) {
 
 // The refusals that need no detected mode come before the directive query,
 // as on a tree without a vendor directory, and are not displaced by its
-// failure. At 41aefb2 that query ran under the inherited GOFLAGS on a vendor
+// failure. The D43 refusal is the exception: by the owner's ruling of
+// 2026-12-20 a failed detection is reported before it
+// (TestTheRefusalsOnAVendoredRepositoryFollowDetection). At 41aefb2 that query ran under the inherited GOFLAGS on a vendor
 // tree, and the Go command's error took each refusal's place.
 func TestRefusalsOnAVendorTreeAreDepMags(t *testing.T) {
 	t.Setenv("GOWORK", "off")

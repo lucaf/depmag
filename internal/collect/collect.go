@@ -281,7 +281,8 @@ func collect(opt Options, second bool) (*Result, error) {
 	// The module and the workspace were found above without the overlay,
 	// which `go env` ignores; an overlay that would change them is refused
 	// before it can (DEFECTS.md D46).
-	if _, overlay := buildctx.Files(observed); overlay != "" {
+	_, overlay := buildctx.Files(observed)
+	if overlay != "" {
 		if err := overlayMovesDiscovery(overlay, opt.Dir, env.GOMOD, env.GOWORK); err != nil {
 			return nil, err
 		}
@@ -291,6 +292,11 @@ func collect(opt Options, second bool) (*Result, error) {
 	// what was measured cannot drift apart.
 	goflags, err := ctx.GoFlags(observed)
 	if err != nil {
+		return nil, err
+	}
+	// After D46's guard, so an entry both refuse is reported as moving
+	// discovery, and before any package is loaded (DEFECTS.md D44).
+	if err := overlayReplacesModfile(overlay, opt.Dir, goflags); err != nil {
 		return nil, err
 	}
 	listRunner := runner.With(ctx.Environ()...)
@@ -1282,7 +1288,14 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 // The file is named on the command line: a -modfile in effect supplies its
 // own directives, since it is the file the graph used (DEFECTS.md D32), and
 // `go mod edit` and `go work edit` read a file's bytes from disk, so a file
-// an -overlay replaces is read from its replacement. The query runs with no
+// an -overlay replaces is read from its replacement. An -overlay that
+// replaces the -modfile is refused before the query under the resolved
+// context (overlayReplacesModfile, DEFECTS.md D44); vendor detection, which
+// runs before Resolve, still reads its replacement, and the error that read
+// gives comes first, by the owner's ruling of 2026-12-20. Detection follows
+// only an entry for the file itself with a non-empty replacement that is not
+// a directory; for a deletion, an entry above the file, or a replacement the
+// Go command takes for a directory, it reads the original. The query runs with no
 // GOFLAGS of the user's: the two commands define edit flags (-go, -json,
 // -print, ...) that GOFLAGS would apply, changing what they print or making
 // them fail, and no entry the collection preserves acts on a read
@@ -1299,7 +1312,12 @@ func declaredDirectives(runner *gotool.Runner, env gotool.GoEnv, o buildctx.Obse
 		file = modfile
 	}
 	read := buildctx.CommandPath(file, dir)
-	if r := overlaid(overlay, dir, file); r != "" {
+	// A replacement of the -modfile that still ends in a separator once made
+	// absolute and cleaned, which is "/" alone, is a directory to the Go
+	// command, which then reads the original -modfile; so is it read here
+	// (DEFECTS.md D44). Only for the -modfile: a go.mod or go.work so
+	// replaced is read from the replacement, as before.
+	if r, isDir := overlaid(overlay, dir, file); r != "" && !(isDir && !workspace && modfile != "") {
 		read = r
 	}
 	runner = runner.With("GOFLAGS= ")
@@ -1403,6 +1421,148 @@ func overlayMovesDiscovery(overlay, dir, gomod, gowork string) error {
 	return nil
 }
 
+// overlayReplacesModfile refuses an -overlay under which the Go command reads
+// something other than the -modfile in effect: the owner's rulings of
+// 2026-12-20 (DEFECTS.md D44). The context records the -modfile on disk, by
+// its digest, so a replacement or a deletion would leave the record naming a
+// file the graph was not built from.
+//
+// It mirrors the Go command's lookup (stat in cmd/go/internal/fsys, go1.27.1)
+// rather than guessing at it, so an entry is refused exactly where the Go
+// command replaces or deletes the file, and nothing is refused where it still
+// reads the original. Every key and replacement is made absolute as fsys.abs
+// makes it, joined to the Go command's working directory, which the runner
+// spells as filepath.Abs(dir) through PWD, and cleaned; the -modfile is the
+// spelling GoFlags passed, made absolute the same way; and the keys are sorted
+// by fsys.cmp, in which a separator sorts below every other byte. Then:
+//   - an entry for the -modfile itself deletes it when its replacement is
+//     empty, leaves the original read when its replacement still ends in a
+//     separator (a directory to the Go command, "/" only once cleaned), and
+//     replaces it otherwise, by itself included;
+//   - otherwise an entry below the -modfile at its place in that order makes
+//     it a directory to the lookup, and the original is read;
+//   - otherwise an entry for a directory above it, immediately before its
+//     place in that order, replaces it when that entry's replacement ends in
+//     a separator and deletes it otherwise. Another entry sorting between the
+//     two leaves the original read, as it does to the Go command.
+//
+// Keys are compared as spelled: through a symbolic link or in another letter
+// case, a key is another path, to the Go command and here. Windows
+// volume-relative keys are not mirrored. An empty key, and an overlay that
+// cannot be read or parsed, are left to the Go command, which refuses them;
+// so is an overlay the Go command finds inconsistent, which this may refuse
+// first. Without a -modfile nothing is checked: an -overlay replacing go.mod
+// is D46's to judge.
+func overlayReplacesModfile(overlay, dir string, goflags []string) error {
+	modfile := ""
+	for _, f := range goflags {
+		if v, ok := strings.CutPrefix(f, "-modfile="); ok {
+			modfile = v
+		}
+	}
+	if overlay == "" || modfile == "" {
+		return nil
+	}
+	data, err := os.ReadFile(overlay)
+	if err != nil {
+		return nil
+	}
+	var ov struct{ Replace map[string]string }
+	if json.Unmarshal(data, &ov) != nil {
+		return nil
+	}
+	base, err := filepath.Abs(dir)
+	if err != nil {
+		return nil
+	}
+	abs := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		if filepath.IsAbs(p) {
+			return filepath.Clean(p)
+		}
+		return filepath.Join(base, p)
+	}
+	type entry struct{ from, key, to string }
+	var list []entry
+	for from, to := range ov.Replace {
+		if from != "" {
+			list = append(list, entry{from, abs(from), abs(to)})
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return fsysCmp(list[i].key, list[j].key) < 0 })
+	target := abs(modfile)
+	i := sort.Search(len(list), func(i int) bool { return fsysCmp(list[i].key, target) >= 0 })
+	endsInSep := func(p string) bool { return strings.HasSuffix(p, string(filepath.Separator)) }
+	var hit entry
+	var deleted bool
+	switch {
+	case i < len(list) && list[i].key == target:
+		hit = list[i]
+		if hit.to != "" && endsInSep(hit.to) {
+			return nil
+		}
+		deleted = hit.to == ""
+	case i < len(list) && hasFilePathPrefix(list[i].key, target):
+		return nil
+	case i > 0 && hasFilePathPrefix(target, list[i-1].key):
+		// Replaced by a directory the Go command reads below; else deleted.
+		hit = list[i-1]
+		deleted = !endsInSep(hit.to)
+	default:
+		return nil
+	}
+	verb := "replaces"
+	if deleted {
+		verb = "deletes"
+	}
+	return fmt.Errorf("the -overlay named in GOFLAGS %s the -modfile named in GOFLAGS, %s, at %s; "+
+		"DepMag records the -modfile on disk, not what the Go command would read in its place; "+
+		"remove that entry", verb, modfile, hit.from)
+}
+
+// fsysCmp is the order of cmp in cmd/go/internal/fsys: byte order, with the
+// separator below every other byte, so a directory's entries sort directly
+// after it.
+func fsysCmp(x, y string) int {
+	for i := 0; i < len(x) && i < len(y); i++ {
+		xi, yi := int(x[i]), int(y[i])
+		if xi == filepath.Separator {
+			xi = -1
+		}
+		if yi == filepath.Separator {
+			yi = -1
+		}
+		if xi != yi {
+			return xi - yi
+		}
+	}
+	return len(x) - len(y)
+}
+
+// hasFilePathPrefix is HasFilePathPrefix in cmd/go/internal/str: s is prefix
+// or lies below it by whole elements, the volume names compared without case.
+func hasFilePathPrefix(s, prefix string) bool {
+	sv, pv := filepath.VolumeName(s), filepath.VolumeName(prefix)
+	s, prefix = s[len(sv):], prefix[len(pv):]
+	if !strings.EqualFold(sv, pv) {
+		return false
+	}
+	switch {
+	case len(s) == len(prefix):
+		return s == prefix
+	case prefix == "":
+		return true
+	case len(s) > len(prefix):
+		if prefix[len(prefix)-1] == filepath.Separator {
+			return strings.HasPrefix(s, prefix)
+		}
+		return s[len(prefix)] == filepath.Separator && s[:len(prefix)] == prefix
+	}
+	return false
+}
+
 // reachesModFile reports whether a go.mod or go.work, found by stat, lies
 // in a directory between dir and another overlay entry below it. Below a
 // deleted directory the Go command reaches only what the overlay puts back,
@@ -1469,21 +1629,23 @@ func isFile(p string) bool {
 // by buildctx.CommandPath, never the overlay's own spelling, which `go mod
 // edit` would open through the real directory, or read as a flag. An overlay
 // that cannot be read or parsed is left to the Go command, which refuses it.
-func overlaid(overlay, dir, path string) string {
+// isDir reports a replacement that still ends in a separator once cleaned,
+// "/" alone, which the Go command's lookup takes for a directory (fsys.stat).
+func overlaid(overlay, dir, path string) (read string, isDir bool) {
 	if overlay == "" || path == "" {
-		return ""
+		return "", false
 	}
 	data, err := os.ReadFile(overlay)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	var ov struct{ Replace map[string]string }
 	if json.Unmarshal(data, &ov) != nil {
-		return ""
+		return "", false
 	}
 	base, err := filepath.Abs(dir)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	for from, to := range ov.Replace {
 		if !filepath.IsAbs(from) {
@@ -1491,15 +1653,16 @@ func overlaid(overlay, dir, path string) string {
 		}
 		if filepath.Clean(from) == filepath.Clean(path) {
 			if to == "" {
-				return "" // a deletion: the Go command finds no file and refuses
+				return "", false // a deletion: the Go command finds no file and refuses
 			}
 			// fsys.abs: joined to the working directory if relative,
 			// and cleaned either way, so a `..` is taken as spelled.
 			if !filepath.IsAbs(to) {
 				to = filepath.Join(base, to)
 			}
-			return buildctx.CommandPath(filepath.Clean(to), dir)
+			to = filepath.Clean(to)
+			return buildctx.CommandPath(to, dir), strings.HasSuffix(to, string(filepath.Separator))
 		}
 	}
-	return ""
+	return "", false
 }

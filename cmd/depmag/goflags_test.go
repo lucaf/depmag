@@ -216,3 +216,93 @@ func snapshot(t *testing.T, dir string, names ...string) string {
 func jsonString(s string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
 }
+
+// DEFECTS.md D43 through the command, the owner's ruling of 2026-12-20: each
+// of the ten refused GOFLAGS entries, from the process GOFLAGS or from a
+// GOENV file written by `go env -w`, one dash or two, with or without a
+// value, exits 2 with no document and a diagnostic naming the flag with one
+// dash and not its value; the screen form prints nothing on standard output
+// either. The nearest entries that are not refused, each of the thirteen
+// passed on and -coverprofile, which only begins like -cover, still exit 0
+// with a document. At 6cd25c4 every refused entry exited 0 with a document.
+func TestARefusedGoflagsEntryPrintsNoDocument(t *testing.T) {
+	dir := fixtureDir(t, "tags")
+	t.Chdir(dir)
+	t.Setenv("GOWORK", "off")
+	goenvDir := t.TempDir()
+	for _, tc := range []struct{ entry, name, value string }{
+		{"-race", "-race", ""}, {"--race", "-race", ""}, {"-race=false", "-race", "false"},
+		{"-buildmode=exe", "-buildmode", "exe"}, {"-compiler=gc", "-compiler", "=gc"}, {"-ldflags=-s", "-ldflags", "=-s"},
+		{"--covermode=zqvatomic", "-covermode", "zqvatomic"}, {"-linkshared", "-linkshared", ""},
+	} {
+		goenv := filepath.Join(goenvDir, strings.TrimLeft(tc.entry, "-"))
+		writeFile(t, goenv, "GOFLAGS="+tc.entry+"\n")
+		for _, src := range []struct{ name, goflags, goenv string }{
+			{"process", tc.entry, "off"},
+			{"go env -w", "", goenv},
+		} {
+			for _, args := range [][]string{{"surface", "--json", "./cmd/t"}, {"surface", "./cmd/t"}} {
+				t.Setenv("GOENV", src.goenv)
+				t.Setenv("GOFLAGS", src.goflags)
+				if src.goflags == "" {
+					os.Unsetenv("GOFLAGS")
+				}
+				var out, errb bytes.Buffer
+				got := run(args, &out, &errb)
+				msg := errb.String()
+				want := "depmag: GOFLAGS sets " + tc.name + ", which DepMag refuses at any value"
+				if got != exitError || out.Len() != 0 || !strings.HasPrefix(msg, want) {
+					t.Errorf("%s %q, %q: exit %d, stdout %d bytes, stderr %q; want exit 2, nothing on stdout, %q",
+						src.name, tc.entry, args, got, out.Len(), msg, want)
+				}
+				if tc.value != "" && strings.Contains(msg, tc.value) || strings.Contains(msg, "-"+tc.name) {
+					t.Errorf("%s %q: the diagnostic %q echoes the value or the dashes as written", src.name, tc.entry, msg)
+				}
+			}
+		}
+	}
+
+	t.Setenv("GOENV", "off")
+	for _, e := range []string{"-coverprofile=x", "-a", "-asmflags=-I=x", "-buildvcs=false", "-gccgoflags=-O2", "-gcflags=-N",
+		"-installsuffix=zz", "-modcacherw", "-n", "-p=2", "-pkgdir=" + t.TempDir(), "-trimpath", "-v", "-x"} {
+		t.Setenv("GOFLAGS", e)
+		var out, errb bytes.Buffer
+		if got := run([]string{"surface", "--json", "./cmd/t"}, &out, &errb); got != exitOK || !json.Valid(out.Bytes()) {
+			t.Errorf("GOFLAGS=%q: exit %d, a document %v; want exit 0 and a document\nstderr: %s", e, got, json.Valid(out.Bytes()), errb.String())
+		}
+	}
+}
+
+// DEFECTS.md D44 through the command, the owner's ruling of 2026-12-20: an
+// -overlay replacing the -modfile exits 2 with no document and DepMag's own
+// diagnostic, and one deleting it likewise, where at 6cd25c4 the first
+// exited 0 recording the -modfile on disk and the second exited 2 with the
+// Go command's "open : no such file or directory".
+func TestAnOverlayReplacingTheModfileEndsTheRun(t *testing.T) {
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOENV", "off")
+	root := t.TempDir()
+	mod := func(dep string) string {
+		return "module example.com/m\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => " + dep + "\n"
+	}
+	for p, body := range map[string]string{
+		"go.mod": mod("./depA"), "alt/alt.mod": mod("./depB"), "rep.mod": mod("./depA"),
+		"depA/go.mod": "module example.com/dep\n\ngo 1.24\n", "depA/dep.go": "package dep\n\nfunc F() {}\n",
+		"depB/go.mod": "module example.com/dep\n\ngo 1.24\n", "depB/dep.go": "package dep\n\nfunc F() {}\n",
+		"cmd/app/main.go": "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.F() }\n",
+		"replace.json":    `{"Replace":{"alt/alt.mod":"rep.mod"}}`,
+		"delete.json":     `{"Replace":{"alt/alt.mod":""}}`,
+	} {
+		writeFile(t, filepath.Join(root, filepath.FromSlash(p)), body)
+	}
+	t.Chdir(root)
+	for _, tc := range []struct{ overlay, verb string }{{"replace.json", "replaces"}, {"delete.json", "deletes"}} {
+		t.Setenv("GOFLAGS", "-modfile=alt/alt.mod -overlay="+tc.overlay)
+		var out, errb bytes.Buffer
+		got := run([]string{"surface", "--json", "./cmd/app"}, &out, &errb)
+		want := "depmag: the -overlay named in GOFLAGS " + tc.verb + " the -modfile named in GOFLAGS, alt/alt.mod, at alt/alt.mod; "
+		if got != exitError || out.Len() != 0 || !strings.HasPrefix(errb.String(), filepath.FromSlash(want)) {
+			t.Errorf("%s: exit %d, stdout %d bytes, stderr %q; want exit 2, no document, %q", tc.overlay, got, out.Len(), errb.String(), want)
+		}
+	}
+}

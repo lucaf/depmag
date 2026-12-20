@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -198,6 +199,11 @@ func Resolve(f Flags, o Observed) (Context, error) {
 	if c.CGOEnabled, err = resolveCGO(f.CGO, goos, goarch, o); err != nil {
 		return Context{}, err
 	}
+	// After every check above and before the files are read, by the owner's
+	// order of 2026-12-20 (DEFECTS.md D43).
+	if err := refuseEntries(o.GOFLAGS); err != nil {
+		return Context{}, err
+	}
 	if c.ModFile, err = fileRef(o, gf["modfile"]); err != nil {
 		return Context{}, err
 	}
@@ -274,6 +280,42 @@ func (c Context) ListArgs() []string {
 	return []string{"-tags=" + strings.Join(c.Tags, ",")}
 }
 
+// refused are the GOFLAGS entries DepMag refuses at any value, the owner's
+// ruling of 2026-12-20 (DEFECTS.md D43): each selects instrumentation, a
+// compiler, a build mode or linker flags, which can change what `go list
+// -deps` returns (-race, -cover, -coverpkg, -covermode, -compiler,
+// -buildmode, -ldflags) or make it fail (-msan, -asan, -linkshared, on
+// go1.27.1 darwin/arm64), and DepMag neither reproduces nor records that
+// build. Refused at a value that changes nothing too, -race=false among
+// them. Only these ten: an entry named nowhere here is still dropped, -e and
+// -find among them, though they change how a load fails.
+var refused = map[string]bool{
+	"race": true, "msan": true, "asan": true, "compiler": true, "cover": true,
+	"coverpkg": true, "covermode": true, "buildmode": true, "ldflags": true, "linkshared": true,
+}
+
+// refuseEntries refuses the entries of s in refused, naming each flag once,
+// with one dash, in the order GOFLAGS first sets it, and never its value. s
+// has passed goflagsEntries by then, in Resolve.
+func refuseEntries(s string) error {
+	entries, err := goflagsEntries(s)
+	if err != nil {
+		return err
+	}
+	var names []string
+	for _, tok := range entries {
+		if n := "-" + goflagName(tok); refused[goflagName(tok)] && !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return fmt.Errorf("GOFLAGS sets %s, which DepMag refuses at any value: each selects instrumentation, "+
+		"a compiler, a build mode or linker flags, a build DepMag neither reproduces nor records; "+
+		"remove each from GOFLAGS", strings.Join(names, ", "))
+}
+
 // preserved are the GOFLAGS entries passed through to the collection's Go
 // commands: §9.3's "Non-graph-affecting `GOFLAGS` entries are preserved".
 //
@@ -283,7 +325,8 @@ func (c Context) ListArgs() []string {
 // -compiler change what `go list -deps` returns; -msan, -asan, -linkshared
 // and -find make it fail; and -e makes a failing load succeed, which
 // gotool.ListDeps refuses to do. Passed through, the first would change the
-// graph without entering the recorded context. They are dropped, as every
+// graph without entering the recorded context. The ten in refused never
+// reach here, Resolve having refused them; the rest are dropped, as every
 // entry was before (DEFECTS.md D43). Each entry here was measured on the same
 // toolchain to leave a successful `go list -deps -json` unchanged but for
 // Stale and StaleReason, which nothing reads; -buildvcs can change whether
@@ -300,8 +343,9 @@ func (c Context) ListArgs() []string {
 // line instead (DEFECTS.md D52). An entry containing a quote is refused
 // before that, as any is.
 //
-// -ldflags is left out: it is a list of linker flags, and one of them changes
-// the graph, -linkmode=external making `go list -deps` add runtime/cgo.
+// -ldflags is refused, not left out (refused): it is a list of linker flags,
+// and one of them changes the graph, -linkmode=external making `go list
+// -deps` add runtime/cgo.
 //
 // -work is left out: with GOTMPDIR (or, unset, TMPDIR) inside the
 // repository it leaves its build directory there, which §9.3's "Analysis

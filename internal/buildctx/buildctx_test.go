@@ -248,17 +248,19 @@ func TestContextRendersItselfBackOntoTheGoCommand(t *testing.T) {
 // §2.2.1 and §9.3: the entries in preserved are passed on as written and in
 // order, the graph-affecting ones are replaced by the resolved context, -mod
 // in GOFLAGS and -tags on the command line (DEFECTS.md D57), and the rest
-// are dropped. -race and -e are among those dropped: either would
-// change what `go list -deps` reports or how it fails, and neither is in the
-// recorded context (DEFECTS.md D43). So is -ldflags, whose
-// -linkmode=external adds runtime/cgo; -work, which leaves its build
-// directory wherever GOTMPDIR (or, unset, TMPDIR) is, a repository included;
-// and -toolexec, which runs an arbitrary program and so is not knowably
-// non-graph-affecting. -x, -v and -buildvcs, which can write an absolute
-// path into a failure's diagnostic, are passed through (D49).
+// are dropped. -e is among those dropped: it changes how `go list -deps`
+// fails, and it is not in the recorded context (DEFECTS.md D43). So is
+// -work, which leaves its build directory wherever GOTMPDIR (or, unset,
+// TMPDIR) is, a repository included; and -toolexec, which runs an arbitrary
+// program and so is not knowably non-graph-affecting. -x, -v and -buildvcs,
+// which can write an absolute path into a failure's diagnostic, are passed
+// through (D49). -race and -ldflags were dropped here too until the owner
+// ruled the ten refused on 2026-12-20 (D43): Resolve refuses them now
+// (TestTheTenRefusedGoflagsEntriesAreRefused), and GoFlags, called on a
+// context that holds them all the same, still drops them.
 func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
-	o := Observed{GOFLAGS: "-modcacherw -race --trimpath=true -tags=x -e -mod=readonly " +
-		"-ldflags=-linkmode=external -x -v -work -buildvcs=true -toolexec=wrap -p=2"}
+	o := Observed{GOFLAGS: "-modcacherw --trimpath=true -tags=x -e -mod=readonly " +
+		"-x -v -work -buildvcs=true -toolexec=wrap -p=2"}
 	c, err := Resolve(Flags{}, o)
 	if err != nil {
 		t.Fatal(err)
@@ -273,6 +275,11 @@ func TestGoFlagsKeepsOnlyThePreservedInheritedEntries(t *testing.T) {
 	}
 	if args := c.ListArgs(); !reflect.DeepEqual(args, []string{"-tags=x"}) {
 		t.Errorf("ListArgs = %q, want the resolved tags", args)
+	}
+	withTen := Observed{GOFLAGS: o.GOFLAGS + " -race -msan -asan -compiler=gc -cover -coverpkg=./... " +
+		"-covermode=set -buildmode=exe -ldflags=-linkmode=external -linkshared"}
+	if got, err := c.GoFlags(withTen); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("GoFlags with the ten = %q, %v; want them dropped, %q", got, err, want)
 	}
 }
 
