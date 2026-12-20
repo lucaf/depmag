@@ -1293,9 +1293,9 @@ func renderAgainst(dir string, patterns []string) ([]string, bool) {
 // context (overlayReplacesModfile, DEFECTS.md D44); vendor detection, which
 // runs before Resolve, still reads its replacement, and the error that read
 // gives comes first, by the owner's ruling of 2026-12-20. Detection follows
-// only an entry for the file itself with a non-empty replacement that is not
-// a directory; for a deletion, an entry above the file, or a replacement the
-// Go command takes for a directory, it reads the original. The query runs with no
+// an entry for the file itself with a non-empty replacement, except a
+// -modfile's replacement the Go command takes for a directory; for that, a
+// deletion or an entry above the file, it reads the original. The query runs with no
 // GOFLAGS of the user's: the two commands define edit flags (-go, -json,
 // -print, ...) that GOFLAGS would apply, changing what they print or making
 // them fail, and no entry the collection preserves acts on a read
