@@ -514,6 +514,52 @@ func TestAnOverlayAtOrBelowVendorIsRefused(t *testing.T) {
 		}
 	})
 
+	// The guard's path handling, run from cmd/ below the analysis root. A
+	// relative key is joined to the Go command's directory, not to the
+	// analysis root: ../vendor/modules.txt names the root's marker and is
+	// refused, while vendor/modules.txt names cmd/vendor/modules.txt, which is
+	// not below the root's vendor directory, and passes the guard. An
+	// absolute key is cleaned before the comparison, so ROOT/cmd/../vendor/
+	// is below vendor. A vendored source file in an existing vendor/ tree is
+	// refused like the marker.
+	for _, c := range []struct {
+		name    string
+		replace map[string]string
+		entry   string
+	}{
+		{"from cmd, ../vendor", map[string]string{"../vendor/modules.txt": "ROOT/ws.txt"}, "../vendor/modules.txt"},
+		{"from cmd, an absolute key through cmd/..", map[string]string{"ROOT/cmd/../vendor/modules.txt": "ROOT/ws.txt"}, "ROOT/cmd/../vendor/modules.txt"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := vendored(t)
+			t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, c.replace))
+			res, err := Collect(Options{Dir: filepath.Join(root, "cmd"), Patterns: []string{"./v"}})
+			entry := filepath.FromSlash(strings.ReplaceAll(c.entry, "ROOT", root))
+			if res != nil || !vendorRefusal(err, entry) {
+				t.Errorf("result %v, error %v; want the refusal at %s", res != nil, err, entry)
+			}
+		})
+	}
+
+	t.Run("from cmd, vendor/modules.txt names cmd/vendor", func(t *testing.T) {
+		root := vendored(t)
+		t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, map[string]string{"vendor/modules.txt": "ROOT/ws.txt"}))
+		res, err := Collect(Options{Dir: filepath.Join(root, "cmd"), Patterns: []string{"./v"}})
+		if err != nil || res.Context.Mode != "vendor" || res.Context.Overlay == nil {
+			t.Fatalf("error %v; want the overlay applied in vendor mode", err)
+		}
+	})
+
+	t.Run("a source file in an existing vendor tree", func(t *testing.T) {
+		root := vendored(t)
+		writeFiles(t, root, map[string]string{"vendor/example.com/dep/dep.go": "package dep\n"})
+		t.Setenv("GOFLAGS", "-overlay="+overlay(t, root, map[string]string{"vendor/example.com/dep/dep.go": "tools.go"}))
+		res, err := Collect(Options{Dir: root, Patterns: []string{"./cmd/v"}})
+		if res != nil || !vendorRefusal(err, filepath.FromSlash("vendor/example.com/dep/dep.go")) {
+			t.Errorf("result %v, error %v; want the refusal", res != nil, err)
+		}
+	})
+
 	for _, c := range []struct {
 		name, extra string
 		replace     map[string]string
