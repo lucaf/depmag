@@ -784,9 +784,11 @@ of the code.
 names four pure nits from the reviews of rel1 and rel2 and carries them,
 unchanged, to after the release. The reviews were not committed and were
 not consulted in filing this, and no commit message lists their
-non-blocking findings. **This section holds only the four items that brief
-names. It is not established that they are every non-blocking item
-deferred from rel1 and rel2.** Each is a **follow-up**, carried to after the
+non-blocking findings. **This section holds six items: the four that brief
+names and the two the owner added, below. It is not established that they
+are every non-blocking item deferred from rel1 and rel2.** *Corrected
+2026-12-21, rel3's final review, N2:* it said it held "only the four items
+that brief names". Each is a **follow-up**, carried to after the
 release by the owner's decision, and not repaired. On 2026-12-21 the owner
 accepted this list as bounded, with these limits stated, and added the two
 actionable items at the end of it, relayed.
@@ -812,11 +814,16 @@ actionable items at the end of it, relayed.
   checksum file (`DEFECTS.md` D53) has no sentence in the specification.
   Source check, 2026-12-21: `spec/depmag_spec.md` at `dfd94df` contains
   neither "checksum" nor "go.work.sum".
-- **An invalid byte in a `GOFLAGS` value recorded as U+FFFD.** *Relayed*,
+- **An invalid byte in a `GOFLAGS` build tag recorded as U+FFFD.** *Relayed*,
   from the owner's decision of 2026-12-21 on rel3's reviews. A tag holding
   a byte that is not valid UTF-8 is recorded with U+FFFD in its place,
-  because `go env -json` prints the byte so. rel3's semantic re-review did
-  not examine whether this fits §9.4's sentence that a value such as a build
+  because `go env -json` prints the byte so. *Observed*, relayed: two
+  reviews in rel2's third repair round, at tip `c550a16`, found
+  `-tags=a\xffb` admitted and recorded as `a�b`. Only a build tag was
+  observed; entries passed through to the Go command are a separate,
+  unmeasured item under rel3 below. *Title corrected 2026-12-21, rel3's
+  final review, N3:* it said "a `GOFLAGS` value". rel3's semantic re-review
+  did not examine whether this fits §9.4's sentence that a value such as a build
   tag "is shown with its bytes unchanged".
 - **No vendor-guard tests for symbolic links and letter case.** *Relayed*,
   as above. §2.2.1 says the vendor guard compares entries "links not
@@ -829,6 +836,11 @@ actionable items at the end of it, relayed.
 
 *Source.* The non-blocking findings of rel3's code, fixture and semantic
 reviews and re-reviews, of `2111d8d..f5a1947` and of the repairs after it.
+That range is what those reviews examined. The rebase that followed left
+`f5a1947` off the branch: it is not an ancestor of `main`, checked on
+2026-12-21 with `git merge-base --is-ancestor f5a1947 main`. rel3's final
+edits were reviewed at `996b44b`; that review's items are at the end of
+this section.
 The reviews were not committed. Each is a **follow-up**, carried to after
 the release by the owner's decision of 2026-12-21, and not repaired. Items
 named above, and those the owner's final pass of 2026-12-21 repaired, are
@@ -873,3 +885,22 @@ not repeated.
   omits `--config`; step 9 cites ADR-0011 and ADR-0012 but not ADR-0013;
   the flow draws failure edges from five steps only; and the list of
   packages handling machine-local paths leaves out `internal/buildctx`.
+
+*rel3's final review.* The fresh review of rel3's final edits at
+`996b44bc11fe0342c83153e4d2399087efc1056b`, relayed from rel3's final
+report; all its items non-blocking, none repaired before the release. N1 to
+N3 are applied in this file on 2026-12-21, in the rel1 and rel2 section and
+in this section's source paragraph. N4 to N6 are relayed summaries, each a
+**follow-up**, not repaired:
+
+- *N4.* Item kinds outside this file's list.
+- *N5.* The `README.md:8` note, under D21's citation backlog
+  above, lacks its "at `<commit>`" pins.
+- *N6.* A shortened quotation of the manual.
+
+From the same review, outside N1 to N6, and kept apart from the observed
+build-tag substitution above:
+
+- *Inference, unmeasured.* Entries DepMag passes through to the Go command
+  may reach it with U+FFFD in place of a byte that is not valid UTF-8, as a
+  build tag is recorded. Not measured. A **follow-up**, not repaired.

@@ -46,9 +46,10 @@ go build -o depmag ./cmd/depmag
 ```
 
 `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` is an optional route.
-It was **not verified** when these notes were written: no run of it is
-recorded, and ADR-0010 lists what it stamps from the public proxy as
-unmeasured. The README's install section has the first-use example.
+On 2026-12-21 it was checked only to install and launch, on linux/arm64: it
+built, and the binary printed its usage. The first-use example and offline
+use were not run with it, and ADR-0010 lists what it stamps from the public
+proxy as unmeasured. The README's install section has the first-use example.
 
 ## Supported hosts
 
@@ -59,6 +60,11 @@ What has been run: continuous integration on Ubuntu with Go 1.26.3, 1.26.8 and
 1.27.1, and development measurements on macOS (darwin/arm64). There is no
 continuous integration on macOS, WSL has not been tested, and no binary built
 by one Go version and run against another has been tested.
+
+WSL was not verified for v0.1.0. Whether a repository under the Windows
+drive mount (`/mnt/c`) is supported is an open question,
+[PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9, so keep your
+repositories on WSL's own Linux filesystem.
 
 ## Compatibility policy for 0.x
 

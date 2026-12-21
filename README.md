@@ -2,8 +2,8 @@
 
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
-> **Status: 0.x pre-release.** First public release `v0.1.0`; interfaces may
-> change before 1.0.0; see the [release notes](docs/RELEASE-NOTES-v0.1.0.md)
+> **Status: 0.x.** `v0.1.0`, the first public release, is published;
+> interfaces may change before 1.0.0; see the [release notes](docs/RELEASE-NOTES-v0.1.0.md)
 > for known limitations.
 >
 > Target-scoped graph collection, ownership
@@ -69,10 +69,16 @@ git checkout v0.1.0
 go build -o depmag ./cmd/depmag
 ```
 
+WSL was not verified for v0.1.0. Whether a repository under the Windows
+drive mount (`/mnt/c`) is supported is an open question,
+[PENDING-DECISIONS.md](docs/decisions/PENDING-DECISIONS.md) O9, so keep
+your repositories on WSL's own Linux filesystem.
+
 Put the `depmag` binary on your `PATH`. Optionally,
 `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` builds it from the
-module proxy instead. That route was **not verified** when v0.1.0 was
-published.
+module proxy instead. On 2026-12-21 that route was checked only to install
+and launch, on linux/arm64: it built, and the binary printed its usage. The
+first-use example and offline use were not run with it.
 
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its

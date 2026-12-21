@@ -797,6 +797,13 @@ graph-affecting input matches: GOOS, GOARCH, CGO_ENABLED, tags, module mode,
 mismatch, and it is yours to apply: compare the `analysed with` line, or
 `effective_context.toolchain`, first.
 
+### Windows under WSL
+
+WSL was not verified for v0.1.0. Whether a repository under the Windows
+drive mount (`/mnt/c`) is supported is an open question,
+[PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9, so keep your
+repositories on WSL's own Linux filesystem.
+
 ## Where the examples come from
 
 Every example in this manual but the last row's, which is a `go list` run,
