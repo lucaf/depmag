@@ -90,8 +90,9 @@ is their acceptance.
 6. **Withheld names.** An unknown flag's name can spell anything, a path
    included. A name is what follows the one or two leading dashes, up to any
    `=`. One that matches `[A-Za-z0-9][A-Za-z0-9_-]*` whole is printed. Each
-   distinct name that does not is not printed; the same warning says how many
-   were withheld. A withheld name triggers the warning like any other, also
+   distinct name that does not is not printed; where there is at least one, the
+   same warning says how many were withheld, and otherwise it gives no count.
+   A withheld name triggers the warning like any other, also
    where it is the only unapplied entry.
 
 ### Wording
@@ -144,7 +145,7 @@ silent.
 ### Print every name as written
 `GOFLAGS=-/abs/dir=1` exits 0 (*measured*), so a successful run would print
 `-/abs/dir`, against `GOVERNANCE.md:165`: "no machine-local path or secret
-enters output or committed configuration". `internal/buildctx/buildctx.go:353–357`
+enters output or committed configuration". `internal/buildctx/buildctx.go:358–359`
 records the owner's reading of 2026-10-07 that this excepts "a filed or ruled
 path". Item 6 needs no such exception for a path.
 
@@ -205,8 +206,9 @@ Results are unchanged. Only standard error of a run that exits 0 changes.
 >   it, and never its value. A flag's name, without its one or two leading
 >   dashes, is printed only if it is one ASCII letter or digit followed by
 >   none or more ASCII letters, digits, `_` or `-`; the warning does not
->   print any other, says how many distinct names it withheld, and is written
->   also where it withholds every name. Where it names `-test`, it says that
+>   print any other. Only where it withholds at least one name does it say
+>   how many distinct names it withheld; it is written also where it
+>   withholds every name. Where it names `-test`, it says that
 >   `-test` was ignored and that `--tests` chooses whether tests are
 >   included. Where it names `-pgo`, it says that DepMag always loads
 >   packages with its own `-pgo=off`, and does not suggest that the inherited
@@ -233,8 +235,8 @@ let it print, so it shows no path spelled with a separator."
 
 S1 inserts lines, so unpinned citations of the specification below line 237
 move. *Measured* by applying S1, S2, A1, A2, H1 and H2 to a scratch clone:
-`TestSpecificationCitationsAreTrue` (`internal/docs`) then reports 285
-problems, on 283 distinct citations, in the five enforced records. The acceptance patch updates them.
+`TestSpecificationCitationsAreTrue` (`internal/docs`) then reports 283
+problems, on 281 distinct citations, in the five enforced records. The acceptance patch updates them.
 
 ## Existing promises this touches
 
@@ -313,6 +315,7 @@ existing amendment is named by its title, since A1 follows it.
 | Exit-2 standard error names no producer; case 08 is byte-identical | `docs/decisions/ADR-0010-producer-identification.md:33`, `:1637`, `:2086` | Exit 2 is unchanged, and the warning is no result, so it carries no producer |
 | Item 5: the child processes get the inherited environment "plus three groups of settings" | `docs/decisions/ADR-0010-producer-identification.md:2112–2113` | Holds if the test controls its own process's environment, which its children inherit, rather than adding a fourth group |
 | The fixture keeps "`GOCACHE` and `GOENV`" at "their values" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:1110–1111` | Holds: `run05` leaves `GOENV` alone and isolates a persisted setting through `GOFLAGS`, below |
+| Run 5: under `GOFLAGS=-tags=T/out/side`, "output byte-identical to the same run with `--tags`" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:1187–1188` | Holds: both arms of `run05` set the process `GOFLAGS`, so no persisted setting reaches either and neither prints the warning (*measured* below) |
 | Exit-0 runs "wrote nothing to standard error" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:191`, `docs/decisions/PENDING-DECISIONS.md:1989`, `:2039` | Records of past measurements |
 
 No sentence of the specification or an Accepted ADR states, as a rule for
@@ -363,10 +366,13 @@ requirement in prose and stays true under that control.
 **`run05` keeps `GOENV` at its value**, by the owner's decision. Its arm that
 types `--tags` sets the process `GOFLAGS=-tags=` in place of an empty one. That
 is non-empty, so it hides a persisted setting, and it is honoured, so W2
-expects silence for it; the typed `--tags` replaces its empty set. *Measured*
+expects silence for it. No precedence rule is involved
+(`spec/depmag_spec.md:191–194`): an empty `-tags=` sets nothing, and the
+conflict check needs both sides non-empty
+(`internal/buildctx/buildctx.go:543`). *Measured*
 with `-e` persisted: the whole fixture passes with that arm changed, at
-`730d938` and with the prototype; unchanged, `run05` fails with the prototype
-only.
+`730d938` and with the prototype, and no run of either arm prints the
+warning; unchanged, `run05` fails with the prototype only.
 
 ### Other documents
 
@@ -401,13 +407,13 @@ Unless a row says otherwise, a case runs on testmodes with target `./app`.
 | Case | Setup | Expected | At `730d938` |
 |---|---|---|---|
 | W1 | `GOFLAGS=-test`; `surface`, `impact` of `corp.example/aaa` and `who --module` of it, each as text and `--json`, each with `--tests` omitted, `exclude`, `include` and `only`; and, with `--tests` omitted only, `--test` and `-test=false` for `surface` in both formats | exit 0; one warning, naming `-test`, with its clause and not `-pgo`'s, also under `only`, which loads twice; standard output byte-identical to the same run with an empty `GOFLAGS`, and one valid document under `--json`; in the `surface` document `corp.example/tdep` is absent when `--tests` is omitted or `exclude`, present under `include` and `only` | fails: no warning |
-| W2 | twotargets, `surface ./cmd/alpha`; each alone: empty, `-tags=x`, `--tags=x`, `-tags=`, `-mod=readonly`, `--mod=readonly`, `-mod=`, an absolute `-modfile` and `-overlay`, each also with two dashes, each of the thirteen, `--trimpath` | exit 0, standard error empty | passes |
+| W2 | twotargets, `surface ./cmd/alpha`; each alone: empty, `-tags=x`, `--tags=x`, `-tags=`, `-mod=readonly`, `--mod=readonly`, `-mod=`, `-modfile=`, `-overlay=`, an absolute `-modfile` and `-overlay`, each also with two dashes, each of the thirteen, `--trimpath` | exit 0, standard error empty | passes |
 | W3 | pgotestre with a `default.pgo`, target `./cmd/...`, `surface --json --tests=include`; `-pgo=auto`, `-pgo=off`, `-pgo`, `--pgo=<file>` | exit 0; the warning names `-pgo`, with its clause and not `-test`'s, and prints no value but the clause's own `-pgo=off`; the document equals that of the copy without a profile and with an empty `GOFLAGS`, so the load ran with `-pgo=off` | fails: no warning |
 | W4 | `surface --json --tests=only`; `-toolexec=zqva<NBSP>-zqvsecret<TAB>--work<TAB>-trimpath -e=true -pgo=off -test -tags=zqvb -debug-trace=zqvc -find -nosuch=zqvd --e -test=false -coverprofile=zqve`, where `<TAB>` is a tab, which separates entries, and `<NBSP>` a no-break space, which does not | exit 0; one warning, naming exactly `-toolexec, -work, -e, -pgo, -test, -debug-trace, -find, -nosuch, -coverprofile`, with both clauses; no `zqv` and no `=true` | fails: no warning |
-| W5 | `-test -race` against `-race`, and `-test '-x'` against `'-x'`, for `surface`; `-test` against empty for an unmatched target, for an unreachable `impact` and `who` subject, and for a `surface --json` and a `who --json` run whose standard output refuses the write | exit 2, nothing on standard output, standard error byte-identical to the run without the dropped entry | passes |
+| W5 | `-test -race` against `-race`, and `-test '-x'` against `'-x'`, for `surface`; `-test` against empty for an unmatched target, for an unreachable `impact` and `who` subject, and for a `surface --json`, an `impact --json` and a `who --json` run whose standard output refuses the write | exit 2, nothing on standard output, standard error byte-identical to the run without the dropped entry | passes |
 | W6 | `surface --json`; process `GOFLAGS` empty and a temporary `GOENV` file with `GOFLAGS=-test -trimpath`; the same file with `-trimpath` alone; and a process `-trimpath` over a file with `-test` | the warning names `-test`; silence; silence | first arm fails, the others pass |
-| W7 | `surface --json`; each alone: `-e`, `-find`, `-work`, `-toolexec=zqv`, `-debug-trace=zqv`, `-nosuch=zqv` | exit 0; the warning names exactly that flag, with neither clause and no `zqv`; the document of an empty `GOFLAGS` | fails: no warning |
-| W8 | `surface --json`; (a) each alone: `-/zqv/dir=1`, `-_zqv`, `-zqvé`; (b) `-e -/zqv/a=1 --/zqv/a=2 -zqv.b -trimpath -zqv:c -test`; (c) `-Ab-c_9- --9x` | exit 0 and the document of an empty `GOFLAGS`; one warning, no `zqv` in it; (a) names no flag, `1 flag name withheld`, neither clause; (b) names exactly `-e, -test`, with `-test`'s clause, `3 flag names withheld`; (c) names exactly `-Ab-c_9-, -9x`, nothing withheld | fails: no warning |
+| W7 | `surface --json`; each alone: `-e`, `-find`, `-work`, `-toolexec=zqv`, `-debug-trace=zqv`, `-nosuch=zqv-test-pgo`, `-testx`, `-pgox` | exit 0; the warning names exactly that flag, with neither clause and no `zqv`; the document of an empty `GOFLAGS` | fails: no warning |
+| W8 | `surface --json`; (a) each alone: `-/zqv/dir=1`, `-_zqv`, `-zqvé`, `-zqv٣` (a non-ASCII digit); (b) `-e -/zqv/a=1 --/zqv/a=2 -zqv.b -trimpath -zqv:c -test`; (c) `-Ab-c_9- --9x`; (d) `-e -/zqv/dir=1` | exit 0 and the document of an empty `GOFLAGS`; one warning, no `zqv` in it; (a) names no flag, `1 flag name withheld`, neither clause; (b) names exactly `-e, -test`, with `-test`'s clause, `3 flag names withheld`; (c) names exactly `-Ab-c_9-, -9x`, nothing withheld; (d) names exactly `-e`, `1 flag name withheld`, neither clause | fails: no warning |
 
 W5's subject and write arms matter because they fail after the analysis
 completes. Its write arm uses `--json` only: *measured* at `730d938`, a text
@@ -437,7 +443,7 @@ fails the cases named:
 | knows the four applied entries by one dash only | W2 |
 | knows `-modfile` and `-overlay` by one dash only | W2 |
 | splits `GOFLAGS` at any Unicode space | W4 |
-| splits `GOFLAGS` at a space only | W1, W2, W4 |
+| splits `GOFLAGS` at a space only | W4 |
 | reads the process `GOFLAGS`, not the effective one | W6 |
 | sorts the names | W4, W8 |
 | warns on standard output | W1, W3, W4, W6, W7, W8 |
@@ -453,6 +459,11 @@ fails the cases named:
 | withholds a single name without saying so | W8 |
 | counts a withheld name once per entry | W8 |
 | writes the withheld count as a second line | W8 |
+| omits the count of one withheld name beside a printed one | W8 |
+| admits any Unicode digit | W8 |
+| warns for an empty `-modfile=` or `-overlay=` | W2 |
+| chooses a clause by searching the text of `GOFLAGS` | W7 |
+| warns for `impact` when only writing its result fails | W5, write arm |
 
 W3 rests on `TestEveryPackageLoadRunsWithPgoOff` (`internal/collect`) for the
 arguments of each load, which this change must leave passing. That test has no
@@ -472,7 +483,7 @@ the implementation adds one.
 
 ## Choices the owner has made on this draft
 
-*Relayed*, 2026-12-21; none is acceptance of this record.
+*Relayed*, 2026-12-21 and 2026-12-22; none is acceptance of this record.
 
 1. **No §11 row.** The warning is not part of the fixture matrix.
 2. **The wording** proposed above, with its `depmag: warning:` prefix.
@@ -482,8 +493,8 @@ the implementation adds one.
    the program, `spec/depmag_spec.md:197` unchanged, D43's breach open.
 6. **`run05`** keeps `GOENV` at its value and uses `GOFLAGS=-tags=`.
 
-The plural "2 flag names withheld", and "GOFLAGS sets flags" where every name
-is withheld, are this draft's own words.
+7. **The other two wordings**: "2 flag names withheld", and, where every name
+   is withheld, "GOFLAGS sets flags which DepMag did not pass".
 
 ## Acceptance
 
