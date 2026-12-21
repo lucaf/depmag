@@ -194,7 +194,7 @@ flag's name is not treated as a path and is shown as written."
 
 S1 inserts lines, so unpinned citations of the specification below line 237
 move. *Measured* by applying S1, S2, A1 and A2 to a scratch clone:
-`TestSpecificationCitationsAreTrue` (`internal/docs`) then reports 271 of them
+`TestSpecificationCitationsAreTrue` (`internal/docs`) then reports 277 of them
 in the five enforced records. The acceptance patch updates them.
 
 ## Existing promises this touches
