@@ -688,14 +688,18 @@ func splitGoflags(s string) []string { return strings.FieldsFunc(s, isGoflagsSep
 // third dash or an empty name is a non-flag the Go command refuses for every
 // command but `go env` and `go bug`, which suppress the error, and the
 // collection's `go list` never sees the user's GOFLAGS as written
-// (DEFECTS.md D47). One rule is DepMag's own: a name holding white space or
-// a character that does not print is refused too. The Go command refuses it
+// (DEFECTS.md D47). One rule is DepMag's own: a name holding white space, a
+// character that does not print, a byte that is not valid UTF-8 or U+FFFD is
+// refused too. The Go command refuses it
 // as a flag it does not know, and DepMag knows no flag by it either; dropped
 // as an unknown entry, `-trimpath<VT>-overlay=ov.json` would analyse where
 // the Go command builds nothing, and it reads as two entries to anyone who
-// cannot see the control character. A name of visible characters the Go
-// command does not know is not refused here: DepMag keeps no copy of the Go
-// command's flag registry, and drops it as before.
+// cannot see the control character. U+FFFD prints, and is refused all the
+// same: go env -json, which DepMag reads GOFLAGS from, prints a byte that is
+// not valid UTF-8 as U+FFFD, so the two cannot be told apart (the owner's
+// ruling of 2026-12-21). Any other name of visible characters the Go command
+// does not know is not refused here: DepMag keeps no copy of the Go command's
+// flag registry, and drops it as before.
 func goflagsEntries(s string) ([]string, error) {
 	entries := splitGoflags(s)
 	for _, tok := range entries {

@@ -777,3 +777,99 @@ of the code.
 - Inference, not measured: a fixture that separated the mutant would also
   reach the branch carried under `N1` / `NIT-1`.
 - Remaining: a separating fixture, or a proof that none exists.
+
+## The release candidates rel1 and rel2, carried on 2026-12-21
+
+*Source and limit.* The owner's brief of 2026-12-21 for the candidate rel3
+names four pure nits from the reviews of rel1 and rel2 and carries them,
+unchanged, to after the release. The reviews were not committed and were
+not consulted in filing this, and no commit message lists their
+non-blocking findings. **This section holds only the four items that brief
+names. It is not established that they are every non-blocking item
+deferred from rel1 and rel2.** Each is a **follow-up**, carried to after the
+release by the owner's decision, and not repaired. On 2026-12-21 the owner
+accepted this list as bounded, with these limits stated, and added the two
+actionable items at the end of it, relayed.
+
+- **D14's "That" nit.** *Record.* A sentence of `DEFECTS.md` D14 opening
+  with "That". Source check, 2026-12-21: D14's closing paragraph has the
+  sentence "The JSON document is as §8 states. That is what" followed by
+  its continuation (`DEFECTS.md`, under D14); whether this is the sentence
+  the review meant is not established here.
+- **An ADR-0012 annotation.** *Authority presentation.* Named by the brief
+  only; its content was not available to this filing.
+- **D21's citation backlog.** *Citation.* `DEFECTS.md` D21 records that the
+  citation check is enforced on five files and that the rest of `docs/`
+  carries a backlog. Source check, 2026-12-21: `enforced` in
+  `internal/docs/citations_test.go` lists five files at `dfd94df`. Carried
+  with it, by the owner's decision of 2026-12-21: ADR-0007's unpinned
+  citations of `README.md:8` (at its lines 1062 and 1080) named the line its
+  implementation changed at `2111d8d`; the README's status lines added in
+  the candidate rel3 moved that text to line 12. Measured by rel3's code
+  re-review; ADR-0007 is Accepted and not edited.
+- **A specification sentence for D53.** *Authority presentation.* The
+  refusal of a workspace analysis that needs a write to the workspace's
+  checksum file (`DEFECTS.md` D53) has no sentence in the specification.
+  Source check, 2026-12-21: `spec/depmag_spec.md` at `dfd94df` contains
+  neither "checksum" nor "go.work.sum".
+- **An invalid byte in a `GOFLAGS` value recorded as U+FFFD.** *Relayed*,
+  from the owner's decision of 2026-12-21 on rel3's reviews. A tag holding
+  a byte that is not valid UTF-8 is recorded with U+FFFD in its place,
+  because `go env -json` prints the byte so. rel3's semantic re-review did
+  not examine whether this fits §9.4's sentence that a value such as a build
+  tag "is shown with its bytes unchanged".
+- **No vendor-guard tests for symbolic links and letter case.** *Relayed*,
+  as above. §2.2.1 says the vendor guard compares entries "links not
+  resolved and letter case kept". rel3's code and fixture reviews measured
+  that a mutant resolving links and a mutant folding case each pass every
+  test in `internal/collect`; `DEFECTS.md` D44 records a by-hand measurement
+  of both spellings.
+
+## The release candidate rel3, carried on 2026-12-21
+
+*Source.* The non-blocking findings of rel3's code, fixture and semantic
+reviews and re-reviews, of `2111d8d..f5a1947` and of the repairs after it.
+The reviews were not committed. Each is a **follow-up**, carried to after
+the release by the owner's decision of 2026-12-21, and not repaired. Items
+named above, and those the owner's final pass of 2026-12-21 repaired, are
+not repeated.
+
+- *Citation.* `CORPUS-COLLECTION.md`'s citations `spec/depmag_spec.md:3312–3314`
+  and `:3310–3312` are stale in the same way as the two pinned at `e025f2f`.
+- *Record.* Wording in rel3's own corrections: `CORPUS-COLLECTION.md`'s
+  "the last commit to change this file" is no longer true of its own
+  section; MILESTONE-0010's "the parenthesis is no longer true" overstates,
+  since one of its three claims became untrue; and this file's D14 item
+  places the sentence in D14's closing paragraph, where it is in the
+  paragraph before it.
+- *Record.* `FIRST-RELEASE-SCOPE.md`: decision 1 and two *Unresolved
+  questions* items read as open where they stand, with their answers in
+  *Notes of 2026-12-21* and no pointer to them; rows 1 and 13 refer to
+  "decision 1's dated note" and to *Unresolved questions* for the answers.
+- *Test comment.* `cmd/depmag/main_test.go`'s comment that the rider "stays
+  unpinned, as PENDING-DECISIONS O7 leaves it" contradicts O7's correction
+  of 2026-12-21.
+- *Code comment.* `internal/report/surface.go` quotes §7.2 as "Only LOST sets
+  are pairwise disjoint", a sentence the specification no longer contains.
+- *Test hardening.* The vendor guard's cleaning case has no mirror: nothing
+  fails a guard that also refuses an uncleaned spelling such as
+  `vendor/../extra.txt`. rel3's new refusal cases do not assert that no
+  package was loaded; the earlier cases of the same test do.
+- *Presentation, release notes.* "Refuses one that disagrees with a DepMag
+  flag": only `-tags` has a DepMag flag, and `-mod` is refused against
+  vendor detection. "A release that changes one says so in its notes" goes
+  beyond the owner's 0.x wording.
+- *Presentation, manual.* The producer line's pattern shows the revision as
+  always present; mode `mod` is listed though DepMag resolves only readonly
+  and vendor; "everything else external is indirect" leaves out ownerless
+  packages; §2.1's "pure" `go.work` qualifier is missing; the ownership
+  diagram does not show §4.3's refusal of a target-owning module asserted
+  external; the `impact` question is a paraphrase in quotation marks; §6.4's
+  mixed ambiguous case is not described; "DepMag never modifies your
+  repository" is unqualified; and the hand-written `.depmag.json` example
+  falls under "every example was printed by a DepMag binary".
+- *Presentation, architecture.* Configuration discovery's "more than one is
+  a conflict" counts candidates where the code counts accepted files, and
+  omits `--config`; step 9 cites ADR-0011 and ADR-0012 but not ADR-0013;
+  the flow draws failure edges from five steps only; and the list of
+  packages handling machine-local paths leaves out `internal/buildctx`.

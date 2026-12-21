@@ -119,8 +119,9 @@ func TestMalformedGoflagsEntriesAreRefused(t *testing.T) {
 		{"-trimpath\u00a0-overlay=ov.json", "-trimpath\u00a0-overlay=ov.json", "invisible character"},
 		{"-trimpath\u200b-overlay=ov.json", "-trimpath\u200b-overlay=ov.json", "invisible character"},
 		{"-x\x1b[2J", "-x\x1b[2J", "invisible character"},
-		// A byte that is not UTF-8, alone and beside an admitted entry, by the
-		// owner's ruling of 2026-12-21; admitted, and dropped, until then.
+		// A byte that is not UTF-8, alone and inside an entry whose visible
+		// parts read as two entries, by the owner's ruling of 2026-12-21;
+		// admitted, and dropped, until then.
 		{"-a\xffb", "-a\xffb", "not UTF-8"},
 		{"-trimpath\xff-overlay=ov.json", "-trimpath\xff-overlay=ov.json", "not UTF-8"},
 		{"-a\ufffdb", "-a\ufffdb", "U+FFFD"},

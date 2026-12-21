@@ -382,7 +382,7 @@ no import path for it, and §14.4 makes the comparison on the package
 import paths `go list` reports (`spec/depmag_spec.md:3310–3312`).
 No unregistered buildable `main` package was found. The individual
 import paths are in the target table above. This satisfies §14.4's
-independent enumeration (`spec/depmag_spec.md:3306–3314`).
+independent enumeration (`spec/depmag_spec.md:3306–3314` at `e025f2f`).
 
 ## Rook diagnostic script — exact bytes
 
@@ -486,7 +486,7 @@ The owner closed the corpus-wide target preflight on 2026-10-14 after
 the Rook supplement and containerd failing-target disposition. No
 expected-module or `go.mod` mismatch needs amendment. The 49
 registered expected sets freeze as §14.4 requires
-(`spec/depmag_spec.md:3294–3304`). The Windows-only target stays in
+(`spec/depmag_spec.md:3294–3304` at `e025f2f`). The Windows-only target stays in
 the historical registration but contributes no admissible target.
 Forty-eight target patterns across twenty repositories passed
 target preflight and proceed to later checks. This is an eligibility
@@ -825,3 +825,14 @@ with their purposes, in `attempts.tsv`. What the archive's dispositions
 are, how each was authenticated, and what they report is in
 `CORPUS-RESULTS.md`, which reconciles them with the target table above and
 with the committed manifest.
+
+## Correction, 2026-12-21: two citations into §14.4
+
+Two citations above were read at `e025f2f`, the last commit to change this
+file, and are now pinned there: the independent enumeration
+(`spec/depmag_spec.md:3306–3314` at `e025f2f`) and the frozen expected sets
+(`spec/depmag_spec.md:3294–3304` at `e025f2f`). At later commits the
+specification grew above §14, and at `dfd94df` those line numbers fall in
+§14.3. The text they cite is in §14.4 there: the independent enumeration at
+lines 3452–3460, and the expected sets freezing at lines 3440–3450. The
+claims they support are unchanged.

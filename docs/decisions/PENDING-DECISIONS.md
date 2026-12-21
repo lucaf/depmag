@@ -1818,7 +1818,7 @@ printed wording, all written by this candidate at `8d5506a`:
 `cmd/depmag/printed_test.go`'s ambiguous-name test. At `6e4dcf1` each asserts
 only the half that does not take a side — "This subject is not third-party code,
 so that question is not about it." — so no test now pins a reading. The screen
-and the comments are recorded, not changed.
+and the comments are recorded, not changed. *Corrected, 2026-12-21: see* O7, 2026-12-21 *at the end of this file.*
 
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this
@@ -2526,3 +2526,30 @@ line, so an insertion here moves none of them. Citations of
 below it, from every record that cites it, and each must be rebased in the
 same change. D35 in `docs/implementation/DEFECTS.md` records the property and
 what one correction cost before the citation form changed.
+
+## O7, 2026-12-21
+
+Placed here, not in O7, so that no line cited by number moves.
+
+*Corrected, 2026-12-21 (records only).* O7's measurement of the shipped
+screen, in `localboundary/app`, no longer shows the rider.
+`example.com/lb/tools` is a `local` module, and on the owner's decisions of
+2026-12-19 on `docs/implementation/DEFECTS.md` D19 a `local` subject's answer
+reads "This subject is not external, so that question is not about it." with
+no owner-set sentence ("This subject is not external",
+`internal/report/who.go:291`). Measured with a binary built from `dfd94df`,
+go1.27.1, `who --module ./cmd/app example.com/lb/tools` in `localboundary/app`
+prints that sentence and not the rider. The rider, and with it the first
+reading, is still printed for a first-party or standard-library subject
+("defined only for third-party code", `internal/report/who.go:296`): with the
+same binary, `who --module ./cmd/app example.com/lb/app` there prints it. For
+a `local` subject the three tests O7 names (`cmd/depmag/main_test.go`'s
+non-external answer test, `internal/report/who_test.go`'s `checkNotThirdParty`
+and `cmd/depmag/printed_test.go`'s ambiguous-name test) now assert the "not
+external" sentence and the absence of "defined only for third-party code". For
+a first-party subject the rider is pinned byte for byte, by the who baseline's
+`assertedexternal` case for `example.com/ae/app` and by heuristiccues' `B4`:
+measured at `dfd94df`, deleting the rider fails those two subtests of
+`TestWhoDefaultOutputMatchesTheBaseline` and
+`TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`. The measurement at
+`b997118` in O7, that deleting it leaves the suite green, no longer holds.

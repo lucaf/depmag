@@ -69,6 +69,11 @@ impact    Affected modules          3
     a split would double two columns; the same figures are split on each
     root's `impact` screen. (§7.2 is not a ground: it names `REACH` and
     `SHARED` only, and `AFF` overlaps across roots — `DEFECTS.md` D23.)
+    *Corrected, 2026-12-21 (records only):* the parenthesis is no longer
+    true. Since `6cd25c4`, on the owner's decision of 2026-12-19 on D23,
+    §7.2 names `AFF` too: "`AFF` counts modules, and it overlaps too"
+    (`spec/depmag_spec.md:1918` at `2111d8d`). It still does not name
+    `FULL`. The verdict stands on the grounds before the parenthesis.
   - `who` `shared by N direct roots` (owner ruling): every owner is already
     named, with its package count, under *Direct-root owners*, higher on the
     same screen; on `xgroup` one of the two is `golang.org/x/text`. §5.2 groups for

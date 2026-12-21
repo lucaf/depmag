@@ -91,8 +91,8 @@ func Surface(w io.Writer, p Producer, r *collect.Result) error {
 	// and FULL are per-root cells,
 	// not standalone counts, and splitting them would double two columns; the
 	// same two figures are split on each root's `impact` screen, where they
-	// stand alone. (§7.2's no-summing rule names REACH and SHARED, not AFF and
-	// FULL, so it is not relied on here.) The package count is not a module
+	// stand alone. (§7.2's no-summing rule names REACH, SHARED and AFF, not
+	// FULL, and it is not the ground here.) The package count is not a module
 	// count, and §5.2 groups modules.
 	fmt.Fprintf(w, "    %s:  %5d\n", groupPattern, split.group)
 	fmt.Fprintf(w, "    %s:  %5d\n", otherExternal, split.other)

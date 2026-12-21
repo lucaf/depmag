@@ -3802,6 +3802,18 @@ History, superseded by the rule above:
   argument is joined to and which spelling names a path under both, in the
   code's comments and in this text.
 
+**Corrected, 2026-12-21 (records only).** Two statements above are not true
+as written, and are kept. The history line for `9249d87` says it stated the
+rule "in the code's comments and in this text": `9249d87` changed only
+citations in this file (its message reads "DEFECTS.md: citation upkeep
+only"), and this entry's text was written by `6cd25c4`. And the heading
+"History, superseded by the rule above" covers current behaviour as well:
+only `4b864fa`'s judgement against the directory the analysis root resolves
+to alone was superseded. `776a7bc`'s judgement against the analysis root as
+given as well, and `9249d87`'s statement of which directory a relative
+argument is joined to and which spelling names a path under both, are part
+of the rule above.
+
 Pinned by `TestAnExplicitConfigurationThatCannotBeAcceptedIsNamedByItsLocator`
 (`internal/ownership/config_test.go`): each of the four messages inside the
 analysis root and outside it; a `../` path that returns into the root and one
