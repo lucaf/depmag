@@ -194,7 +194,9 @@ Rules:
   no silent precedence rule;
 - `-modfile` and `-overlay` are recorded by identity (canonical relative path
   and content digest), never by absolute path (§9.4);
-- non-graph-affecting `GOFLAGS` entries are preserved and passed through;
+- non-graph-affecting `GOFLAGS` entries are preserved and passed through,
+  except the ten entries refused below, which are refused at every value,
+  one that changes no graph included;
 - CGO_ENABLED is `--cgo` when it is exactly `0` or `1`, else a
   process-environment `CGO_ENABLED` of exactly `0` or `1`, else the Go
   command's own selection for the resolved GOOS and GOARCH, obtained from the
@@ -215,7 +217,71 @@ Rules:
   toolchain's `$GOROOT/go.env`, is a default that `--cgo`, `--goos` or
   `--goarch` overrides. This is an explicit exception to §16 principle 26 for
   those three settings only; a persisted `GOFLAGS` entry still conflicts
-  with a disagreeing flag as above.
+  with a disagreeing flag as above;
+- an inherited `GOFLAGS` entry `-race`, `-msan`, `-asan`, `-compiler`,
+  `-cover`, `-coverpkg`, `-covermode`, `-buildmode`, `-ldflags` or
+  `-linkshared`, from the environment, a `GOENV` file or `$GOROOT/go.env`,
+  with one dash or two, with or without a value, is refused with exit code 2
+  at any value, `-race=false` included, before any package is loaded. Each
+  selects instrumentation, a compiler, a build mode or linker flags, a build
+  DepMag neither reproduces nor records. The diagnostic says `GOFLAGS` and
+  names each of these entries present, once, with one dash and without its
+  value. The refusal comes after `GOFLAGS` validation, which refuses an
+  entry holding a quote, an entry that is not a flag, one whose flag name
+  contains whitespace, a non-printing character, U+FFFD or a byte that is
+  not valid UTF-8, a bare `-tags`, `-mod`, `-modfile` or `-overlay`, and two
+  different values of one of those four; after the conflicts above; and
+  before the `-modfile` and `-overlay` are read. DepMag reads `GOFLAGS` from
+  `go env -json`, which prints a byte that is not valid UTF-8 as U+FFFD, so
+  the two are refused alike. It decides these ten entries only: it does not
+  refuse or record any other entry, graph-affecting or not;
+- an `-overlay` with any entry at or below the `vendor` directory of the
+  analysis root is refused with exit code 2 before any package is loaded,
+  naming the entry. Outside workspace mode, a relative entry is made
+  absolute against the directory the Go command runs in, each entry is
+  cleaned as the Go command does and compared with `vendor` under the
+  analysis root of §2.2, links not resolved and letter case kept, and
+  `vendor` is matched as a whole path element. An entry replacing
+  `vendor/modules.txt`, deleting `vendor` or creating it is refused, and so
+  is an overlay of a vendored source file, while one below a sibling such
+  as `vendor-tools` is not. DepMag selects the module mode from the
+  `vendor` directory on disk, which the Go command reads through the
+  overlay. The refusal of the ten entries above comes before this one.
+  Where the check of the module or workspace the Go command finds also
+  refuses the overlay, that refusal is reported, not this one;
+- an `-overlay` under which the Go command's overlay lookup finds the
+  `-modfile` in effect replaced or deleted, through an entry for that file
+  or for a directory above it, is refused with exit code 2 before any
+  package is loaded. The diagnostic names the entry as the overlay spells it
+  and says whether it replaces or deletes the `-modfile`. DepMag records the
+  `-modfile` on disk, not what the Go command would read in its place. Paths
+  are matched as the Go command matches overlay paths: the entry and the
+  `-modfile` as passed to the Go command are made absolute against the
+  directory it runs in and cleaned, links and letter case left as spelled.
+  Where that lookup leaves the original file read, the overlay is applied
+  and the `-modfile` on disk recorded: for an entry below the `-modfile`;
+  for an entry for the `-modfile` whose replacement, made absolute and
+  cleaned, still ends in a path separator, as `/` does, which the Go command
+  takes for a directory; and for a directory above it that is not the entry
+  immediately before it in the Go command's order of entries. A replacement
+  by any other path, one naming a directory included, is refused here.
+  The refusal of the ten entries above, and a refusal of the overlay for
+  another reason, come before this one. A refusal here can be reported for
+  an overlay the Go command would itself reject;
+- outside workspace mode, in a repository whose analysis root holds a
+  `vendor` directory, vendor-mode detection (§9.3) runs before every refusal
+  of this section. When `GOFLAGS` passes validation, detection reads the
+  `go` directive of the `-modfile`, or of `go.mod` where none is named, and
+  `vendor/modules.txt` where that directive is at least 1.14. Where an
+  overlay entry names the file detection takes that directive from exactly
+  and replaces it, detection reads the replacement, except a `-modfile`
+  replacement that still ends in a path separator as above; for that, for a
+  deletion and for an entry for a directory above the file, it reads the
+  file on disk. When `GOFLAGS` fails that validation, detection ignores its
+  `-modfile` and `-overlay` and reads `go.mod`, and `vendor/modules.txt` as
+  above. A failure to read or parse a file detection reads is reported
+  first; a missing `vendor/modules.txt` is no failure. When detection
+  succeeds, the order above applies, the `GOFLAGS` validation error first.
 
 ### 2.2.2 Comparability
 
@@ -229,6 +295,10 @@ boundaries and module resolution can change between releases. The analyzer recor
 
 Presence of `-overlay` or a non-default `-modfile` makes results comparable
 only against another result with the identical overlay or modfile digest.
+Equal overlay digests show only that the two overlays' JSON is identical.
+They do not show that the two runs used equivalent overlays: that would also
+need the directory each relative entry resolved against and the content of
+each replacement file, neither of which the digest covers.
 
 CGO_ENABLED's value, where no flag or process assertion sets it, is the Go
 command's selection (§2.2.1), and can differ between machines analysing the
@@ -2636,7 +2706,8 @@ graph from the one that project actually builds.
 
 Where an inherited `GOFLAGS` setting disagrees with the detected mode, the
 invocation is rejected per §2.2.1 rather than resolved by precedence.
-Non-graph-affecting `GOFLAGS` entries are preserved.
+Non-graph-affecting `GOFLAGS` entries are preserved, except the ten entries
+§2.2.1 refuses at every value.
 
 When a project cannot be resolved in the applicable mode, DepMag reports a
 diagnostic rather than relaxing the mode.

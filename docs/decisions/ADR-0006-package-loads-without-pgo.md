@@ -1,7 +1,7 @@
 # ADR-0006 — Package loads disable profile-guided optimization
 
 **Status:** Accepted
-**Date:** 2026-10-28
+**Date:** 2026-10-28; **Amended:** 2026-12-20 — ten of D43's other entries are refused (the owner's rulings on DEFECTS.md D43; the last section below)
 
 ## Decision question
 
@@ -215,3 +215,18 @@ and witnesses of every acquisition route covering both argv and `GOFLAGS`.
 
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`.
+
+## Amendment — ten of D43's other entries are refused
+
+On the owner's rulings of 2026-12-20 on DEFECTS.md D43. *Context* says that
+DepMag's `GOFLAGS` validation drops entries outside its preserved allowlist,
+and Decision 5 says that D43's other entries stay open. Both are read with
+this amendment: `-race`, `-msan`, `-asan`, `-compiler`, `-cover`,
+`-coverpkg`, `-covermode`, `-buildmode`, `-ldflags` and `-linkshared` are
+refused with exit 2 at any value, after `GOFLAGS` validation and §2.2.1's
+conflicts and before any package is loaded, as §2.2.1 states in the commit
+that applies this text. `-pgo` is not one of them, and what this record
+decides for `-pgo` is unchanged: an admitted `-pgo` entry is still dropped
+and overridden, and beside one of the ten the run is refused for that
+entry. Every other entry outside the allowlist is still dropped, and its
+class stays open.

@@ -771,8 +771,8 @@ The specification and an Accepted ADR define such targets:
   `TARGET` pattern position, not only as the sole pattern"*
   (`spec/depmag_spec.md:115–117`);
 - §4.3.1 spells the whole-workspace case from a member directory as
-  `./... ../sibling/...` (`:767–768`), and states a per-pattern rule for
-  *"a multi-pattern target"* (`:773–775`);
+  `./... ../sibling/...` (`:837–838`), and states a per-pattern rule for
+  *"a multi-pattern target"* (`:843–845`);
 - ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
   different modules; union, deduplicated, ordered"*
   (`docs/decisions/ADR-0003-matched-packages.md:#`).
@@ -955,13 +955,13 @@ below gives the history.
 §6.3 promises a redirect for every reachable module that is not a direct
 root: *"`impact` accepts direct roots only. For a reachable module that is not
 a direct root:"*, followed by a `Use: depmag who …` block
-(`spec/depmag_spec.md:1583–1590`). The rule does not restrict the module's
+(`spec/depmag_spec.md:1653–1660`). The rule does not restrict the module's
 class.
 
 With §6.4 applied, that redirect resolves rather than dead-ends, and this is
 the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
 class", and that for such a subject `who` "answers it and exits 0"
-(`spec/depmag_spec.md:1612–1615`). A redirect to a command that refused the
+(`spec/depmag_spec.md:1682–1685`). A redirect to a command that refused the
 subject would be worth little; before the fix, a redirect to one that
 answers it was an answer `impact` withheld.
 
@@ -1064,7 +1064,7 @@ naming the module's class and suggests `who` with the context flags,
 `--module`, the target as typed and the subject. The branch follows the
 external-package one, so a package reading of the same path is not external,
 and under §6.4's rule 3 a bare `who` names both readings when both match and
-their classes differ (`spec/depmag_spec.md:1643–1646`). `--module` answers the
+their classes differ (`spec/depmag_spec.md:1713–1716`). `--module` answers the
 module question `impact` was asked. The external branches, a direct
 root, an unreachable module and a reachable package that is not a module path
 keep their behaviour, and the final branch's "Checked" sentence now names the
@@ -1088,7 +1088,7 @@ introduces no second suggestion for the non-external module reading.
 That decision, not §6.4, governs `impact`. §6.4's rule is a rule of
 `who`: "When exactly one reading is `external`, the ambiguity is reported
 and only that reading's `--package` or `--module` form is offered"
-(`spec/depmag_spec.md:1647–1648`).
+(`spec/depmag_spec.md:1717–1718`).
 The two commands are consistent, for independent reasons: `who` offers only
 the external reading's form under §6.4, and `impact` keeps the
 external-package precedence by the owner's decision. The measurement is of
@@ -1098,7 +1098,7 @@ exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/..
 corp.example/e/tools` names the package reading `external` and the module
 reading `local`. A reachable first-party or `local` package whose path is
 not a module path gets no redirect. §6.3's promise is "For a reachable
-module that is not a direct root" (`spec/depmag_spec.md:1583`). Redirects
+module that is not a direct root" (`spec/depmag_spec.md:1653`). Redirects
 for external packages already exist; §6.3 does not require one for a
 reachable non-external package whose path is not a module path, and
 extending that normative promise to such packages would require amending
@@ -1372,7 +1372,7 @@ $ depmag surface ./app/...
 
 No rule is broken: §9.4 asks for a path relative to the analysis root, and
 `./.` is one. §8.4's `rel_dir`, "relative and without a leading `./`"
-(`spec/depmag_spec.md:2269`), would carry `.`. Presentation only.
+(`spec/depmag_spec.md:2339`), would carry `.`. Presentation only.
 
 ### D34 — The diagnostic sanitizer rewrites the root inside a longer path
 
@@ -1485,7 +1485,7 @@ the measurement above priced it at four before the form changed.
 ### D36 — The §11 fixture matrix is not green, so no corpus may yet be measured
 
 §11 says "The matrix must be green before any corpus measurement"
-(`spec/depmag_spec.md:2835`). Until this entry nothing connected a row of the
+(`spec/depmag_spec.md:2906`). Until this entry nothing connected a row of the
 matrix to a test, so the sentence gated nothing. `TestFixtureMatrixIsRegistered`
 (`internal/docs/matrix_test.go`) now gives "green" a meaning: every row, the
 table rows keyed by their verbatim first cell (111 when this entry was
@@ -1587,7 +1587,7 @@ holding the module, both overlays and the replacement source, to which the
 test writes nothing; the row stayed registered and no gap was added, so the
 counts are unchanged. Once that repair is accepted the matrix is green, and
 §11's precondition for corpus measurement, "The matrix must be green before
-any corpus measurement" (`spec/depmag_spec.md:2835`), is met; that
+any corpus measurement" (`spec/depmag_spec.md:2906`), is met; that
 precondition only, since
 `PILOT-OBSERVATIONS.md`'s "Coverage gaps and gates on the confirmatory
 corpus" records further gates on collecting the corpus, and
@@ -1794,7 +1794,7 @@ given on a false claim: the record at `70f0212` stated that the mutant's
 modules are unclassified; `b8d5ce5` dropped the fact, and it is restored.
 
 **The consequence.** While the gap list is non-empty the matrix is not
-green, and §11 (`spec/depmag_spec.md:2835`) blocks corpus measurement. This had
+green, and §11 (`spec/depmag_spec.md:2906`) blocks corpus measurement. This had
 never been measured before this entry. The count above is the distance
 between the project and its own precondition for measuring a corpus.
 
@@ -2148,7 +2148,7 @@ the exit code but the counterfactual"
 (`docs/decisions/ADR-0003-matched-packages.md:#`), that with the rule
 removed the same fixture reports two first-party modules and none external.
 §11's `all` row carries the same "with the rule removed the same fixture
-reports" (`spec/depmag_spec.md:2935`).
+reports" (`spec/depmag_spec.md:3006`).
 
 Measured on `versioned` at `aeec316`, on `vendorplain` at `ad7671a`, and
 both again by the reviews of `b8d5ce5` and `26a804c`, relayed from those
@@ -2161,350 +2161,6 @@ no configuration, it does: `./...` reports `corp.example/auth` external,
 decided by version, and `all` with the rule removed reports it first-party,
 decided by target, none external. The registry registers the `all` row on
 its positive clause and records both measurements beside it.
-
-### D43 — A `GOFLAGS` entry that changes the graph and that §2.2 does not name is dropped without record
-
-§2.2 names four `GOFLAGS` entries as graph-affecting, `-tags`, `-mod`,
-`-modfile` and `-overlay`, and §2.2.1 passes on the non-graph-affecting
-ones. Others change the graph too. Measured at `d18ff23` on go1.27.1
-darwin/arm64, on `internal/collect/testdata/twotargets`, comparing
-`GOFLAGS=<entry> go list -deps ./cmd/alpha` with the same command without it
-(62 packages):
-
-```text
--race            exit 0, 63 packages, adds runtime/race
--cover           exit 0, 99 packages, adds bufio, bytes, encoding, ...
--compiler=gccgo  exit 0, 5 packages
--msan, -asan     exit 2, "not supported on darwin/arm64"
--linkshared      exit 1, "not supported on darwin/arm64"
--find            exit 1, "go list -deps cannot be used with -find"
-```
-
-`-e` leaves that list unchanged and changes what a failing load does: on a
-scratch module whose package imports a missing one, `go list -deps ./a`
-exits 1, and exits 0 with `GOFLAGS=-e`.
-
-DepMag drops all of them. Before the fix of D31 and D32 it replaced
-`GOFLAGS` wholesale; after it, `GoFlags` passes on only an allowlist of
-entries measured not to change the list (`preserved`,
-`internal/buildctx/buildctx.go`), because passing these on would change the
-graph without recording it. So `GOFLAGS=-race depmag surface` reports the
-graph without `runtime/race` and says nothing of `-race`, where the Go
-command would build with it. No sentence decides this: whether such an entry
-is recorded, refused under §2.2.1 like a disagreement, or dropped is the
-owner's. **Deferred by the owner on 2026-10-04, not answered.** Dropping is
-wrong by §2.2.1's own logic, a hidden setting making two results look
-identical while describing different programs; recording one changes §2.2's
-identity list, and refusing one rejects invocations that work today; both
-are specification changes, and not for the candidate that fixed D31. Until
-then dropping is what ships, explicitly not as the answer. Pinned as it
-stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
-beside the preserved entries asserted present) and
-`TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e` and
-`-ldflags`, `-work` and `-toolexec` asserted dropped, and `-x`, `-v` and
-`-buildvcs` passed), which a
-ruling either way changes. The second was
-named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
-whether its name was true of its cases: it was not for `-x`, which does not
-affect the graph and was then dropped all the same, below. Its next name,
-`TestGoFlagsPassesOnOnlyThePreservedEntries`, was still not literally true,
-since the test also expects the resolved `-mod` and `-tags` (the semantic
-review of `219a913`); it names the inherited entries now.
-
-The semantic review of `6748a36` found more, measured here on the same
-fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
-packages), and `-coverpkg=./...` and `-covermode=atomic` take the list to 99.
-All four are dropped.
-
-`-buildmode=pie` belongs here too, and `-pgo` for now. The code review of `c0e1aee`
-measured `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and `-buildmode=exe`
-leaving the list unchanged on `twotargets`, and this entry first filed them
-as changing no graph; the code review of `7faea66` measured otherwise. With
-an empty `default.pgo` beside each of two main packages importing one
-library that imports `strings`, `go list -deps ./...` lists 125 packages, 82 of them per-main
-variants such as `example.com/p/lib [example.com/p/cmd/a]`, and 43 under
-`-pgo=off` or `-pgo=<file>` (`twotargets` has no `default.pgo`). And
-`-buildmode=pie` adds `runtime/cgo` under `CGO_ENABLED=1` on
-freebsd/amd64 (63 packages against 62 for `./cmd/alpha`), linux/386 and
-linux/riscv64 (65 against 64), and not on linux/amd64 or darwin/arm64, among the platforms measured; with cgo off, the load fails on those three
-(`-buildmode=pie requires external (cgo) linking`; the code review of
-`bf94e4b`). All are dropped, in this deferred class, and no test pins them
-as dropped; and `-pgo` changes the
-variants listed, not the package paths or the import edges among them
-(measured by that review, on two modules, with the bracket suffix
-removed), so once D52 merges profile variants by path it may change no
-reported set; whether it then leaves this class, or is owed §9.3's
-"preserved", turns on how D52 is answered. Profile variants also enter
-`matched_packages`, which §8 emits at variant identity and exempts from
-§10.3's merge, so a merge at the reporting boundary alone would leave
-`-pgo` changing result identity (the semantic review of `720f593`). So
-`-pgo`'s class is provisional on D52's answer: dropped while D52
-is open, since passing `-pgo=off` would make the output vary with a setting
-nothing records (the semantic review of `bf94e4b`). `-buildmode=exe` leaves
-`./cmd/alpha` unchanged on linux/amd64, freebsd/amd64, linux/386,
-linux/riscv64, windows/amd64 and android/arm64, at `CGO_ENABLED` 0 and 1
-(measured by that review). It does change the graph on ios/amd64, so it
-belongs in this deferred class too: under `CGO_ENABLED=1` the default load
-lists 63 packages with `runtime/cgo` and `-buildmode=exe` 62 without it, and
-under `CGO_ENABLED=0` the default load fails (`default PIE binary requires
-external (cgo) linking`) where `-buildmode=exe` loads (both reviews of
-`720f593`). `-buildmode=pie` also adds `runtime/cgo` on linux/arm (65 against
-64) and openbsd/arm64 (63 against 62) under `CGO_ENABLED=1`, and leaves
-linux/arm64, linux/ppc64le, linux/s390x, android/arm64 and windows/amd64
-unchanged (the code review of `720f593`).
-
-`-pgo` has since left this class, by D52's repair at `de93f3d`, the commit
-after `a8d84c2`. That repair is an exception to §16 principle 26. The owner
-ruled on the policy on 2026-10-28 (D52), and the repository adopted it at
-`4c63cc0`, where the owner accepted ADR-0006 and its specification
-amendment. This paragraph at `9148ad7` still said the repair was
-"proposed to the owner as an exception to §16 principle 26 and not yet
-accepted". That wording had become stale at the adoption at `4c63cc0`, and
-this records correction replaces it. The adoption decides `-pgo` alone; the
-other entries of this class remain undecided. An inherited `-pgo` is still not passed on, now on a
-decision of its own and not as an undecided entry: every package load
-passes `-pgo=off` on its command line, so the graph does not vary with it,
-and no profile selection is recorded. An entry containing a quote is still
-refused before it is dropped (D45). Pinned by
-`TestEveryPackageLoadRunsWithPgoOff` (`internal/collect`) and
-`TestAnInheritedPgoChangesNoDocument` (`cmd/depmag`). The rest of this
-class stays open.
-
-`-ldflags` belongs here too, found by the code review of `6748a36`, which
-passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
-`runtime/cgo`. Measured on the same copy of `twotargets` as D31, the
-`--json` document of `surface ./cmd/alpha` under that GOFLAGS carries
-`runtime/cgo` with a binary built from `6748a36` and not with one built from
-`d18ff23` or from the repair, which drops `-ldflags` whatever its value.
-
-Four entries that do not change the graph can write an absolute path to
-stderr, and stderr is the diagnostic when a load fails: `-v`, `-x`, `-work`
-and `-buildvcs`. Three are passed through, at every value, as §9.3's
-"Non-graph-affecting `GOFLAGS` entries are preserved" requires; their paths
-are D49's, the sanitizer's limit. They were dropped for a time, as below,
-and that §9.3 breach is closed for them. `-work` is dropped, below. Other non-graph entries are still dropped,
-for not being on the allowlist: `-debug-trace=<file>` and
-`-debug-actiongraph=<file>` (and `-debug-runtime-trace=<file>`) change no
-graph, and each, given a relative
-file, writes it into the working directory (the second measured by the
-semantic review of `7faea66`, the first and `-debug-runtime-trace` by the
-semantic review of `720f593`), so passing them on would breach §9.3's
-"never modifies the repository" instead (the semantic review of `c0e1aee`).
-Filed here, with D48's kind of tension.
-
-**`-work` is dropped, on the owner's ruling of 2026-10-07**, because passing
-it leaves a directory in the working tree when GOTMPDIR lies inside the
-repository (or, by reading `cmd/go/internal/work`, TMPDIR with GOTMPDIR
-unset; the semantic review of `3d4edd7`), which §9.3's "Analysis never
-modifies the repository" forbids. The project treats such a directory as
-consequential: its canonical roles say "an empty directory a client or an
-editor drops into a fixture tree is enough to fail `make check`"
-(`ai-governance/roles/code-reviewer.md`, and the other four roles alike),
-of a fixture tree rather than a user's repository; §9.3 is the ground. Measured by the semantic
-review of `bf94e4b`, on a committed git copy of `twotargets` with `gtmp`
-made inside it, `GOWORK=off GOTMPDIR=$PWD/gtmp GOFLAGS=-work depmag surface
-./cmd/alpha` exits 0 and leaves `gtmp/go-build<N>` in the repository, where a
-binary built from `d18ff23` leaves `gtmp` empty. The directory left is empty
-and invisible to `git status --porcelain --untracked-files=all` (both
-reviews of `720f593`); with GOTMPDIR unset it goes to `$TMPDIR` instead, by
-reading. `-x`, which prints the same `WORK=` path, keeps no directory:
-measured here on the same layout with a binary built from a tree equal to
-`d3bcb3b` in its code, which passes both, on `./cmd/alpha` (the load
-succeeds) and on `./...` with a package importing a missing one (it fails),
-`GOTMPDIR` is left empty under `-x` and holds one `go-build<N>` under
-`-work`; with `ceea87f`, which drops `-work`, it is empty under both (the
-code review of `ceea87f`). Dropping `-work` breaches the preserved sentence for it, a breach
-inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
-filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
-dropped for the same kind of write.
-
-**`-toolexec` is dropped, on the owner's ruling of 2026-10-07**, as outside
-the preservation rule of §2.2.1 and §9.3: it runs a program of the user's choosing in place
-of each tool, so it is not knowably a non-graph-affecting entry. It is not
-dropped for any write that program may make. Dropped from `1aaf4d1`.
-
-`-x` and `-work` print `WORK=/…` on a failed load that gets as far as
-loading packages (a package importing a missing one), not on one refused
-earlier, such as a directory or module that cannot be found (the semantic
-review of `ceea87f`)
-(found by the code review of `6748a36`). `-v` does so only where it stamps a
-main package from version control: measured, `go list -deps -json ./...` in
-a git repository with no commits, where a main package loads and another
-package fails, writes `# cd <abs>; git -c log.showsignature=false log -1
-…` to stderr; on a failing load with no main package, or outside a git
-repository, it writes no path (the code review of `76c61fe`, which found the
-earlier wording unsupported for `-v`). The path is the version-control
-repository's root, and `sanitize` rewrites only the directory DepMag runs in
-(and `$HOME`), so the path survives wherever DepMag runs other than at the
-repository's root, including at the root of a module nested in its
-repository: measured by the semantic review of `219a913`, from such a
-module root, `# cd <abs>/R; git -c log.showsignature=false log -1 …`, where
-run at the repository's root it reads `# cd .;`. An earlier version of this
-entry said "only when DepMag runs at the module root", by reading, which
-understated it.
-The owner ruled on 2026-10-04 that `-v` be passed through, from `cf4a03d`,
-on §9.3 and on the scope "below the module root", and confirmed it on that
-wording. Measured wider, as above, and narrower in when: the Go command
-prints `# cd …` only when the version-control command fails
-(`cmd/go/internal/vcs`), so with one commit in the repository the same run
-prints no path (the semantic review of `d6599b5`). On the measured scope the
-owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
-criterion, "no machine-local path or secret enters output or committed
-configuration", was read as unmet while `-v` passed through, and a filed
-breach of §9.3 was taken to be a state the candidate could complete in.
-`-v` was dropped again in `d821057`, with `-x` and `-work`. What that clause
-was for, in the `-v` case: dropping `-v` left a breach of §9.3 that `main`
-already had, and an inherited breach, filed, was a state the candidate
-could complete in. The owner narrowed it on 2026-10-07 to inherited against
-introduced and, the same day, retired it as underspecified; nothing rests
-on it. Each entry dropped now carries its own reason: `-work` writes into
-the tree when GOTMPDIR (or, unset, TMPDIR) lies inside it, `-toolexec` is outside the preservation rule, and the
-graph-affecting entries change the graph.
-
-`-buildvcs` is the fourth, found by the code review of `ac18e20`, which had
-passed it through. With `-buildvcs=true`, where the main package and the
-working directory lie in different repositories, the Go command refuses
-with both roots named. Measured with a binary built from a tree equal to
-`ac18e20` in its code, in a module `m` with `cmd` a repository of its own,
-run from `m/sub`: `GOFLAGS=-buildvcs=true depmag surface ../cmd/app` exits 2
-with `error obtaining VCS status: main package is in repository "<abs>/m/cmd"
-but current directory is in repository "<abs>/m"`; with `-buildvcs` dropped,
-exit 0. It never reached `go list` before the candidate, which replaced
-GOFLAGS wholesale. Dropped in `84cfa5d`, on the author's extension of the
-owner's reasoning for `-v`, which the owner had not ruled on. Dropping it
-also dropped `-buildvcs=false`, which runs no version-control command and so
-prints no path: in a repository git refuses to read (a foreign owner,
-simulated with `GIT_TEST_ASSUME_DIFFERENT_OWNER=1`), `go list` and a binary
-built from `ac18e20` exit 0 under `GOFLAGS=-buildvcs=false`, and one built
-from `f7e112f` exited 2 advising "Use -buildvcs=false" (the semantic review
-of `f7e112f`), a regression the author introduced. And dropping
-`-buildvcs=true` let DepMag analyse the nested-repository layout above,
-which `go list` refuses (the code review of `f7e112f`).
-
-**Ruled by the owner on 2026-10-07, and its grounds corrected the same
-round.** `-v`, `-x` and `-buildvcs` are passed through again, `-buildvcs` at
-every value (`-work` was too, until dropped on the later ruling above), and `GOVERNANCE.md`'s criterion, "no
-machine-local path or secret enters output or committed configuration", is
-read as excepting a filed or ruled path. The outcome rests on these, at
-these strengths:
-- §2.2.1, "non-graph-affecting `GOFLAGS` entries are preserved and passed
-  through", with §9.3's "Non-graph-affecting `GOFLAGS` entries are
-  preserved": explicit normative text, the ground for the entries passed
-  through; the
-  outcome falls without it. It requires the entries to reach the Go
-  command, not their paths to reach the user; whether the candidate may
-  complete with such a path is the criterion's reading below, and whether
-  ADR-0001 allows one is O8's first question, open (both reviews of
-  `7faea66`).
-- The criterion's own context: its sibling criteria in `GOVERNANCE.md` are
-  about the candidate's artefacts (tests pass, module files byte-identical,
-  the tip reported), and it pairs "output" with "committed configuration".
-- Cost: read literally, the criterion makes this candidate wait on a
-  sanitizer repair that is separate work (D49), while what it holds back is
-  a wrong answer, DepMag recording an overlay it did not apply. It was first
-  put as an impossibility rather than a cost; both reviews of `c0e1aee` found
-  that false, since D26's path (`stat <abs>/nope.go`) lies inside the
-  analysis root and a sanitizer rewriting the root would meet the criterion
-  there, and the owner withdrew it.
-- Evidence, not proof: D26, D27 and D34 sit open while accepted candidates
-  postdate them; those leaks may never have been exercised during them.
-
-A second ground, that §9.4 already says of a `replace` target outside the
-analysis root that "the path appears only in diagnostics", is withdrawn by
-the owner. It assumed that sentence permits a path in a diagnostic, which
-is the second question of `PENDING-DECISIONS.md` O8, open; read as a limit
-it grants nothing. Even as a permission it covers one user-written path,
-outside the analysis root, not the build directory, repository roots or
-GOROOT the candidate that fixed D31 reaches; and DepMag's own `internal/gotool` reads §9.4 as a
-limit ("§9.4 forbids a machine-local path in output"), per both reviews of
-`c0e1aee`. Nothing in this ruling settles either of O8's two questions.
-
-Reported, not resolved: ADR-0001 says "An absolute path never appears in
-output, on any path, success or failure". Both reviews of `c0e1aee`
-established that the candidate that fixed D31 newly makes reachable,
-through `-x`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
-repository roots, and `-buildvcs=true`'s `main package is in repository
-"<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
-passed to the Go command; and, through the applied overlay itself, D26's
-`stat <abs>/nope.go`, which `d18ff23` never reached either. Through
-`-toolexec`, a wrapper's path (`fork/exec <abs>/nowrapper`) and the GOROOT
-tool path a failing wrapper that echoes its arguments prints
-(`<GOROOT>/pkg/tool/…/compile -V=full`) were reachable until `-toolexec` was
-dropped in `1aaf4d1` (the code review of
-`bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
-prints them without any GOFLAGS, as `error obtaining VCS status: multiple
-VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
-of `7faea66`); the route is new. If O8's first question is answered "all output", the
-candidate that fixed D31 is in breach in retrospect and this ruling needs
-revisiting.
-`main` already breaks that reading elsewhere (D26, D27, and the multiple-VCS
-message above). Measured
-with a binary built from `efaf600`: on a copy of
-`twotargets` in a git repository with one commit, `depmag surface --json
-./...` (a copy holding D31's two extra files, so one package more than
-`twotargets`'s 71) lists the same 72 packages with no `-buildvcs`, `=true`, `=false` and
-`=auto`; under the foreign-owner simulation `-buildvcs=false` exits 0; and in
-the nested-repository layout `-buildvcs=true` exits 2, as `go list` exits 1.
-
-**ADR-0011, 2026-11-27.** O8 answered, 2026-11-25 and 2026-11-26
-(ADR-0011). ADR-0001's rule reaches results, not error messages. The paths
-this ruling passed through — `WORK=…`, repository roots, `-buildvcs=true`'s
-`main package is in repository …`, and D26's `stat <abs>/nope.go` — are
-permitted in an error message, so the candidate that fixed D31 is not in
-breach and this ruling needs no revisiting. They are now ruled paths under
-the criterion's reading above, not only filed ones, and so is the relative
-path beside an outside target's label, which can spell a full path. The
-reading itself is unchanged.
-
-### D44 — An overlay's digest does not determine the program it describes
-
-§2.2.1 records an `-overlay` "by identity (canonical relative path and
-content digest)", and §2.2.2 makes a result with an overlay "comparable only
-against another result with the identical overlay or modfile digest". The
-digest is of the overlay's JSON file. It covers neither the files the overlay
-names nor the directory its relative entries resolve against, so an identical
-digest does not imply an identical program. Latent while the overlay was
-never applied (D31); live since it is. Found by the semantic review of
-`6748a36`; the measurement below is this entry's own.
-
-Measured with a binary built from `c4a7491`, on go1.27.1 darwin/arm64, in a scratch module `example.com/m`
-replacing `example.com/x` and `example.com/y` by `./x` and `./y`;
-`cmd/app/main.go` imports x, `alt/main.go` imports y, and `ov.json` is
-`{"Replace":{"cmd/app/main.go":"alt/main.go"}}`, named by absolute path in
-`GOFLAGS`. `depmag surface --json`, reading `target`, the overlay and the
-modules:
-
-```text
-from the root, ./cmd/app             ./cmd/app  ov.json 4ab25d197b3ca486  [m, y]
-from cmd/app, .                      ./cmd/app  ov.json 4ab25d197b3ca486  [m, x]
-from the root, alt/main.go edited
-  to import x, ov.json unchanged     ./cmd/app  ov.json 4ab25d197b3ca486  [m, x]
-```
-
-The first pair differs in where the Go command stands: it resolves the
-overlay's relative entry `cmd/app/main.go` against its working directory,
-and from `cmd/app` the entry names no file the build reads. Resolving the
-`-overlay` path itself in that directory (D26) does not touch this, since
-the path here is absolute and the entries are the overlay's own. The second
-pair differs in a replacement file's content alone. DepMag follows the Go
-command in both, and the record cannot tell them apart.
-
-It bore on §11's `GOFLAGS=-overlay=...` row's comparison clause until the
-owner's `3a00f9a` removed that clause; the row, reworded to the overlay's
-recorded identity, was registered in gap batch 7 (D36), and this entry's
-point, that the digest is of the overlay file alone and not of what its
-entries name, bears on that identity's "content digest" and is unchanged. A
-repair would change what result identity is, which is the owner's; nothing
-is proposed here.
-
-An overlay can replace the `-modfile` itself, and the recorded digest is then
-of the file on disk. Measured with a binary built from `6fa7258`, on D32's scratch module with `disk.mod` (go.mod's
-`./depA`) and `repl.mod` (`./depB`) outside it, under `GOFLAGS="-modfile=<abs>
-/disk.mod -overlay=<abs>/ov2.json"` where the overlay replaces `disk.mod` by
-`repl.mod`: the document records `modfile` digest `4605e16af301d727`,
-`disk.mod`'s, and its packages include `example.com/m/lib`, which only
-`repl.mod` reaches. Same class: the record identifies a file the overlay
-substituted.
 
 ### D50 — Whether §9.3's "never modifies the repository" reaches `.git` (ruled: it does not)
 
@@ -2713,9 +2369,11 @@ use named `w.work` deleted, with an entry below it, and with its directory
 deleted. `TestAnOverlayThatMovesDiscoveryUnlistedIsRefused` adds a
 nested `Go.mod` on a case-insensitive filesystem, a nested module below a
 directory that cannot be listed, and the go.mod in use below one (each
-skipping where its condition cannot hold). The controls, an overlay of a
-source file, of a file in an absent vendor directory and of
-`vendor/modules.txt`, are applied, and
+skipping where its condition cannot hold). The control, an overlay of a
+source file, is applied. The overlays of a file in an absent vendor
+directory and of `vendor/modules.txt` were applied too, until the owner's
+ruling of 2026-12-20 refused every overlay entry at or below the analysis
+root's vendor directory (D44); they are refusals now, and
 `TestAnOverlayReplacingAGoModOrGoWorkIsApplied` holds the supported side: a
 renamed module, a broken on-disk go.mod, a lowered `go` directive, an entry
 that adds nothing, and a go.work not in use (its "extra use" case removed
@@ -3352,20 +3010,20 @@ two commits on `internal/` exits 0.
 What the authority and the code say:
 
 - The boolean counts owners. §8.2's comment on the field reads
-  "len(Owners) >= 2" (`spec/depmag_spec.md:2226`), and the code computes it
+  "len(Owners) >= 2" (`spec/depmag_spec.md:2296`), and the code computes it
   so,
   "out.RequiresAllOwnershipPaths = len(out.Owners) >= 2"
   (`internal/reach/who.go:230` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The comment's first clause,
   "more than one direct root owns the", agrees.
 - It is not by itself the removal condition. §8.2: "It is not by itself the
-  removal condition" (`spec/depmag_spec.md:2227`), "which also depends on
-  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2228`). The comment
+  removal condition" (`spec/depmag_spec.md:2297`), "which also depends on
+  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2298`). The comment
   presents the boolean as the choice between the shared condition and the
   sole-owned one.
 - Completeness decides the qualified condition. §6.4: "An incomplete result
   keeps its qualified condition (§4.8), however many paths its owner has"
-  (`spec/depmag_spec.md:1807–1808`). With one owner and an incomplete
+  (`spec/depmag_spec.md:1877–1878`). With one owner and an incomplete
   result, the sole-owned shape does not apply. The renderer tests
   completeness first: "case !o.Complete:" (`internal/report/who.go:153` at
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) comes before "case
@@ -3373,7 +3031,7 @@ What the authority and the code say:
   `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
 - A sole owner can have several paths. §6.4 names the case in which "it has
   exactly one owner, and that owner has more than one listed path"
-  (`spec/depmag_spec.md:1795–1796`), and ADR-0008's D8 says that a sole
+  (`spec/depmag_spec.md:1865–1866`), and ADR-0008's D8 says that a sole
   owner can have several listed paths while the boolean is false. "The
   single path" assumes one.
 
@@ -3429,8 +3087,8 @@ What the flag does. On the screen each owner's list of every path takes the
 place of its shortest-path block, and the list includes the shortest path.
 §6.4: "On the screen, with the flag, each owner lists every path, each in the
 form above, one after another, where without the flag it shows its one
-shortest" (`spec/depmag_spec.md:1774–1775`). §8.4 says each owner's
-`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2419`).
+shortest" (`spec/depmag_spec.md:1844–1845`). §8.4 says each owner's
+`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2489`).
 The renderer swaps the heading and the list
 (`internal/report/who.go:77–79` (`if opt.AllPaths {`) at
 `cd5180078164e9e8c1763117fb818bab292ba8e3`). The document keeps
@@ -3459,7 +3117,7 @@ one" (`internal/report/allpaths.go:25–26` at
 What is accurate. The behaviour is §6.4's. `expectedScreen` and
 `TestWhoAllPathsLayoutIsTheSpecsExample` (`cmd/depmag`) pin the replacement.
 The flag's help text uses §6.1's wording, "every path per owner, not only one
-shortest" (`spec/depmag_spec.md:1454`), and so does the README since
+shortest" (`spec/depmag_spec.md:1524`), and so does the README since
 `cd51800` corrected it. The help text is `cmd/depmag/main.go:112` at
 `cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
 one shortest"; the README's is `README.md:9` at
@@ -3576,6 +3234,528 @@ here.
 
 ## Fixed
 
+### D43 — A `GOFLAGS` entry that changes the graph and that §2.2 does not name is dropped without record (ten now refused; the rest still dropped)
+
+§2.2 names four `GOFLAGS` entries as graph-affecting, `-tags`, `-mod`,
+`-modfile` and `-overlay`, and §2.2.1 passes on the non-graph-affecting
+ones. Others change the graph too. Measured at `d18ff23` on go1.27.1
+darwin/arm64, on `internal/collect/testdata/twotargets`, comparing
+`GOFLAGS=<entry> go list -deps ./cmd/alpha` with the same command without it
+(62 packages):
+
+```text
+-race            exit 0, 63 packages, adds runtime/race
+-cover           exit 0, 99 packages, adds bufio, bytes, encoding, ...
+-compiler=gccgo  exit 0, 5 packages
+-msan, -asan     exit 2, "not supported on darwin/arm64"
+-linkshared      exit 1, "not supported on darwin/arm64"
+-find            exit 1, "go list -deps cannot be used with -find"
+```
+
+`-e` leaves that list unchanged and changes what a failing load does: on a
+scratch module whose package imports a missing one, `go list -deps ./a`
+exits 1, and exits 0 with `GOFLAGS=-e`.
+
+DepMag drops all of them. Before the fix of D31 and D32 it replaced
+`GOFLAGS` wholesale; after it, `GoFlags` passes on only an allowlist of
+entries measured not to change the list (`preserved`,
+`internal/buildctx/buildctx.go`), because passing these on would change the
+graph without recording it. So `GOFLAGS=-race depmag surface` reports the
+graph without `runtime/race` and says nothing of `-race`, where the Go
+command would build with it. No sentence decides this: whether such an entry
+is recorded, refused under §2.2.1 like a disagreement, or dropped is the
+owner's. **Deferred by the owner on 2026-10-04, not answered.** Dropping is
+wrong by §2.2.1's own logic, a hidden setting making two results look
+identical while describing different programs; recording one changes §2.2's
+identity list, and refusing one rejects invocations that work today; both
+are specification changes, and not for the candidate that fixed D31. Until
+then dropping is what ships, explicitly not as the answer. Pinned as it
+stands by `TestNonGraphGoflagsReachTheGoCommand` (`-race` asserted absent,
+beside the preserved entries asserted present) and
+`TestGoFlagsKeepsOnlyThePreservedInheritedEntries` (`-race`, `-e` and
+`-ldflags`, `-work` and `-toolexec` asserted dropped, and `-x`, `-v` and
+`-buildvcs` passed), which a
+ruling either way changes. The second was
+named `TestGoFlagsPreservesWhatDoesNotAffectTheGraph` until the owner asked
+whether its name was true of its cases: it was not for `-x`, which does not
+affect the graph and was then dropped all the same, below. Its next name,
+`TestGoFlagsPassesOnOnlyThePreservedEntries`, was still not literally true,
+since the test also expects the resolved `-mod` and `-tags` (the semantic
+review of `219a913`); it names the inherited entries now.
+
+The semantic review of `6748a36` found more, measured here on the same
+fixture: `-buildmode=c-shared` and `-buildmode=plugin` add `runtime/cgo` (63
+packages), and `-coverpkg=./...` and `-covermode=atomic` take the list to 99.
+All four are dropped.
+
+`-buildmode=pie` belongs here too, and `-pgo` for now. The code review of `c0e1aee`
+measured `-pgo=off`, `-pgo=auto`, `-buildmode=pie` and `-buildmode=exe`
+leaving the list unchanged on `twotargets`, and this entry first filed them
+as changing no graph; the code review of `7faea66` measured otherwise. With
+an empty `default.pgo` beside each of two main packages importing one
+library that imports `strings`, `go list -deps ./...` lists 125 packages, 82 of them per-main
+variants such as `example.com/p/lib [example.com/p/cmd/a]`, and 43 under
+`-pgo=off` or `-pgo=<file>` (`twotargets` has no `default.pgo`). And
+`-buildmode=pie` adds `runtime/cgo` under `CGO_ENABLED=1` on
+freebsd/amd64 (63 packages against 62 for `./cmd/alpha`), linux/386 and
+linux/riscv64 (65 against 64), and not on linux/amd64 or darwin/arm64, among the platforms measured; with cgo off, the load fails on those three
+(`-buildmode=pie requires external (cgo) linking`; the code review of
+`bf94e4b`). All are dropped, in this deferred class, and no test pins them
+as dropped; and `-pgo` changes the
+variants listed, not the package paths or the import edges among them
+(measured by that review, on two modules, with the bracket suffix
+removed), so once D52 merges profile variants by path it may change no
+reported set; whether it then leaves this class, or is owed §9.3's
+"preserved", turns on how D52 is answered. Profile variants also enter
+`matched_packages`, which §8 emits at variant identity and exempts from
+§10.3's merge, so a merge at the reporting boundary alone would leave
+`-pgo` changing result identity (the semantic review of `720f593`). So
+`-pgo`'s class is provisional on D52's answer: dropped while D52
+is open, since passing `-pgo=off` would make the output vary with a setting
+nothing records (the semantic review of `bf94e4b`). `-buildmode=exe` leaves
+`./cmd/alpha` unchanged on linux/amd64, freebsd/amd64, linux/386,
+linux/riscv64, windows/amd64 and android/arm64, at `CGO_ENABLED` 0 and 1
+(measured by that review). It does change the graph on ios/amd64, so it
+belongs in this deferred class too: under `CGO_ENABLED=1` the default load
+lists 63 packages with `runtime/cgo` and `-buildmode=exe` 62 without it, and
+under `CGO_ENABLED=0` the default load fails (`default PIE binary requires
+external (cgo) linking`) where `-buildmode=exe` loads (both reviews of
+`720f593`). `-buildmode=pie` also adds `runtime/cgo` on linux/arm (65 against
+64) and openbsd/arm64 (63 against 62) under `CGO_ENABLED=1`, and leaves
+linux/arm64, linux/ppc64le, linux/s390x, android/arm64 and windows/amd64
+unchanged (the code review of `720f593`).
+
+`-pgo` has since left this class, by D52's repair at `de93f3d`, the commit
+after `a8d84c2`. That repair is an exception to §16 principle 26. The owner
+ruled on the policy on 2026-10-28 (D52), and the repository adopted it at
+`4c63cc0`, where the owner accepted ADR-0006 and its specification
+amendment. This paragraph at `9148ad7` still said the repair was
+"proposed to the owner as an exception to §16 principle 26 and not yet
+accepted". That wording had become stale at the adoption at `4c63cc0`, and
+this records correction replaces it. The adoption decides `-pgo` alone; the
+other entries of this class remain undecided. An inherited `-pgo` is still not passed on, now on a
+decision of its own and not as an undecided entry: every package load
+passes `-pgo=off` on its command line, so the graph does not vary with it,
+and no profile selection is recorded. An entry containing a quote is still
+refused before it is dropped (D45). Pinned by
+`TestEveryPackageLoadRunsWithPgoOff` (`internal/collect`) and
+`TestAnInheritedPgoChangesNoDocument` (`cmd/depmag`). The rest of this
+class stays open.
+
+`-ldflags` belongs here too, found by the code review of `6748a36`, which
+passed it through: `-ldflags=-linkmode=external` makes `go list -deps` add
+`runtime/cgo`. Measured on the same copy of `twotargets` as D31, the
+`--json` document of `surface ./cmd/alpha` under that GOFLAGS carries
+`runtime/cgo` with a binary built from `6748a36` and not with one built from
+`d18ff23` or from the repair, which drops `-ldflags` whatever its value.
+
+Four entries that do not change the graph can write an absolute path to
+stderr, and stderr is the diagnostic when a load fails: `-v`, `-x`, `-work`
+and `-buildvcs`. Three are passed through, at every value, as §9.3's
+"Non-graph-affecting `GOFLAGS` entries are preserved" requires; their paths
+are D49's, the sanitizer's limit. They were dropped for a time, as below,
+and that §9.3 breach is closed for them. `-work` is dropped, below. Other non-graph entries are still dropped,
+for not being on the allowlist: `-debug-trace=<file>` and
+`-debug-actiongraph=<file>` (and `-debug-runtime-trace=<file>`) change no
+graph, and each, given a relative
+file, writes it into the working directory (the second measured by the
+semantic review of `7faea66`, the first and `-debug-runtime-trace` by the
+semantic review of `720f593`), so passing them on would breach §9.3's
+"never modifies the repository" instead (the semantic review of `c0e1aee`).
+Filed here, with D48's kind of tension.
+
+**`-work` is dropped, on the owner's ruling of 2026-10-07**, because passing
+it leaves a directory in the working tree when GOTMPDIR lies inside the
+repository (or, by reading `cmd/go/internal/work`, TMPDIR with GOTMPDIR
+unset; the semantic review of `3d4edd7`), which §9.3's "Analysis never
+modifies the repository" forbids. The project treats such a directory as
+consequential: its canonical roles say "an empty directory a client or an
+editor drops into a fixture tree is enough to fail `make check`"
+(`ai-governance/roles/code-reviewer.md`, and the other four roles alike),
+of a fixture tree rather than a user's repository; §9.3 is the ground. Measured by the semantic
+review of `bf94e4b`, on a committed git copy of `twotargets` with `gtmp`
+made inside it, `GOWORK=off GOTMPDIR=$PWD/gtmp GOFLAGS=-work depmag surface
+./cmd/alpha` exits 0 and leaves `gtmp/go-build<N>` in the repository, where a
+binary built from `d18ff23` leaves `gtmp` empty. The directory left is empty
+and invisible to `git status --porcelain --untracked-files=all` (both
+reviews of `720f593`); with GOTMPDIR unset it goes to `$TMPDIR` instead, by
+reading. `-x`, which prints the same `WORK=` path, keeps no directory:
+measured here on the same layout with a binary built from a tree equal to
+`d3bcb3b` in its code, which passes both, on `./cmd/alpha` (the load
+succeeds) and on `./...` with a package importing a missing one (it fails),
+`GOTMPDIR` is left empty under `-x` and holds one `go-build<N>` under
+`-work`; with `ceea87f`, which drops `-work`, it is empty under both (the
+code review of `ceea87f`). Dropping `-work` breaches the preserved sentence for it, a breach
+inherited from `main`, which replaced GOFLAGS wholesale and never passed it;
+filed here. That puts `-work` with `-debug-trace` and `-debug-actiongraph`,
+dropped for the same kind of write.
+
+**`-toolexec` is dropped, on the owner's ruling of 2026-10-07**, as outside
+the preservation rule of §2.2.1 and §9.3: it runs a program of the user's choosing in place
+of each tool, so it is not knowably a non-graph-affecting entry. It is not
+dropped for any write that program may make. Dropped from `1aaf4d1`.
+
+`-x` and `-work` print `WORK=/…` on a failed load that gets as far as
+loading packages (a package importing a missing one), not on one refused
+earlier, such as a directory or module that cannot be found (the semantic
+review of `ceea87f`)
+(found by the code review of `6748a36`). `-v` does so only where it stamps a
+main package from version control: measured, `go list -deps -json ./...` in
+a git repository with no commits, where a main package loads and another
+package fails, writes `# cd <abs>; git -c log.showsignature=false log -1
+…` to stderr; on a failing load with no main package, or outside a git
+repository, it writes no path (the code review of `76c61fe`, which found the
+earlier wording unsupported for `-v`). The path is the version-control
+repository's root, and `sanitize` rewrites only the directory DepMag runs in
+(and `$HOME`), so the path survives wherever DepMag runs other than at the
+repository's root, including at the root of a module nested in its
+repository: measured by the semantic review of `219a913`, from such a
+module root, `# cd <abs>/R; git -c log.showsignature=false log -1 …`, where
+run at the repository's root it reads `# cd .;`. An earlier version of this
+entry said "only when DepMag runs at the module root", by reading, which
+understated it.
+The owner ruled on 2026-10-04 that `-v` be passed through, from `cf4a03d`,
+on §9.3 and on the scope "below the module root", and confirmed it on that
+wording. Measured wider, as above, and narrower in when: the Go command
+prints `# cd …` only when the version-control command fails
+(`cmd/go/internal/vcs`), so with one commit in the repository the same run
+prints no path (the semantic review of `d6599b5`). On the measured scope the
+owner withdrew the ruling on 2026-10-05: `GOVERNANCE.md`'s completion
+criterion, "no machine-local path or secret enters output or committed
+configuration", was read as unmet while `-v` passed through, and a filed
+breach of §9.3 was taken to be a state the candidate could complete in.
+`-v` was dropped again in `d821057`, with `-x` and `-work`. What that clause
+was for, in the `-v` case: dropping `-v` left a breach of §9.3 that `main`
+already had, and an inherited breach, filed, was a state the candidate
+could complete in. The owner narrowed it on 2026-10-07 to inherited against
+introduced and, the same day, retired it as underspecified; nothing rests
+on it. Each entry dropped now carries its own reason: `-work` writes into
+the tree when GOTMPDIR (or, unset, TMPDIR) lies inside it, `-toolexec` is outside the preservation rule, and the
+graph-affecting entries change the graph.
+
+`-buildvcs` is the fourth, found by the code review of `ac18e20`, which had
+passed it through. With `-buildvcs=true`, where the main package and the
+working directory lie in different repositories, the Go command refuses
+with both roots named. Measured with a binary built from a tree equal to
+`ac18e20` in its code, in a module `m` with `cmd` a repository of its own,
+run from `m/sub`: `GOFLAGS=-buildvcs=true depmag surface ../cmd/app` exits 2
+with `error obtaining VCS status: main package is in repository "<abs>/m/cmd"
+but current directory is in repository "<abs>/m"`; with `-buildvcs` dropped,
+exit 0. It never reached `go list` before the candidate, which replaced
+GOFLAGS wholesale. Dropped in `84cfa5d`, on the author's extension of the
+owner's reasoning for `-v`, which the owner had not ruled on. Dropping it
+also dropped `-buildvcs=false`, which runs no version-control command and so
+prints no path: in a repository git refuses to read (a foreign owner,
+simulated with `GIT_TEST_ASSUME_DIFFERENT_OWNER=1`), `go list` and a binary
+built from `ac18e20` exit 0 under `GOFLAGS=-buildvcs=false`, and one built
+from `f7e112f` exited 2 advising "Use -buildvcs=false" (the semantic review
+of `f7e112f`), a regression the author introduced. And dropping
+`-buildvcs=true` let DepMag analyse the nested-repository layout above,
+which `go list` refuses (the code review of `f7e112f`).
+
+**Ruled by the owner on 2026-10-07, and its grounds corrected the same
+round.** `-v`, `-x` and `-buildvcs` are passed through again, `-buildvcs` at
+every value (`-work` was too, until dropped on the later ruling above), and `GOVERNANCE.md`'s criterion, "no
+machine-local path or secret enters output or committed configuration", is
+read as excepting a filed or ruled path. The outcome rests on these, at
+these strengths:
+- §2.2.1, "non-graph-affecting `GOFLAGS` entries are preserved and passed
+  through", with §9.3's "Non-graph-affecting `GOFLAGS` entries are
+  preserved": explicit normative text, the ground for the entries passed
+  through; the
+  outcome falls without it. It requires the entries to reach the Go
+  command, not their paths to reach the user; whether the candidate may
+  complete with such a path is the criterion's reading below, and whether
+  ADR-0001 allows one is O8's first question, open (both reviews of
+  `7faea66`).
+- The criterion's own context: its sibling criteria in `GOVERNANCE.md` are
+  about the candidate's artefacts (tests pass, module files byte-identical,
+  the tip reported), and it pairs "output" with "committed configuration".
+- Cost: read literally, the criterion makes this candidate wait on a
+  sanitizer repair that is separate work (D49), while what it holds back is
+  a wrong answer, DepMag recording an overlay it did not apply. It was first
+  put as an impossibility rather than a cost; both reviews of `c0e1aee` found
+  that false, since D26's path (`stat <abs>/nope.go`) lies inside the
+  analysis root and a sanitizer rewriting the root would meet the criterion
+  there, and the owner withdrew it.
+- Evidence, not proof: D26, D27 and D34 sit open while accepted candidates
+  postdate them; those leaks may never have been exercised during them.
+
+A second ground, that §9.4 already says of a `replace` target outside the
+analysis root that "the path appears only in diagnostics", is withdrawn by
+the owner. It assumed that sentence permits a path in a diagnostic, which
+is the second question of `PENDING-DECISIONS.md` O8, open; read as a limit
+it grants nothing. Even as a permission it covers one user-written path,
+outside the analysis root, not the build directory, repository roots or
+GOROOT the candidate that fixed D31 reaches; and DepMag's own `internal/gotool` reads §9.4 as a
+limit ("§9.4 forbids a machine-local path in output"), per both reviews of
+`c0e1aee`. Nothing in this ruling settles either of O8's two questions.
+
+Reported, not resolved: ADR-0001 says "An absolute path never appears in
+output, on any path, success or failure". Both reviews of `c0e1aee`
+established that the candidate that fixed D31 newly makes reachable,
+through `-x`, `-v` and `-buildvcs=true`, `WORK=<abs>/go-build…`,
+repository roots, and `-buildvcs=true`'s `main package is in repository
+"<abs>"`, none of which flags a binary built from `f7e112f` or `d18ff23`
+passed to the Go command; and, through the applied overlay itself, D26's
+`stat <abs>/nope.go`, which `d18ff23` never reached either. Through
+`-toolexec`, a wrapper's path (`fork/exec <abs>/nowrapper`) and the GOROOT
+tool path a failing wrapper that echoes its arguments prints
+(`<GOROOT>/pkg/tool/…/compile -V=full`) were reachable until `-toolexec` was
+dropped in `1aaf4d1` (the code review of
+`bf94e4b`). All are filed (D26, D49). Repository roots are not new in kind: `main`
+prints them without any GOFLAGS, as `error obtaining VCS status: multiple
+VCS detected: git in "<abs>/inner", and hg in "<abs>"` (the semantic review
+of `7faea66`); the route is new. If O8's first question is answered "all output", the
+candidate that fixed D31 is in breach in retrospect and this ruling needs
+revisiting.
+`main` already breaks that reading elsewhere (D26, D27, and the multiple-VCS
+message above). Measured
+with a binary built from `efaf600`: on a copy of
+`twotargets` in a git repository with one commit, `depmag surface --json
+./...` (a copy holding D31's two extra files, so one package more than
+`twotargets`'s 71) lists the same 72 packages with no `-buildvcs`, `=true`, `=false` and
+`=auto`; under the foreign-owner simulation `-buildvcs=false` exits 0; and in
+the nested-repository layout `-buildvcs=true` exits 2, as `go list` exits 1.
+
+**ADR-0011, 2026-11-27.** O8 answered, 2026-11-25 and 2026-11-26
+(ADR-0011). ADR-0001's rule reaches results, not error messages. The paths
+this ruling passed through — `WORK=…`, repository roots, `-buildvcs=true`'s
+`main package is in repository …`, and D26's `stat <abs>/nope.go` — are
+permitted in an error message, so the candidate that fixed D31 is not in
+breach and this ruling needs no revisiting. They are now ruled paths under
+the criterion's reading above, not only filed ones, and so is the relative
+path beside an outside target's label, which can spell a full path. The
+reading itself is unchanged.
+
+**Fixed narrowly, for ten entries,** on the owner's rulings of 2026-12-20,
+by `686a649` (`686a649e06643738c396cc8617c1778e5e929381`), `58b17d8`
+(`58b17d85716a12c6f5edd98d41d21733123ed617`) and `e4a0cc9`
+(`e4a0cc9269a4decd7644140376985b848554bb70`), and by the commit that
+applies this text, which states the refusal in §2.2.1,
+qualifies §2.2.1's and §9.3's sentences on preserved entries, and appends
+an amendment to ADR-0006. The rulings: such entries are refused, not
+dropped; all ten, `-race`, `-msan`, `-asan`, `-compiler`, `-cover`,
+`-coverpkg`, `-covermode`, `-buildmode`, `-ldflags` and `-linkshared`; at
+any value, `-race=false` included. The exit-2 message says `GOFLAGS`,
+without its source, and names each of the ten present once, with one dash
+and without its value (`refuseEntries`, `internal/buildctx/buildctx.go`).
+It comes after `GOFLAGS` validation (D45, D47) and the §2.2.1 conflicts,
+and before the `-modfile` and `-overlay` are read, D46's guard and D44's.
+In a repository with a vendor directory, vendor-mode detection runs before
+`Resolve`, and its failure is reported first, by the owner's ruling; §2.2.1
+states what detection reads. Full support for any of the ten after v0.1.0
+would need an ADR. The README and release notes are another candidate's.
+No §11 row is added: the refusals of D45, D46, D47 and D53 have none, and
+§11's effective-context rows concern a flag disagreeing with `GOFLAGS` and
+module mode.
+
+Measured at `6cd25c4` on go1.27.1 darwin/arm64, on `twotargets`: each of
+the ten in the process `GOFLAGS` exited 0 with a document, as did
+`-coverprofile=x`, `-pgo` and `-e`.
+
+**What stays as it was.** Only the ten change. `-tags`, `-mod`, `-modfile`
+and `-overlay` keep §2.2.1's handling; the thirteen entries of `preserved`
+are passed on; `-pgo` is ADR-0006's; `-work` and `-toolexec` stay dropped on
+the owner's rulings of 2026-10-07; and every other entry outside the
+allowlist is still dropped without record, `-e`, `-find`, `-coverprofile`
+and the `-debug-*` entries among them. So the class this entry filed is not
+closed: an entry not among the ten that changes the graph, or how a load
+fails, is still dropped, and this fix records no entry.
+
+**Pinned by** `TestTheTenRefusedGoflagsEntriesAreRefused` (each of the ten
+with one dash and two, with and without a value),
+`TestSeveralRefusedEntriesAreEachNamedOnce`,
+`TestTheNearestEntriesAreNotRefused` (the thirteen, `-pgo`,
+`-coverprofile=x`, `-e`, `-work`, `-toolexec` and look-alikes such as
+`-racex`) and `TestTheRefusalComesAfterValidationAndConflicts`, which pins with an
+actual vertical tab that a flag name holding whitespace or a non-printing
+character is a validation error before the refusal, as §2.2.1 states
+(`internal/buildctx`); `TestARefusedGoflagsEntryLoadsNoPackage` (from the
+process and from a `GOENV` file, only `go env` runs),
+`TestTheOverlayGuardsAndTheRefusalAreOrdered` and
+`TestTheRefusalsOnAVendoredRepositoryFollowDetection` (`internal/collect`);
+and `TestARefusedGoflagsEntryPrintsNoDocument` (`cmd/depmag`: exit 2, no
+document with `--json` or on screen, from the process and from a `GOENV`
+file). Each fails at `6cd25c4` except the cases the rulings leave as they
+were, which pass there.
+
+**Assertions changed, and why.** `TestNonGraphGoflagsReachTheGoCommand`
+(`internal/collect`) set `-race` and asserted it absent from every
+`go list`; `-race` now ends the run before any load, so the test sets `-e`,
+still dropped, and asserts that absent, its assertions on the preserved
+entries unchanged. `TestGoFlagsKeepsOnlyThePreservedInheritedEntries`
+(`internal/buildctx`) put `-race` and `-ldflags=-linkmode=external` through
+`Resolve`, which now refuses them; both leave its input, its other
+assertions (`-e`, `-work` and `-toolexec` dropped; `-x`, `-v` and
+`-buildvcs` passed) are unchanged, and it now also asserts that `GoFlags`,
+on a context given all ten, still drops them.
+`TestWellFormedGoflagsEntriesAreAdmitted` used `-race` and a bare `-ldflags`
+as admitted entries and now uses a bare `-gcflags`, and
+`TestGoFlagsForwardsThePreservedEntriesAsSplit` no longer carries `-race`;
+their expected results are unchanged.
+
+
+### D44 — An overlay's digest does not determine the program it describes
+
+§2.2.1 records an `-overlay` "by identity (canonical relative path and
+content digest)", and §2.2.2 makes a result with an overlay "comparable only
+against another result with the identical overlay or modfile digest". The
+digest is of the overlay's JSON file. It covers neither the files the overlay
+names nor the directory its relative entries resolve against, so an identical
+digest does not imply an identical program. Latent while the overlay was
+never applied (D31); live since it is. Found by the semantic review of
+`6748a36`; the measurement below is this entry's own.
+
+Measured with a binary built from `c4a7491`, on go1.27.1 darwin/arm64, in a scratch module `example.com/m`
+replacing `example.com/x` and `example.com/y` by `./x` and `./y`;
+`cmd/app/main.go` imports x, `alt/main.go` imports y, and `ov.json` is
+`{"Replace":{"cmd/app/main.go":"alt/main.go"}}`, named by absolute path in
+`GOFLAGS`. `depmag surface --json`, reading `target`, the overlay and the
+modules:
+
+```text
+from the root, ./cmd/app             ./cmd/app  ov.json 4ab25d197b3ca486  [m, y]
+from cmd/app, .                      ./cmd/app  ov.json 4ab25d197b3ca486  [m, x]
+from the root, alt/main.go edited
+  to import x, ov.json unchanged     ./cmd/app  ov.json 4ab25d197b3ca486  [m, x]
+```
+
+The first pair differs in where the Go command stands: it resolves the
+overlay's relative entry `cmd/app/main.go` against its working directory,
+and from `cmd/app` the entry names no file the build reads. Resolving the
+`-overlay` path itself in that directory (D26) does not touch this, since
+the path here is absolute and the entries are the overlay's own. The second
+pair differs in a replacement file's content alone. DepMag follows the Go
+command in both, and the record cannot tell them apart.
+
+It bore on §11's `GOFLAGS=-overlay=...` row's comparison clause until the
+owner's `3a00f9a` removed that clause; the row, reworded to the overlay's
+recorded identity, was registered in gap batch 7 (D36), and this entry's
+point, that the digest is of the overlay file alone and not of what its
+entries name, bears on that identity's "content digest" and is unchanged. A
+repair would change what result identity is, which is the owner's; nothing
+is proposed here.
+
+An overlay can replace the `-modfile` itself, and the recorded digest is then
+of the file on disk. Measured with a binary built from `6fa7258`, on D32's scratch module with `disk.mod` (go.mod's
+`./depA`) and `repl.mod` (`./depB`) outside it, under `GOFLAGS="-modfile=<abs>
+/disk.mod -overlay=<abs>/ov2.json"` where the overlay replaces `disk.mod` by
+`repl.mod`: the document records `modfile` digest `4605e16af301d727`,
+`disk.mod`'s, and its packages include `example.com/m/lib`, which only
+`repl.mod` reaches. Same class: the record identifies a file the overlay
+substituted.
+
+**Fixed narrowly, for the `-modfile`'s replacement only; the fingerprint's
+limit remains.** On the owner's rulings of 2026-12-20, by `686a649`
+(`686a649e06643738c396cc8617c1778e5e929381`), `58b17d8`
+(`58b17d85716a12c6f5edd98d41d21733123ed617`) and `e4a0cc9`
+(`e4a0cc9269a4decd7644140376985b848554bb70`), and by the commit that
+applies this text, which states the refusal in §2.2.1 and the limit in
+§2.2.2. An `-overlay` under which the Go command's overlay lookup finds the
+`-modfile` in effect replaced or deleted, through an entry for it or for a
+directory above it, is refused with exit 2 before any package is loaded,
+with DepMag's own diagnostic naming the entry as spelled and whether it
+replaces or deletes the `-modfile` (`overlayReplacesModfile`,
+`internal/collect/collect.go`). A deletion counts as a replacement, by the
+owner's ruling; at `6cd25c4` it reached `go list`, whose `open : no such
+file or directory` was reported. The guard compares the overlay's entries
+with the `-modfile` as passed to the Go command, which `GoFlags` rewrites
+when absolute, and mirrors `cmd/go/internal/fsys` at go1.27.1: entries and
+`-modfile` made absolute against the Go command's directory and cleaned,
+sorted with the separator lowest, then an exact entry, an entry below the
+`-modfile`, and the entry immediately before it if that is a directory above
+it, by whole elements. An exact entry replacing the file by itself is
+refused, by the owner's ruling. Where that lookup leaves the original file
+read, the overlay is applied: an entry below the `-modfile`, a key through a
+link or in another letter case, a directory above with another entry
+between the two in that order, and an exact entry whose replacement, made
+absolute and cleaned, still ends in a separator (`/`), which the Go command
+takes for a directory; a replacement by any other path, one naming a
+directory included, is refused as a replacement. For the replacement ending
+in a separator, the directive read of the `-modfile` now follows the Go
+command too: at `6cd25c4` it read the replacement and exited 2 with
+`go mod edit -json …: is a directory`, where `go list` reads the original.
+D46's guard runs first, and where an overlay meets both, D46's diagnostic
+is reported; the D43 refusal and the read of an unreadable `-modfile` or
+`-overlay` come before both. In a repository with a vendor directory, a
+failed vendor-mode detection is reported first, by the owner's ruling;
+detection follows an exact entry for the file it reads, and reads the file
+on disk for a deletion, an entry above it, and a `-modfile` replacement
+ending in a separator once cleaned (`/`); any other replacement is read, so
+a `go.mod` replaced by `/` with no `-modfile`, or a `-modfile` replaced by a
+directory path such as `depA`, fails detection, and the guard still handles entries above it by the Go
+command's lookup. A guard of DepMag's can report a problem it finds before
+the Go command runs its own validation of the overlay. No §11 row is added,
+for D43's reason.
+
+**Overlays of the vendor directory**, on the owner's ruling of 2026-12-20
+on the semantic review of the repaired patch, by `e4a0cc9`: an `-overlay`
+with any entry at or below the analysis root's `vendor` directory is
+refused with exit 2 before any package is loaded, `vendor` matched as a
+whole path element after the Go command's normalization of overlay keys
+(`overlayTouchesVendor`, `internal/collect/collect.go`). That review
+measured an overlay replacing `vendor/modules.txt` by one marked
+`## workspace`: the Go command, reading the marker through the overlay,
+loaded in readonly mode, while DepMag, detecting from disk, recorded vendor
+mode and a vendored graph, exit 0. The refusal covers a replaced
+`vendor/modules.txt`, a deleted `vendor` and a created one, and also an
+overlay of a vendored source file, which the owner accepted for simplicity;
+a sibling such as `vendor-tools` is not below `vendor`. A failed detection
+and the D43 refusal come first, then D46's guard, then this refusal, then
+the `-modfile` guard. D46's two controls that applied an overlay of
+`vendor/modules.txt` and of a file in an absent vendor directory are
+refusals now, by the owner's decision. Pinned by
+`TestAnOverlayAtOrBelowVendorIsRefused` and the changed controls of
+`TestAnOverlayThatMovesDiscoveryIsRefused` (`internal/collect`).
+
+On the owner's ruling of 2026-12-21 on the semantic review of `e4a0cc9`,
+stated in §2.2.1 and unchanged in the code: outside workspace mode a
+relative entry is made absolute against the directory the Go command runs
+in, each entry is cleaned and compared with `vendor` under §2.2's analysis
+root, links not resolved and letter case kept, as the Go command's overlay
+lookup compares them. Measured by
+the candidate on go1.27.1 with a link to a copy of the `vendored` fixture:
+run from the link, a relative `vendor/modules.txt` and the absolute key
+through the link are refused, and the Go command under either leaves
+vendor mode; the absolute key through the real path is applied, and the Go
+command keeps vendor mode; run from the real path, `VENDOR/modules.txt`
+and the key through the link are applied, and the Go command keeps vendor
+mode. And D46's guard comes before this refusal even where its entry
+changes neither the module nor the workspace the Go command finds: an
+overlay adding `vendor/go.mod` gets D46's diagnostic, pinned by the order
+row "D46 before it where nothing moves", which `c550a16` adds; that commit
+also corrects the test's history, two of its four first order rows having
+already given their error at `6cd25c4`.
+
+Reproduced at `6cd25c4` before the fix, on D32's scratch layout: under
+`-modfile=alt/alt.mod` with an overlay replacing `alt/alt.mod` by `rep.mod`
+(go.mod's `./depA`), exit 0, the document's `modfile` digest `alt.mod`'s,
+and `example.com/m/lib`, which only `alt.mod` reaches, absent.
+
+**What remains.** The fingerprint stays as it is, by the owner's ruling, and
+the first two measurements above still hold: the digest is of the overlay's
+JSON alone, so equal digests show only that the JSON is identical, not that
+two runs used equivalent overlays, which would also need where each
+relative entry pointed and what each replacement file held. §2.2.2 now says
+so; that part is documented, not repaired. Measured on darwin/arm64 only.
+Windows volume-relative keys are not mirrored, by reading; not measured.
+
+**Pinned by** `TestAnOverlayReplacingOrDeletingTheModfileIsRefused` (each
+spelling the Go command applies, deletions and entries above the
+`-modfile`, only `go env` running), `TestAnOverlayTheModfileGuardLeavesAlone`
+(the nearest overlays applied, an overlay of source files only beside
+`-modfile`, and one replacing `go.mod` with no `-modfile`),
+`TestTheOverlayGuardsAndTheRefusalAreOrdered`,
+`TestTheRefusalsOnAVendoredRepositoryFollowDetection` and
+`TestGoflagsFilesFollowTheGoCommandAcrossLinks` (`internal/collect`), and
+`TestAnOverlayReplacingTheModfileEndsTheRun` (`cmd/depmag`). The refusal
+cases fail at `6cd25c4` and the applied ones pass there, except the
+directory replacement, which failed as above. The last `internal/collect`
+test's subtest "overlay keyed on an absolute modfile" expected the
+replacement applied and now expects the refusal.
+
+
 ### D70 — An explicit configuration inside the analysis root that DepMag cannot accept is named by its file name, not its locator
 
 Filed as N5 in the owner's decisions of 2026-12-19. Four messages of
@@ -3656,7 +3836,7 @@ too.
 ### D23 — §7.2 does not name `AFF`, and `AFF` overlaps across roots
 
 §7.2's rule names two columns: "Per-root `REACH` and `SHARED` sets overlap
-between roots" (`spec/depmag_spec.md:1840`). The `surface` table also shows
+between roots" (`spec/depmag_spec.md:1910`). The `surface` table also shows
 `AFF` per root, and `AFF` sets overlap too. The legend beneath it says "do not
 sum REACH or SHARED down the columns" and nothing about `AFF`, so a reader is
 free to sum a column that overlaps.
@@ -3718,7 +3898,7 @@ subject is not third-party code, so that question is not about it" (`:265–266`
 it. As applied, the answer "states that the subject is reachable, says what it
 is, and says that `who` answers which third-party dependencies keep something
 reachable, which is not a question about this subject"
-(`spec/depmag_spec.md:1616–1618`). It places the subject outside the question,
+(`spec/depmag_spec.md:1686–1688`). It places the subject outside the question,
 not outside third-party code, and it is the stronger evidence here: it
 specifies this very screen, where §2.3 and §4.3 specify the class.
 
@@ -3726,13 +3906,13 @@ For a first-party package or module and for a standard-library package the
 screen's stronger claim holds anyway. For a `local` one it is not established:
 §2.3 defines the class as
 "resolves to a directory; ownership not established"
-(`spec/depmag_spec.md:246`); §4.3's classification table gives the basis for a
+(`spec/depmag_spec.md:316`); §4.3's classification table gives the basis for a
 `replace` into a directory inside the analysis root as "may be own code, may be
-a vendored fork" (`:660`), and §4.2 says of that case "This is a fork of
-external code living inside the analysis root" (`:651`); and §11 carries a row
-for a local replace to a vendored fork (`:2874`). The specification licenses
+a vendored fork" (`:730`), and §4.2 says of that case "This is a fork of
+external code living inside the analysis root" (`:721`); and §11 carries a row
+for a local replace to a vendored fork (`:2945`). The specification licenses
 "outside the third-party surface" — `local` does not contribute to it
-(`:249`) — and not the stronger claim.
+(`:319`) — and not the stronger claim.
 
 **Measured** with a binary built from `b997118`, in
 `internal/collect/testdata/localboundary/app`:
@@ -3886,8 +4066,8 @@ candidate.** Three reasons, recorded so the posture is not reopened:
   wording shipped at `8d5506a`, before the drafts that describe it;
 - the replacement wording is a semantic choice, not a correction. §2.3 says a
   `local` module's ownership is "not established"
-  (`spec/depmag_spec.md:246`) and §11 carries a row for a vendored fork
-  (`:2874`), so what the screen should say about such a subject needs its own
+  (`spec/depmag_spec.md:316`) and §11 carries a row for a vendored fork
+  (`:2945`), so what the screen should say about such a subject needs its own
   drafting and review — the same shape as D18;
 - this batch exists because the specification does not yet carry the
   behaviour. Changing shipped, user-visible text ahead of the specification
@@ -4012,7 +4192,7 @@ the most:
 **No §11 home.** Ruled by the owner on 2026-09-27. An earlier home, "config at
 the analysis root and in the owning module", is withdrawn: a home whose row
 cannot observe the defect is not a home. That row is a conflict between two
-discovered candidates. §4.6's table (`spec/depmag_spec.md:1080-1086`) keeps
+discovered candidates. §4.6's table (`spec/depmag_spec.md:1150-1156`) keeps
 `--config` apart from them, and the branch that refuses two of them names only
 the discovered ones, `locators(found, opt.AnalysisRoot)`
 (`internal/ownership/config.go:122`), so its diagnostic
@@ -4023,7 +4203,7 @@ defect, and nothing does. The overstatement came from the withdrawn home, not
 from how it was recorded.
 
 **A specification observation, for the owner.** The locator §4.6 specifies
-for a file outside the root (`spec/depmag_spec.md:1138`) has one
+for a file outside the root (`spec/depmag_spec.md:1208`) has one
 implementation, `describe` (`internal/ownership/config.go:388-406`). Its
 shape is already asserted: the "--config locator" case, which calls `Discover`
 (`internal/ownership/config_test.go:411-428`), writes `{` so that it fails at
@@ -4903,7 +5083,7 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   second carried its own gate, "until §6.1 lands", which had passed; all three
   quotations are of the row text before `47610fe`. That commit gave both
   invocations their `surface` command and dropped the gate
-  (`spec/depmag_spec.md:2946`, `:2949`). Neither is on the gap list as
+  (`spec/depmag_spec.md:3017`, `:3020`). Neither is on the gap list as
   unmappable as written. The file-argument row stays on it, its remaining
   shortfall in the registry's gap reason; gap batch 3 registered the
   stdlib-only row at `321da48`. The record's note, written on 2026-10-04:
@@ -4913,7 +5093,7 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   backslash row said "stage 1 does not see these and is not required to", a
   quotation of the row text before `47610fe`, which replaced it: stage 1 "is
   permitted to miss these", and stage 2 must refuse each as a reserved name
-  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:2938`).
+  "whether or not stage 1 refused it first" (`spec/depmag_spec.md:3009`).
   Measured at `aeec316` by a probe calling
   `rejectPatterns`: stage 1 refuses `all\`, `x\..\all` and `std\` as reserved
   names, because `cleanPattern` rewrites backslashes before it cleans. The
@@ -4932,15 +5112,15 @@ registered by its first cell in `internal/docs/matrix_test.go`, which
   before that commit, but a `local` module was never on that surface. The
   invariant the owner reads for it is the one the local-promotion
   quantification row states, "the external surface is unchanged"
-  (`spec/depmag_spec.md:2927`). That commit replaced the clause with it and
+  (`spec/depmag_spec.md:2998`). That commit replaced the clause with it and
   kept "assertion recorded": the row's last cell reads "the external surface
-  is unchanged; assertion recorded" (`spec/depmag_spec.md:2878`).
+  is unchanged; assertion recorded" (`spec/depmag_spec.md:2949`).
 - **Observations: two keys over one row. Both keys stay, by the owner's
   ruling.** In §11, the versioned-module
-  assertion rows at `spec/depmag_spec.md:2854` and `:2880` are the same
+  assertion rows at `spec/depmag_spec.md:2925` and `:2951` are the same
   semantic row, reached from the ownership-assertion cluster and the
   configuration cluster; the local-promotion rows at
-  `spec/depmag_spec.md:2878` and `:2927` are two keys over one fixture. One
+  `spec/depmag_spec.md:2949` and `:2998` are two keys over one fixture. One
   test may register both keys of each pair. The owner's ruling, relayed from
   the owner's brief of 2026-11-12: both rows of each pair stay, none merged or
   removed, and each key stays registered on its existing tests, so no first
@@ -4954,9 +5134,9 @@ wording is proposed, and no line of the specification is edited from a
 candidate. §2.2.2 says of the Go toolchain version: "A difference is
 reported as a **warning** rather than a hard incompatibility, because most
 minor upgrades do not change reachability — but it is never silently
-ignored" (`spec/depmag_spec.md:225–227`), and §8.4 restates it for
+ignored" (`spec/depmag_spec.md:291–293`), and §8.4 restates it for
 `effective_context`, "where a toolchain difference is a warning, never
-silently ignored but not a hard incompatibility" (`:2282–2284`). That
+silently ignored but not a hard incompatibility" (`:2352–2354`). That
 sentence describes behaviour the tool does not have. DepMag produces one
 result and compares it with nothing, so no difference between two results'
 toolchains is ever seen and no warning is issued; the one toolchain
@@ -4971,8 +5151,8 @@ results"; that leaves the rule in place and does not reach the sentence's
 own description of a warning the tool issues. A `compare` command, given two
 results, is where the warning would be implemented. Its other half, a prior
 result to compare against, is §15's deferred "snapshots and snapshot
-diffing" (`spec/depmag_spec.md:3511`), deferred "until the analyzer is
-validated, and only on demonstrated demand" (`:3508`), so the warning waits
+diffing" (`spec/depmag_spec.md:3582`), deferred "until the analyzer is
+validated, and only on demonstrated demand" (`:3579`), so the warning waits
 on a decision §15 has deferred. Found while closing §11's two comparability
 rows, which the owner's `3a00f9a` reworded to what each result owes for the
 same reason; neither row cites this sentence now, and what each result
@@ -4984,7 +5164,7 @@ written. The owner ruled, as decision 4, that §2.2.2's toolchain rule
 "binds whoever holds two results, not DepMag. DepMag records the toolchain honestly and compares nothing."
 (`docs/implementation/FIRST-RELEASE-SCOPE.md:#`). §2.2.2 now assigns the
 warning explicitly: "the warning is applied by whoever holds two results"
-(`spec/depmag_spec.md:228`). The analyzer's part already holds: every
+(`spec/depmag_spec.md:294`). The analyzer's part already holds: every
 result records the toolchain that ran it, which §11's row "results from two
 toolchain versions" pins through
 `TestTheToolchainVersionIsRecordedInEveryResultInBothFormats`. The account
@@ -5578,11 +5758,11 @@ directory; a pattern that is not a filesystem path passes through unchanged.
 - **Whether relative patterns are re-based at all.** This defect stands on
   §9.4's rule that machine-local absolute paths "must be stripped or normalized
   at the collection boundary and must never reach canonical output"
-  (`spec/depmag_spec.md:2646`). A pattern such as `../sibling/...` carries
+  (`spec/depmag_spec.md:2717`). A pattern such as `../sibling/...` carries
   nothing machine-local, so re-basing it is a separate question. The reason to
   re-base it is that `target` is part of a result's identity and a join between
   documents "needs their identities equal field for field"
-  (`spec/depmag_spec.md:2278-2280`): measured at `221c48d`, the same analysis
+  (`spec/depmag_spec.md:2348-2350`): measured at `221c48d`, the same analysis
   run from two member directories produces byte-identical output except the
   target line. Read strictly, §2.1's canonical form is "the canonical form the
   toolchain reports for it in `Match`" (`spec/depmag_spec.md:74-75`), and
@@ -5635,7 +5815,7 @@ since the apply that followed; before that apply §9.4 listed the spelling as
 its second open question, and this entry recorded the ruling as
 conversational. The root itself renders as `.`, because `./` cleans to `.` — the
 §11 row, "`./` yields `Match=["."]` with the prefix dropped"
-(`spec/depmag_spec.md:2947`). Relative and import-path patterns pass through
+(`spec/depmag_spec.md:3018`). Relative and import-path patterns pass through
 unchanged. Measured at `74d42d9` with a binary built from it: from the
 repository root, `depmag surface <abs>/internal/model` prints
 `./internal/model` under `Target`, exit 0; on
@@ -5798,7 +5978,7 @@ example.com/app                                        (exit 0)
 naming D25 called this "a live §9.4 violation". It is live and it is measured,
 but §9.4 is not the authority: that section governs canonical output — "These
 must be stripped or normalized at the collection boundary and must never reach
-canonical output" (`spec/depmag_spec.md:2646`) — and whether its clause that
+canonical output" (`spec/depmag_spec.md:2717`) — and whether its clause that
 the path of a `replace` target outside the analysis root "appears only in
 diagnostics" (`spec/depmag_spec.md:2588` at `7d939d4`) permits a path in a diagnostic or
 only limits one is open (`PENDING-DECISIONS.md` O8). This path is neither a
@@ -6096,11 +6276,11 @@ receive a refusal. Neither record is kept, and `PackageID`, the graph, the
 JSON and the schema are unchanged. The refusal is implementation-only work.
 Its direct authority is §16 principle 26, "Graph-affecting inputs that
 disagree are rejected, never resolved by a silent precedence rule"
-(`spec/depmag_spec.md:3585-3586`), which is what keeping the later record
+(`spec/depmag_spec.md:3656-3657`), which is what keeping the later record
 was; principle 7, "When ownership is uncertain, never resolve it in the
-direction that hides code" (`:3541`), and principle 33, "Unknown is
-preferable to a misleading value" (`:3606`), point the same way. §9's "A
-failed load is not analysed" (`:2463`) does not prescribe it: that rule is
+direction that hides code" (`:3612`), and principle 33, "Unknown is
+preferable to a misleading value" (`:3677`), point the same way. §9's "A
+failed load is not analysed" (`:2533`) does not prescribe it: that rule is
 about a `go list` that exits non-zero, and a collision exits 0, so §9
 supports the refusal only through its reason, that under-reported
 third-party surface is a defect.
@@ -6108,7 +6288,7 @@ third-party surface is a defect.
 This record said at `e499870` that no authority text conflicts. That was
 wrong in one respect. §4.3.1: "If any pattern of a multi-pattern target
 matches no package, analysis fails with exit 2 and that pattern named in the
-diagnostic" (`spec/depmag_spec.md:774-775`). At `e499870` a test-aware load holding a conflict
+diagnostic" (`spec/depmag_spec.md:844-845`). At `e499870` a test-aware load holding a conflict
 reported the conflict alone, and a pattern of the same target that matched
 nothing went unnamed (the code, fixture and semantic reviews of `e499870`,
 2026-10-29; measured again below). On 2026-10-29 the owner ruled that both
@@ -6837,7 +7017,7 @@ GOFLAGS entry to every command that defines it, so the read before
 on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 `-print` made the module's read exit 2 with "cannot use both -json and
 -print", and `-json` the workspace's. The same read carried `-race`, which
-the collection otherwise drops (D43). No other detection-independent flag
+the collection otherwise dropped then (D43; refused from `686a649`). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
 `declaredDirectives` (`internal/collect/collect.go:1309`) now names the
@@ -7014,7 +7194,7 @@ on it.
 owner before this repair, and relayed from that reviewer's interpretation
 of 2026-10-25, not an owner ruling: "DepMag does not reimplement module
 resolution, build-tag evaluation, vendor selection, or workspace semantics"
-(`spec/depmag_spec.md:2449`) names the engines that resolve the graph, which
+(`spec/depmag_spec.md:2519`) names the engines that resolve the graph, which
 stay with the Go command, while §9.3's "vendor context detected ->
 -mod=vendor" and §2.2.1's "vendor detection versus `-mod`" assign the mode
 DepMag passes, and records, to DepMag; the three came in one commit,
@@ -8132,8 +8312,26 @@ from `go list`; `-bogus`, `-TAGS=x` and a name of printable confusables
 such as a Cyrillic `а` are dropped alike. Refusing any of them needs the Go
 command's flag registry, and no registry policy is authorised; the owner's
 question, as above. The name rule admits a blank-looking printable
-character (U+2800, U+3164) and invalid UTF-8, which the rule's rationale
-would cover and which it does not; not extended here.
+character (U+2800, U+3164), which the rule's rationale would cover and
+which it does not; not extended here. It admitted invalid UTF-8 too, until
+the fix below.
+
+**Fixed for invalid UTF-8 in `c550a16`,** on the owner's ruling of
+2026-12-21 on the semantic review of `e4a0cc9`: a flag name holding a byte
+that is not valid UTF-8, or U+FFFD, is a `GOFLAGS` validation error, before
+the D43 refusal. DepMag reads `GOFLAGS` from `go env -json`, which prints
+such a byte as U+FFFD (measured on go1.27.1, from the environment and from
+a `GOENV` file), so the two cannot be told apart and both are refused, by
+the owner's choice between that and a second, raw read of `GOFLAGS`; the
+Go command rejects both names as an unknown flag (measured: `go list` exit
+1 for `-a<0xFF>b` and for `-a<U+FFFD>b`). That review measured at
+`e4a0cc9`, and the candidate re-measured, `-a<0xFF>b` exiting 0 and
+`-race -a<0xFF>b` giving the D43 refusal; at `c550a16` each, from the
+environment or a `GOENV` file, gives the validation error, exit 2. Pinned
+by `TestMalformedGoflagsEntriesAreRefused` and
+`TestTheRefusalComesAfterValidationAndConflicts` (`internal/buildctx`),
+and end to end through `go env -json`, alone and beside `-race`, by
+`TestTheRefusalsOnAVendoredRepositoryFollowDetection` (`internal/collect`).
 
 The text report prints `tags: [a<U+00A0>b]` for the one tag and `tags: [a
 b]` for two, which read alike on screen (`internal/report/scope.go`'s
@@ -8629,13 +8827,13 @@ registered both at `321da48`.
 §11's reserved-names row for `std`, `cmd` and `main`, whose fixtures include
 "`std`/`cmd` among several patterns", had the invariant "exit 2" and ended
 "the mixed forms succeed today", a quotation of the row text before
-`47610fe`, which removed the clause (`spec/depmag_spec.md:2942`). §2.1 states
+`47610fe`, which removed the clause (`spec/depmag_spec.md:3013`). §2.1 states
 the rule that clause contradicted: rejection "applies to a rejected spelling
 in any `TARGET` pattern position, not only as the sole pattern"
 (`spec/depmag_spec.md:113–117`), and `std`, `cmd` and `main` are reserved names
 in its table, whose list "is normative for reserved names"
 (`spec/depmag_spec.md:105`). The next row, "every rejected spelling in mixed
-position" (`spec/depmag_spec.md:2943`), is derived from that paragraph, not a
+position" (`spec/depmag_spec.md:3014`), is derived from that paragraph, not a
 competing reading: its general phrase governs and its enumeration is
 illustrative.
 
@@ -8645,7 +8843,7 @@ column states what must hold, not what a build once did. Two consequences,
 both the owner's to apply, and both applied by the owner at `47610fe`: the
 `std`/`cmd` row lost its closing clause, and the next row now states that
 "the list illustrates the rule and does not exhaust it"
-(`spec/depmag_spec.md:2943`).
+(`spec/depmag_spec.md:3014`).
 
 **Measured against §2.1.** At `afce3e9`, relayed from the registry's gap
 reason for the row: through `Collect` on `versioned`, `std` and `cmd` each
@@ -8674,7 +8872,7 @@ added or edited here.
 **Fixed at `47610fe`**, moved here from *Open* by the commit after it. The
 owner's specification commit added the row "the same external package imported
 by the target and by a local module the target imports"
-(`spec/depmag_spec.md:2850`), a §3.4 identity guard row. The commit after it
+(`spec/depmag_spec.md:2921`), a §3.4 identity guard row. The commit after it
 put that row on the gap list as partial and raised `gapBudget` from 31 to 32,
 under the cause this entry names below. Gap batch 3 registered it at
 `5da45d5`, on a test that pins the row's screen on `localboundary`; the
@@ -8684,7 +8882,7 @@ registry's reading says what is asserted. The rest of this entry describes
 ADR-0004 rule 3, Accepted, checks the §3.4 identity only when
 `ownership_complete` is true and every `S_X^local` is empty, and §4.8's Rules
 carry it: "when either condition fails the identity is not asserted, and the
-report states which one did" (`spec/depmag_spec.md:1368–1369`). No §11 row
+report states which one did" (`spec/depmag_spec.md:1438–1439`). No §11 row
 carries that invariant, and neither does any of the named fixtures §11.1 to
 §11.4. Measured on 2026-10-01 by `grep -i` for "identity", "S_X", "guard",
 "ownership_complete" and "retained" over §11's lines: it returns sixteen
@@ -8762,22 +8960,22 @@ and the surface screen tags it `[go.work]`, measured by the implementer with
 
 **What §4.3 says, read literally.** "A module can satisfy several rows
 above: one resolved at a version and carrying a local `replace` satisfies
-two. The default is the first that applies" (`spec/depmag_spec.md:685–686`),
+two. The default is the first that applies" (`spec/depmag_spec.md:755–756`),
 and the order is "target > replace-local > version > workspace-member"
-(`:689`). A module that is a member and named by a `replace` satisfies both
+(`:759`). A module that is a member and named by a `replace` satisfies both
 rows, and the order gives `replace-local`.
 
 **Why the order is defective here.** §4.3's only reason for the rank of
 `replace-local` concerns `version`: "`replace-local` before `version`,
 because the replacement is what supplies the code, so classifying by the
 version would describe a module the build does not use"
-(`spec/depmag_spec.md:693–695`). In a workspace the root's `replace`
+(`spec/depmag_spec.md:763–765`). In a workspace the root's `replace`
 supplies nothing, so that reason does not reach this case, and §4.3 gives no
 separate reason for `replace-local` above `workspace-member`. §4.4's own
 example shows the Kubernetes shape displayed as the implementation displays
 it: `k8s.io/api` and `k8s.io/apimachinery` tagged `[go.work]`, and only
 `github.com/vendor/lib` tagged `[replace -> ./third_party/lib]`
-(`spec/depmag_spec.md:821–823`). Read literally, the order contradicts that
+(`spec/depmag_spec.md:891–893`). Read literally, the order contradicts that
 example.
 
 **Proposed, the owner's to apply.** `replace-local` requires the
@@ -8870,7 +9068,7 @@ backstop below stays. Two grounds, the second decisive:
 
 - *The toolchain boundary*, argued from §9's principle and not its text. §9
   says "DepMag does not reimplement module resolution, build-tag evaluation,
-  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2449`);
+  vendor selection, or workspace semantics" (`spec/depmag_spec.md:2519`);
   symlink resolution is not in that list, so this is an argument from what the
   sentence is for. `go list` accepts the spellings it accepts and reports
   `Match` lexically, and `target` takes its canonical form from `Match`, so
@@ -9796,13 +9994,13 @@ that reading's `--package` or `--module` form is offered. When both are
 - The sentence *"The machine-readable result carries the subject, its kind and
   its class, and none of §8.2's other fields"* is deleted, not narrowed. A
   standard-library package has no class: §8 allows exactly three values,
-  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1910`), and
+  `"first-party" | "external" | "local"` (`spec/depmag_spec.md:1980`), and
   `reach.SubjectError.Class` is left empty for it (`Class`,
   `internal/reach/who.go:70–72`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
-  (`spec/depmag_spec.md:1921`), against §8.1's "One source of truth per fact"
-  (`:2180`) and principle 24 (`:3582`). The machine-readable form is left
+  (`spec/depmag_spec.md:1991`), against §8.1's "One source of truth per fact"
+  (`:2250`) and principle 24 (`:3653`). The machine-readable form is left
   undecided, to step 16 (O4); the no-number constraint is not (see
   *Cross-references*).
 - *"names its class as §4.3 classified it"* was undefined for the standard
@@ -9836,45 +10034,45 @@ that reading's `--package` or `--module` form is offered. When both are
   subject; §1 scopes all three commands, `who` included, to questions "about
   the third-party code surface of a selected build target"
   (`spec/depmag_spec.md:9`); a first-party or `local` module does not
-  contribute to that surface (`:249`); and a standard-library package is
-  excluded from every metric over it (`:1385`). So the count is a figure of a
+  contribute to that surface (`:319`); and a standard-library package is
+  excluded from every metric over it (`:1455`). So the count is a figure of a
   surface this subject is outside, and E6 has it absent rather than zero —
   which is how E6 states the other three. The question the user asked is
   still answered; the count is not part of that answer.
   - §5.1 is load-bearing, not decoration: §2.3 classes every **module**
-    (`:241`), and a standard-library package belongs to none, as E6's own
-    text says. Without `:1385` the ground would have a hole exactly where O4
+    (`:311`), and a standard-library package belongs to none, as E6's own
+    text says. Without `:1455` the ground would have a hole exactly where O4
     has a case, `dupimport`'s `testing`.
   - §1's own gloss of `who`, "an indirect module or package" (`:15–16`), is
     not cited: it carries no class, so it would reopen the argument the next
     point closes.
   - An earlier draft derived the count from the per-owner counts, and that is
     withdrawn: §6.4's sole-owned screen prints the count with no per-owner
-    figure (`:1683–1701`), §8.2 declares `DistinctPackages` without reference
-    to owners (`:2223`), and the code counts the subject's reachable packages
+    figure (`:1753–1771`), §8.2 declares `DistinctPackages` without reference
+    to owners (`:2293`), and the code counts the subject's reachable packages
     of any class.
   - That §6.4 labels the figure "Reachable packages", with no third-party
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
-    "Reachable packages" too (`spec/depmag_spec.md:1537`), and that one is
-    `R_X`, external by §3.4's definition (`:458`) — which
+    "Reachable packages" too (`spec/depmag_spec.md:1607`), and that one is
+    `R_X`, external by §3.4's definition (`:528`) — which
     `internal/report/impact.go:152–157` (`Reachable packages is this root's
     REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's
     bucket is rendered beside the counts it is excluded from
-    (`spec/depmag_spec.md:812`), which makes it a label on someone else's
+    (`spec/depmag_spec.md:882`), which makes it a label on someone else's
     figures rather than a figure inside `who`'s answer. An earlier draft gave
     the §6.3 point's reason for dropping it, which was the wrong reason.
   - **Bound, and E6 keeps to it:** for a `local` subject this ground licenses
     "outside the third-party surface", not "not third-party code". §4.3's
     classification table gives the basis for `replace` into a directory
     inside the analysis root as "may be own code, may be a vendored fork"
-    (`spec/depmag_spec.md:660`), and §4.2 says of the same case "This is a
-    fork of external code living inside the analysis root" (`:651`); §2.3 calls
-    the class "ownership not established" (`:246`), and §11 carries a row for
-    a local replace to a vendored fork (`:2874`). An earlier draft of this
+    (`spec/depmag_spec.md:730`), and §4.2 says of the same case "This is a
+    fork of external code living inside the analysis root" (`:721`); §2.3 calls
+    the class "ownership not established" (`:316`), and §11 carries a row for
+    a local replace to a vendored fork (`:2945`). An earlier draft of this
     bullet dismissed §4.3 as bearing nothing on the point; that check was run
-    on lines inside §4.3.1 (`:738–768`), not on §4.3, which spans `:653–717`,
+    on lines inside §4.3.1 (`:808–838`), not on §4.3, which spans `:723–787`,
     and it was wrong. The shipped screen overclaims here, which is D19.
 
 Measurements in E6–E10 and D18 were re-run at `a3ef2d5` with a binary built
@@ -9914,10 +10112,10 @@ first-party, `local` or standard-library subject outside it is not the outcome
 of looking for roots: no `R_X` contains an ownerless external subject either,
 and that subject still gets a removal condition, qualified (§4.8). It is what
 an `R_X` can contain. `R_X` is the external packages reached from
-`X`'s entry edges (`spec/depmag_spec.md:458–459`), a restriction §3.4 states
-and justifies (`:465–471`); `owners(p) = { X : p ∈ R_X }` is read off it
-(`:1287`); `ownership_complete` quantifies over reachable external packages
-(`:1289`); and `who` shows one path per owner (`:1711`). An ownerless external
+`X`'s entry edges (`spec/depmag_spec.md:528–529`), a restriction §3.4 states
+and justifies (`:535–541`); `owners(p) = { X : p ∈ R_X }` is read off it
+(`:1357`); `ownership_complete` quantifies over reachable external packages
+(`:1359`); and `who` shows one path per owner (`:1781`). An ownerless external
 subject is one an `R_X` could contain and none does. A first-party, `local` or
 standard-library subject is one no `R_X` can contain, so there are no roots
 over which to state a condition. That distinction is on what an `R_X` can
@@ -9932,7 +10130,7 @@ external packages, and would have decided O7 by writing it into §6.4; that is
 why they were replaced, and why neither should be restored. A first draft of
 this paragraph went on "so it has no such path"; that does not follow, and is
 cut. §3.4's walk expands packages outside `F0` whatever their class
-(`:476–480`), and on `localdownstream/app`, `who
+(`:546–550`), and on `localdownstream/app`, `who
 --package ./cmd/app corp.example/e` prints the shortest path `corp.example/x
 -> example.com/ld/tools -> corp.example/e`, through the `local` module. E7
 writes the bound into the rule, in terms of what an `R_X` can contain, as E4
@@ -9984,7 +10182,7 @@ incomplete attribution"*, names `who` and no class. The Rules at 1274 do not
 either: 1274 never mentions `who`, and it defines the target-wide figure
 (`ownership_complete` is false iff some reachable external package is
 ownerless), while `who` judges completeness per subject (§8.2,
-`spec/depmag_spec.md:2231`, "no unowned path reaches the subject"). The two
+`spec/depmag_spec.md:2301`, "no unowned path reaches the subject"). The two
 differ on a real graph, measured with a binary built from `a3ef2d5` on
 `whoincomplete/app`: `surface ./...`
 prints "Ownership attribution / complete", and `who ./... corp.example/y`
@@ -9998,7 +10196,7 @@ since 1255–1256 is the subsection's only statement of whom it covers.
 *E10. §11 — two fixture rows (applied with E6, E7, E8 and E9)*
 
 Fixture semantics are part of the specification (§11,
-`spec/depmag_spec.md:2835`), so a row that contradicts E6 puts the matrix and
+`spec/depmag_spec.md:2906`), so a row that contradicts E6 puts the matrix and
 §6.4 out of step.
 
 Current (line 2328):
@@ -10090,20 +10288,20 @@ first-party package reading and a `local` module reading) and `dupimport`
   on a root's path satisfies the broader wording and misses the case: what
   makes this one sharp is a subject whose class leaves its ownership open
   while a root's walk runs through it. §11 already names that shape at
-  `spec/depmag_spec.md:2848`, "local module downstream of a direct root", on
+  `spec/depmag_spec.md:2919`, "local module downstream of a direct root", on
   the same fixture and for a different purpose and invariant. Rows sharing a
-  fixture is ordinary: `spec/depmag_spec.md:2889` and `:2890` are both on
+  fixture is ordinary: `spec/depmag_spec.md:2960` and `:2961` are both on
   `sharedmodule`, and their tests name those rows —
   `TestWhoPackageQueryIsExactPackageOwnership`
   (`internal/collect/who_test.go:124–130`) and
   `TestWhoAmbiguousSubjectDemandsAKind` (`:163–170`).
-  `spec/depmag_spec.md:2888` is on
+  `spec/depmag_spec.md:2959` is on
   `sharedmodule` too, but that mapping is inferred: its test,
   `TestWhoSharedOwnerFixture` (`internal/collect/who_test.go:96–97`), cites
-  §11.4 rather than the row. `spec/depmag_spec.md:2887`, next to them, is on
+  §11.4 rather than the row. `spec/depmag_spec.md:2958`, next to them, is on
   `partialmodule` (`internal/collect/who_test.go:152`).
 - The third row names the flags, as §11's neighbouring rows do
-  (`spec/depmag_spec.md:2864`, `:2865`), because the case is not buildable
+  (`spec/depmag_spec.md:2935`, `:2936`), because the case is not buildable
   without them: measured at `e9d1906` in `dupimport`,
   `who ./cmd/app testing` exits 2 — the runtime load does not reach
   `testing` — while `who --tests=include ./cmd/app testing` and
@@ -10112,7 +10310,7 @@ first-party package reading and a `local` module reading) and `dupimport`
 - The rows say "outside the third-party surface" rather than "not third-party
   code", for the reason E6's `local` bound gives above. For the
   standard-library row that licenses less than the screen delivers: §5.1
-  (`spec/depmag_spec.md:1385`) does support the stronger claim there, and the
+  (`spec/depmag_spec.md:1455`) does support the stronger claim there, and the
   screen makes it.
   The uniform phrase is kept so that one row does not appear to license, for
   `local`, what only the standard-library case earns; the screen's own
@@ -10124,7 +10322,7 @@ not a fixture-for-row mapping, and the counts differ. Counting top-level
 bullets — `awk 'NR>=343 && NR<=369 && /^- /'
 docs/decisions/ADR-0001-ownership-configuration-discovery.md | wc -l` — the
 ADR lists 20 required fixtures, and §11 carries 14 rows for them at
-`spec/depmag_spec.md:2898–2911`. The arithmetic that reconciles the two:
+`spec/depmag_spec.md:2969–2982`. The arithmetic that reconciles the two:
 
 - two bullets have no row —
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#` (`single
@@ -10132,7 +10330,7 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   (`config outside the analysis root → origin and digest recorded`), a
   configuration outside that root. `:#` (`--config outside the analysis
   root`) is a third, different bullet, and §11's
-  `spec/depmag_spec.md:2911` is the verbatim row for that one, not for either of
+  `spec/depmag_spec.md:2982` is the verbatim row for that one, not for either of
   these;
 - four bullets collapse into one row:
   `docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`
@@ -10140,14 +10338,14 @@ ADR lists 20 required fixtures, and §11 carries 14 rows for them at
   the four discovered-`.depmag.json` error cases — unreadable, a
   directory, invalid JSON, a malformed pattern — with
   `:#` (`missing / unreadable / malformed JSON`), the `--config` error
-  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2907`
+  bullet, kept separate. §11 carries the four as `spec/depmag_spec.md:2978`
   together, and gives the `--config` bullet its own row,
-  `spec/depmag_spec.md:2906`;
+  `spec/depmag_spec.md:2977`;
 - two more collapse into one: `equal to the single discovered candidate`
   (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`) and
   `resolving to the discovered candidate` (`:#`), both about `--config`
   naming the discovered candidate, are §11's
-  `spec/depmag_spec.md:2903`, whose outcome column merges them as "accepted;
+  `spec/depmag_spec.md:2974`, whose outcome column merges them as "accepted;
   `sources` records both origins".
 
 So 20 − 2 = 18 bullets with a row, less 3 for the first collapse and 1 for the
@@ -10173,14 +10371,14 @@ instances of one test:
   function, and the cases beside it are unguarded — N1 below is one, and the
   screen shapes that pass are another. A row is what stops that from being
   one test's private business. §11 already carries a different question on the
-  same fixture at `spec/depmag_spec.md:2848`, "local module downstream of a
+  same fixture at `spec/depmag_spec.md:2919`, "local module downstream of a
   direct root", about attribution completeness rather than about what `who`
   answers for such a subject.
 - **Row 2, a name whose two readings are both non-external and differ in
   class.** E10 narrows row 2365 to "at least one reading external" and puts
   nothing back. This row restores the coverage this batch removes.
 - **Row 3, a standard-library subject.** §2.3 classes every *module*
-  (`spec/depmag_spec.md:241`) and a standard-library package belongs to none,
+  (`spec/depmag_spec.md:311`) and a standard-library package belongs to none,
   which E6's own text now says. It is the case the specification's
   classification machinery does not reach, and that is why E6's wording before
   this batch amended it — "names its class as §4.3 classified it" — was
@@ -10378,7 +10576,7 @@ deleted, E6 describes no machine-readable form at all. The no-number
 guarantee still reaches one. E6's sentence *"It reports no owners, no package
 count and no removal condition, and no zero or empty list in their place"* is
 not specific to the screen, and §8.3 requires that "JSON exposes the same
-semantic objects the text reporter consumes" (`spec/depmag_spec.md:2245`).
+semantic objects the text reporter consumes" (`spec/depmag_spec.md:2315`).
 So a JSON form of the answer, whatever step 16 decides, carries no owner,
 count or removal-condition field, zero or empty. The form is undecided (O4);
 the constraint is not. §8.2 does carry one `SubjectPackagesReached` per owner,
@@ -10515,7 +10713,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `docs/decisions/PENDING-DECISIONS.md:#`, the clause itself at 182–183),
   and is not restated here. What is open is narrower: whether exit 2 fits a
   well-formed question, since §6.1 defines 2 as "analysis or configuration
-  error" (`spec/depmag_spec.md:1464`), the argument that reversed O4. It arrived
+  error" (`spec/depmag_spec.md:1534`), the argument that reversed O4. It arrived
   in `795ec79` and `mixedclass` tests it, so it is a design question, not a
   missing test. It may deserve its own pending decision; none is opened here.
   The drafts do not leave it open at no cost: E6's rule-3 paragraph and E10's
@@ -11007,14 +11205,14 @@ longer carries them, since applying them is what closed it.
 at `e348028`. The fourth — §4.6 reading `DepOnly` as the marker of the
 not-matched kind, which `app/b [a.test]` under `./...` falsifies — was applied
 with ADR-0001's A1–A4 in the commit that closed this entry. §4.6 now defers to
-§8's `MatchedPackages` (`spec/depmag_spec.md:1052`).
+§8's `MatchedPackages` (`spec/depmag_spec.md:1122`).
 
 **1. The seed row did not name its target, and the case it had to be read
 against had no row.**
 
 Raised as clause 1 missing `∧ ¬DepOnly`: §9 records `example.com/app/b
 [a.test]` carrying `Match` with `DepOnly=true`
-(`spec/depmag_spec.md:2474–2478`), while §11's seed row required that node not
+(`spec/depmag_spec.md:2544–2548`), while §11's seed row required that node not
 to seed.
 
 Both were true, because they are measured under different targets.
@@ -11037,24 +11235,24 @@ pins. Adding `∧ ¬DepOnly` to clause 1 fails that test: it drops `app/b
 [a.test]` from `matched_packages`, 5 seeds to 4. The record `app/a [a.test]`,
 which §9 does not name, is pinned under both targets by `Match` value by
 `TestSeedSignalsAsGoListReportsThem` (`internal/collect/testseeds_test.go:264`).
-§11 now carries one row per target (`spec/depmag_spec.md:2933–2934`).
+§11 now carries one row per target (`spec/depmag_spec.md:3004–3005`).
 
 **2. "Clauses 2 and 4 stand or fall together" named a clause the definition
 does not have.** §8's definition has two clauses; ADR-0003 numbers the binary
 exclusion rule 4 (`docs/decisions/ADR-0003-matched-packages.md:#`,
 "The two rules stand or fall together"). §8 now
-names the exclusion directly (`spec/depmag_spec.md:2001–2004`).
+names the exclusion directly (`spec/depmag_spec.md:2071–2074`).
 
 **3. The zero-match configuration row said *rejected*,** against §4.6, which
 lists "a pattern matching no module in this target's graph"
-(`spec/depmag_spec.md:931`) as recorded and not fatal, and against the
+(`spec/depmag_spec.md:1001`) as recorded and not fatal, and against the
 implementation, which files an unmatched rule (`Findings.UnmatchedRules`,
 `internal/ownership/classify.go:274`), pinned at
 `internal/collect/classify_test.go:122` (`unmatched_rules`). §11's row now says
-so (`spec/depmag_spec.md:2881`).
+so (`spec/depmag_spec.md:2952`).
 
 **Not carried, and not this candidate's output.** §8's "excluding the binary
-removes nothing from `F0`" (`spec/depmag_spec.md:2003`) is inherited from
+removes nothing from `F0`" (`spec/depmag_spec.md:2073`) is inherited from
 ADR-0003: if the binary were seeded it would itself be in `F0`, and nothing
 observable follows on this fixture.
 ### D22 — `go list` per-package errors are outside the specification, and nothing states what guards against them
@@ -11066,7 +11264,7 @@ stated at `:404–406`, "-e is deliberately not used"). A dependency that fails
 to load yields a record with truncated `Imports`, and a graph built from such
 records reports a smaller third-party surface than the program has — the
 under-reporting §4.1 exists to prevent: "Over-reporting third-party surface is
-a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:638`).
+a nuisance. Under-reporting it is a defect" (`spec/depmag_spec.md:708`).
 
 **Measured** at `2f55162` on go1.27.1 darwin/arm64, in the existing fixture
 `internal/collect/testdata/missingdep`, whose `go.mod` requires a module that
@@ -11161,7 +11359,7 @@ test-aware load. `TestMissingDependencyFailsOfflineWithoutDownloading`
 `-e`: it is the §4.1-safe direction, it states what is already true rather than
 changing behaviour, and it is reversible with evidence if the §14 corpus shows
 a meaningful fraction of repositories cannot be analysed at all. §9 now carries
-that rule (`spec/depmag_spec.md:2463`).
+that rule (`spec/depmag_spec.md:2533`).
 
 **Not repaired in this round, from the reviews of `700c034`.** A reviewer ran
 seven further shapes built from patterns the existing fixtures use — a
@@ -11251,9 +11449,9 @@ so it is inside both; only the prefix test says otherwise.
 The effect is conservative — a path is withheld, never leaked — which is why
 it survived: §9.4 requires that "These must be stripped or normalized at the
 collection boundary and must never reach canonical output"
-(`spec/depmag_spec.md:2646`), and withholding one satisfies that. What it
+(`spec/depmag_spec.md:2717`), and withholding one satisfies that. What it
 breaks is the other direction: "A `replace` target inside the analysis root
-(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2659`,
+(§2.2) is displayed as a path relative to it" (`spec/depmag_spec.md:2730`,
 §9.4). A directory named `..cache` inside the analysis root falls under that
 sentence, so it requires a path for it, and it gets none.
 
@@ -11297,18 +11495,18 @@ renders replacement paths against it
 (`m.Replace.Dir`, `internal/collect/collect.go:937-945`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
-(`spec/depmag_spec.md:1119`).
+(`spec/depmag_spec.md:1189`).
 
 **The repository wording sat at eight specification sites** before the
 reword, measured with
 `grep -n -iE 'in-repository|out-of-repository|inside repository|outside repository|repository-relative|inside the repository|outside the repository'`:
-§4.2 at `spec/depmag_spec.md:651`; §4.3 at `:660`, `:661` and `:681`; §4.5 at
-`:832`; §9.4 at `:2659`; and §11 at `:2873` and `:2875`.
+§4.2 at `spec/depmag_spec.md:721`; §4.3 at `:730`, `:731` and `:751`; §4.5 at
+`:902`; §9.4 at `:2730`; and §11 at `:2944` and `:2946`.
 
 Two corrections to this entry's earlier survey, which said "five further places"
 and named line 1747. That line is **not** a site: in §8 it reads "the
 inside/outside distinction is a display concern (§9.4) and"
-(`spec/depmag_spec.md:1926`), deferring by reference, so it needs no edit. And
+(`spec/depmag_spec.md:1996`), deferring by reference, so it needs no edit. And
 §4.5's scaffolding heuristic, which may "propose" a classification and never
 apply one (`spec/depmag_spec.md:794` at `c16e691`), **is** one and was missed. Beyond the
 specification the wording also sat in ADR-0001's fixture list, reworded by
@@ -11413,7 +11611,7 @@ uniform failure to the one that varies with the checkout.
 **The cost may be permanent, and is recorded as a standing cost, not a pending
 repair.** A content digest is not a repair available later. §4.6 digests a
 file, and its digest is "full sha256 of the bytes read"
-(`spec/depmag_spec.md:1120`); a directory replacement is a live working tree
+(`spec/depmag_spec.md:1190`); a directory replacement is a live working tree
 whose contents change on every edit, so a content digest would make two results
 of the same checkout incomparable across a whitespace fix — the opposite of
 what §2.2 requires of two checkouts. A usable digest needs a definition under

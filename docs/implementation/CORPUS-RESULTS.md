@@ -242,8 +242,8 @@ module set or pin is read from either record.
 
 §14.4 requires that "Preflight-passing patterns and admitted observations
 are counted separately and reported side by side"
-(`spec/depmag_spec.md:3359–3360`), and "no confirmatory observation is
-admitted with `ownership_complete == false`" (`:3344–3345`). The counts:
+(`spec/depmag_spec.md:3430–3431`), and "no confirmatory observation is
+admitted with `ownership_complete == false`" (`:3415–3416`). The counts:
 
 <!-- generated: membership-counts -->
 | Quantity | Count | Members |
@@ -298,7 +298,7 @@ Repositories with more runner-admitted targets than preflight-passing rows, an i
 
 The admissibility identity of §14.4, "An observation is admissible only
 where its `target`, its `effective_context` and its `first_party_modules`
-each equal what the registration fixed" (`spec/depmag_spec.md:3395–3397`),
+each equal what the registration fixed" (`spec/depmag_spec.md:3466–3468`),
 is re-checked by the command for every admitted document and not taken
 from the runner's admission: the document's `target` must equal the
 registered pattern rendered from its analysis root, which follows the
@@ -566,7 +566,7 @@ admitted attempt to hold its run's target input to, and its run is not read.
 Class C targets have `not_applicable`, and cert-manager's `undefined`.
 
 **Warnings.** §14.6 says of the checker that "a toolchain difference
-produces a warning" (`spec/depmag_spec.md:3485–3486`), and a warning alone
+produces a warning" (`spec/depmag_spec.md:3556–3557`), and a warning alone
 does not fail a run. The two documents give the warning the run must
 print; what `comparisons.tsv` discloses in `checker_warnings`, and the
 *authentication* block below counts, is what the checker did print, read
@@ -615,7 +615,7 @@ warned run.
 
 Equal external surfaces do not establish unchanged attribution, and §14.6
 says so: "Equal root sets and equal reachable-package sets do not establish
-equal relations" (`spec/depmag_spec.md:3467–3468`). The targets whose
+equal relations" (`spec/depmag_spec.md:3538–3539`). The targets whose
 ratio is exactly one are listed with their verdict and the pairs present on
 one side only, and the changed targets are split by the direction of their
 difference:
@@ -636,7 +636,7 @@ Changed targets whose differing pairs are all in the aggregate only: 39: etcd-01
 
 Configured and unconfigured results are kept apart. §4.7: "Any result
 produced under an ownership assertion is not comparable to one produced
-without" (`spec/depmag_spec.md:1210`); the runner's procedure states the
+without" (`spec/depmag_spec.md:1280`); the runner's procedure states the
 same for the corpus, "configured and unconfigured observations are
 reported separately and never pooled"
 (`docs/implementation/CORPUS-OWNERSHIP.md:#`). "Configured" means a
@@ -743,7 +743,7 @@ of rules is never taken for that partition.
 <!-- end: configured -->
 
 **Class D, by membership.** §14.3 analyses class D "with ownership
-configuration active" (`spec/depmag_spec.md:3227`). The class D
+configuration active" (`spec/depmag_spec.md:3298`). The class D
 repositories are listed by name from the manifest's class letters, not
 counted, and for each of their admitted targets the command requires that
 the admitted attempt ran under a configuration whose bytes are archived and
@@ -892,10 +892,10 @@ Neither observation enters a generated table.
 **Retention, §14.1.** A root is retained when, after its entry edges are
 cut, a package of its module is still reachable, and the statistic
 separates the two causes: "Only the first counts as co-ownership"
-(`spec/depmag_spec.md:3160`). A `surface` document does not carry §3.3's
+(`spec/depmag_spec.md:3231`). A `surface` document does not carry §3.3's
 `root_still_reachable` or `root_owners_after`, so retention is derived from
 the owner sets it does carry, §8.4's `owners(p)` "as the roots whose
-`reachable_packages` contain `p`" (`spec/depmag_spec.md:2334–2335`): a root
+`reachable_packages` contain `p`" (`spec/depmag_spec.md:2404–2405`): a root
 is retained *through another root* exactly when another root's
 `reachable_packages` hold a package of the root's own module; *only via a
 local boundary* exactly when, with ownership complete, the root's own
@@ -931,7 +931,7 @@ package surface, so its §14.5 ratio is N/A, reported as a zero target
 surface unless an aggregate condition takes precedence (*§14.5*); its §14.6
 verdict can still be scored, which §14.6 provides for: "A ratio of `N/A`
 from zero external surface can accompany a scored `changed` or `unchanged`
-verdict" (`spec/depmag_spec.md:3476–3478`). The local-only cause is
+verdict" (`spec/depmag_spec.md:3547–3549`). The local-only cause is
 exercised end to end on a synthetic store whose one root is retained only
 via a local boundary and is counted in its repository's and its stratum's
 denominator and in neither numerator (`TestLocalOnlyRetentionEndToEnd`).
@@ -992,7 +992,7 @@ denominator and in neither numerator (`TestLocalOnlyRetentionEndToEnd`).
 ## Repository aggregates
 
 The aggregate is a §14.5 diagnostic, "not an admitted observation"
-(`spec/depmag_spec.md:3423`): none is counted among the admitted targets.
+(`spec/depmag_spec.md:3494`): none is counted among the admitted targets.
 For each application repository with a registered aggregate command, the
 aggregate paired with each of its targets is the latest aggregate attempt
 under that target's configuration; its document's `target` is the
@@ -1042,11 +1042,11 @@ exception; the class C repositories have none.
 ## Per-repository results
 
 A repository's rate is §14.2's: "A repository's rate is the pooled ratio
-over its admitted targets" (`spec/depmag_spec.md:3208`), its co-owned roots
+over its admitted targets" (`spec/depmag_spec.md:3279`), its co-owned roots
 over its direct roots summed over its targets, never a mean of target
 rates; a repository all of whose admitted targets have no roots "remains
 listed as admitted with rate `N/A`; it is excluded from the rate median's
-denominator and is never scored 0%" (`:3211–3212`). Both are accounted over
+denominator and is never scored 0%" (`:3282–3283`). Both are accounted over
 every target the runner admitted, not over the targets this command could
 validate: where an admitted target is not validated, the repository's rate
 is unavailable, naming the target, and is in neither the median nor the
@@ -1079,7 +1079,7 @@ presentation, not a specification requirement**: the median of the
 repository's defined target ratios and their range, the range's ends given
 as aggregate/target counts, with the defined and undefined counts. ADR-0005
 mentions a summary without defining one, and §14.5's phrase "the
-repository has no §14.5 ratio summary" (`spec/depmag_spec.md:3430`)
+repository has no §14.5 ratio summary" (`spec/depmag_spec.md:3501`)
 presupposes one; any normative definition is the owner's (*Findings*).
 
 <!-- generated: repositories -->
@@ -1114,7 +1114,7 @@ Repositories with the descriptive median-and-range presentation: 17: argo-cd, ca
 The repository is the unit: each figure below counts each repository once,
 whatever its target count, "one data point per repository, whatever its
 target count, and only where it retains an admitted target"
-(`spec/depmag_spec.md:3356–3358`). Class C is reported apart from the
+(`spec/depmag_spec.md:3427–3429`). Class C is reported apart from the
 applications. Every rate's denominator is drawn from the admitted
 repositories of its stratum with the rate defined, their number for a
 median and their direct roots for the pooled root-level rate, and the
@@ -1154,22 +1154,22 @@ repositories); the target-scoping criterion gives the repositories with a
 scored boolean. A repository whose rate is unavailable adds no root to the
 pooled rate, and one with no root has none to add. Two rules of the specification apply to small groups, and each
 is applied on its own. §14.4: "Groups smaller than four repositories are
-descriptive" (`spec/depmag_spec.md:3366`); every such group's bands are
+descriptive" (`spec/depmag_spec.md:3437`); every such group's bands are
 labelled *descriptive* in the tables and blocks below, by the group's
 number of repositories. §14.2: "Sensitivity is leave-one-repository-out
 within each figure's eligible stratum. Where fewer than four repositories
 have the quantity defined, the check reports `N/A` with the stratum's size"
-(`:3214–3216`); it is applied by the number of repositories for which the
+(`:3285–3287`); it is applied by the number of repositories for which the
 rate is defined, and the cell gives that number and the stratum's size. The
-origin pool "is not an outcome stratum" (`:3367`). Every median is the conventional one, the
+origin pool "is not an outcome stratum" (`:3438`). Every median is the conventional one, the
 middle value of an odd count and the arithmetic mean of the two middle
 values of an even count; each is computed and banded from unrounded values
 and rounded only where printed, and the observation or observations it is
 read from are named with their exact values. The bands are §14.2's,
 "< 10%" rare, "10% – 25%" inconclusive, "> 25%" common
-(`spec/depmag_spec.md:3196–3198`), both boundaries belonging to the
+(`spec/depmag_spec.md:3267–3269`), both boundaries belonging to the
 inconclusive band; and "Pooled and median disagreeing is itself a finding"
-(`:3191`), which the strata table reports per stratum; it is a statistical
+(`:3262`), which the strata table reports per stratum; it is a statistical
 finding about the figures and invalidates no input. The separated reading
 is labelled by its operational definition, configuration present or
 absent. A stratum whose repositories are some configured and some
@@ -1194,7 +1194,7 @@ has no such repository (the *two-readings* block). A registered repository
 with no admitted target is listed in the registration, the accounting and
 `repositories.tsv`, and is a member of no stratum: §14.4 makes the
 repository a data point "only where it retains an admitted target"
-(`spec/depmag_spec.md:3357–3358`), so it adds to no group's size, no
+(`spec/depmag_spec.md:3428–3429`), so it adds to no group's size, no
 descriptive label and no configuration part. A repository whose only
 targets' admission is undetermined is a member of no stratum either, since
 whether it is an observation is not established: it is named beside each
@@ -1242,7 +1242,7 @@ Descriptive groups, smaller than four repositories, whose bands are descriptive 
 **Open: may one figure combine configured and unconfigured repositories?**
 §14.2 names the band "read off the median per-repository rate over admitted
 application repositories with a defined rate"
-(`spec/depmag_spec.md:3202–3204`), which here spans configured and
+(`spec/depmag_spec.md:3273–3275`), which here spans configured and
 unconfigured repositories. An earlier owner ruling keeps configured and
 unconfigured results apart: the ruling of 2026-09-25, recorded in the
 decisions ledger as "configuration is permitted, disclosed, and never
@@ -1267,7 +1267,7 @@ rule: bytes that do not parse (`configs.tsv`, `parses_as_configuration`)
 declare nothing that was read, which is no evidence of an empty policy. The method was fixed
 before the figures were seen and is not chosen because the observed bands
 agree. §14.2's "ownership configuration is settled per repository before
-measuring" (`spec/depmag_spec.md:3179`) fixes when each repository's
+measuring" (`spec/depmag_spec.md:3250`) fixes when each repository's
 configuration is decided, not that every repository's must be the same, and
 nothing here infers the second from it.
 *Provenance of three things only, that the question stays conditional,
@@ -1304,16 +1304,16 @@ it.
 
 The ratio is aggregate/target external packages, §8.4's count: "This
 quantifies the error introduced by flat repository-level attribution"
-(`spec/depmag_spec.md:3410`). It is reported beside every scored comparison,
+(`spec/depmag_spec.md:3481`). It is reported beside every scored comparison,
 single-target application repositories included (the per-target table), and
 it is a surface statistic, "not the §14.6 test of changed attribution"
-(`:3411–3412`). Its N/A cases are §14.5's: an aggregate with incomplete
+(`:3482–3483`). Its N/A cases are §14.5's: an aggregate with incomplete
 ownership, "the aggregate's ratios are `N/A` and excluded from their
 reported denominator, with the exclusion disclosed"
-(`spec/depmag_spec.md:3426–3427`); a target with zero external package
-surface, which "has ratio `N/A`" (`:3428–3429`); an aggregate with zero
+(`spec/depmag_spec.md:3497–3498`); a target with zero external package
+surface, which "has ratio `N/A`" (`:3499–3500`); an aggregate with zero
 external package surface, "all its ratios are `N/A` and the repository has
-no §14.5 ratio summary" (`:3429–3430`). Where more than one holds, the
+no §14.5 ratio summary" (`:3500–3501`). Where more than one holds, the
 plan's precedence names one reason: incomplete ownership, then a zero
 aggregate surface, then a zero target surface
 (`docs/implementation/CORPUS-REPORT-PLAN.md:#`, "the §14.5 ratio with its
@@ -1335,10 +1335,10 @@ it is excluded from both denominators, and it is not counted as unchanged.
 ## §14.6 continuation criteria
 
 "Continue if any of these remain common across real repositories"
-(`spec/depmag_spec.md:3452`). The measured criteria are given under both
+(`spec/depmag_spec.md:3523`). The measured criteria are given under both
 readings of the open question above, each with its own denominator and its
 exclusions by name, as §14.4 requires, "Each application prevalence rate and
-each §14.6 criterion states its own denominator" (`spec/depmag_spec.md:3363–3364`).
+each §14.6 criterion states its own denominator" (`spec/depmag_spec.md:3434–3435`).
 The other criteria are not evaluated, and the table says what each lacks.
 
 <!-- generated: criteria -->
@@ -1419,12 +1419,12 @@ open and resolved by none of it:
    should be treated under the separated interpretation. That it is a
    configuration for the class D requirement stands; that is not reopened:
    a verified empty policy satisfies §14.3's "with ownership configuration
-   active" (`spec/depmag_spec.md:3227`), an owner direction relayed through
+   active" (`spec/depmag_spec.md:3298`), an owner direction relayed through
    this session on 2026-10-22, which leaves its statistical grouping
    unresolved.
    The separation's stated ground, §4.7's "Any result produced under an
    ownership assertion is not comparable to one produced without"
-   (`spec/depmag_spec.md:1210`), turns on assertions, and a zero-rule
+   (`spec/depmag_spec.md:1280`), turns on assertions, and a zero-rule
    configuration makes none. Two readings are possible, each conditional.
    Under configuration presence, such a repository is in the configured
    group; the separated figures are computed under that reading, labelled
@@ -1460,5 +1460,5 @@ rewrites line endings, for example Git configured to convert them, would
 make every committed table and block differ from its regeneration and
 `-check` fail, though nothing in the results changed. No such failure has
 been reproduced; §15.1 says "DepMag requires a POSIX host"
-(`spec/depmag_spec.md:3524`), and the repository sets no line-ending
+(`spec/depmag_spec.md:3595`), and the repository sets no line-ending
 attribute for these files.
