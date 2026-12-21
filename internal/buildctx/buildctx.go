@@ -711,10 +711,10 @@ func goflagsEntries(s string) ([]string, error) {
 			return nil, fmt.Errorf("GOFLAGS entry %q is not a flag: the Go command reads each entry "+
 				"as -name, --name, -name=value or --name=value, and refuses this one", tok)
 		}
-		if strings.ContainsFunc(goflagName(tok), func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
+		if strings.ContainsFunc(goflagName(tok), func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) || r == '\uFFFD' }) {
 			return nil, fmt.Errorf("GOFLAGS entry %q is not a flag: its name holds an invisible "+
-				"character, so the Go command knows no such flag; entries are separated by a space, "+
-				"tab, newline or carriage return only", tok)
+				"character, a byte that is not UTF-8 or U+FFFD, so the Go command knows no such flag; "+
+				"entries are separated by a space, tab, newline or carriage return only", tok)
 		}
 	}
 	return entries, nil

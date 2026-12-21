@@ -140,6 +140,8 @@ func TestTheRefusalComesAfterValidationAndConflicts(t *testing.T) {
 		{"a non-flag entry", Flags{}, Observed{GOFLAGS: "-race stray"}, says("is not a flag")},
 		{"an invisible character", Flags{}, Observed{GOFLAGS: "-race -trimpath\v-x"}, says("invisible character")},
 		{"a vertical tab in a flag name", Flags{}, Observed{GOFLAGS: "-race -a\vb"}, says("invisible character")},
+		{"a byte that is not UTF-8 in a flag name", Flags{}, Observed{GOFLAGS: "-race -a\xffb"}, says("not UTF-8")},
+		{"U+FFFD in a flag name", Flags{}, Observed{GOFLAGS: "-race -a\ufffdb"}, says("U+FFFD")},
 		{"a bare -modfile", Flags{}, Observed{GOFLAGS: "-race -modfile"}, says("needs a value")},
 		{"two -mod values", Flags{}, Observed{GOFLAGS: "-race -mod=readonly -mod=vendor"}, isConflict("-mod")},
 		{"GOOS", Flags{GOOS: "linux"}, Observed{GOFLAGS: "-race", ExplicitGOOS: "darwin"}, isConflict("GOOS")},

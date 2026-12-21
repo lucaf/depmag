@@ -105,7 +105,11 @@ func TestTheSplitIsTheGoCommandsOnTheToolchainOnThePath(t *testing.T) {
 // that a control character or a no-break space is visible in the diagnostic
 // rather than printed raw. The name rule has two halves, white space and a
 // character that does not print: U+200B (a format character, not a space)
-// and the escape character pin the second, and fail if it is dropped.
+// and the escape character pin the second, and fail if it is dropped. A name
+// holding a byte that is not UTF-8, or U+FFFD, is refused too (the owner's
+// ruling of 2026-12-21): such a byte decodes as U+FFFD, which prints, and
+// go env -json, which DepMag reads GOFLAGS from, prints it as U+FFFD, so the
+// two cannot be told apart; the Go command knows neither name.
 func TestMalformedGoflagsEntriesAreRefused(t *testing.T) {
 	for _, tc := range []struct {
 		goflags, entry, reason string
@@ -115,6 +119,11 @@ func TestMalformedGoflagsEntriesAreRefused(t *testing.T) {
 		{"-trimpath\u00a0-overlay=ov.json", "-trimpath\u00a0-overlay=ov.json", "invisible character"},
 		{"-trimpath\u200b-overlay=ov.json", "-trimpath\u200b-overlay=ov.json", "invisible character"},
 		{"-x\x1b[2J", "-x\x1b[2J", "invisible character"},
+		// A byte that is not UTF-8, alone and beside an admitted entry, by the
+		// owner's ruling of 2026-12-21; admitted, and dropped, until then.
+		{"-a\xffb", "-a\xffb", "not UTF-8"},
+		{"-trimpath\xff-overlay=ov.json", "-trimpath\xff-overlay=ov.json", "not UTF-8"},
+		{"-a\ufffdb", "-a\ufffdb", "U+FFFD"},
 		{"---overlay=ov.json", "---overlay=ov.json", "is not a flag"},
 		{"---trimpath", "---trimpath", "is not a flag"},
 		{"-overlay=ov.json stray", "stray", "is not a flag"},

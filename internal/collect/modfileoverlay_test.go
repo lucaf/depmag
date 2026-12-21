@@ -356,6 +356,10 @@ func TestTheRefusalsOnAVendoredRepositoryFollowDetection(t *testing.T) {
 		{"invalid GOFLAGS ignores the -modfile", "-race foo -modfile=missing.mod", "", detection(`GOFLAGS entry "foo" is not a flag`)},
 		{"invalid GOFLAGS ignores the -overlay", "-race foo -overlay=ROOT/ovgomissing.json", "", detection(`GOFLAGS entry "foo" is not a flag`)},
 		{"a vertical tab in a flag name ignores the -modfile", "-race -a\vb -modfile=missing.mod", "", detection("its name holds an invisible character")},
+		// Through go env -json, which prints the byte as U+FFFD (the owner's
+		// ruling of 2026-12-21, DEFECTS.md D47).
+		{"a byte that is not UTF-8 in a flag name, beside -race", "-race -a\xffb", "", detection("a byte that is not UTF-8 or U+FFFD")},
+		{"a byte that is not UTF-8 in a flag name, alone", "-a\xffb", "", detection("a byte that is not UTF-8 or U+FFFD")},
 		{"-race", "-race", "", isD43},
 		{"-race, readable -modfile", "-race -modfile=alt.mod", "", isD43},
 		{"-race, unreadable -overlay", "-race -overlay=ROOT/missing.json", "", isD43},
@@ -419,9 +423,12 @@ func vendorRefusal(err error, entry string) bool {
 // Refused: the marker replaced, vendor/ deleted, and vendor/ created where
 // there is none, also as an absolute and an unclean key. Applied: a source
 // overlay under the sibling vendor-tools/. The order: a failed detection and
-// the D43 refusal first, then D46, then this refusal, then D44. At 6cd25c4
-// each refused case was applied (or, for the deletion, reached the Go
-// command), and each order row reported another error or none.
+// the D43 refusal first, then D46, then this refusal, then D44; D46's
+// check of go.mod and go.work entries comes first even where discovery stays
+// unchanged (the owner's ruling of 2026-12-21). At 6cd25c4 each refused case
+// was applied, and of the four original order rows two failed there ("D43
+// first" and "it before D44", both with no error) while two passed ("a failed
+// detection first" and "D46 before it" already gave the error they expect).
 func TestAnOverlayAtOrBelowVendorIsRefused(t *testing.T) {
 	log := loggingGo(t)
 	t.Setenv("GOWORK", "off")
@@ -520,6 +527,10 @@ func TestAnOverlayAtOrBelowVendorIsRefused(t *testing.T) {
 		{"D46 before it", "", map[string]string{"go.mod": "", "vendor/modules.txt": "ws.txt"}, false,
 			func(err error) bool {
 				return err != nil && strings.Contains(err.Error(), "the -overlay named in GOFLAGS deletes go.mod")
+			}},
+		{"D46 before it where nothing moves", "", map[string]string{"vendor/go.mod": "go.mod"}, false,
+			func(err error) bool {
+				return err != nil && strings.Contains(err.Error(), "the -overlay named in GOFLAGS adds go.mod, at vendor/go.mod")
 			}},
 		{"it before D44", "-modfile=alt.mod ", map[string]string{"alt.mod": "alt2.mod", "vendor/modules.txt": "ws.txt"}, false,
 			func(err error) bool { return vendorRefusal(err, filepath.FromSlash("vendor/modules.txt")) }},
