@@ -332,8 +332,10 @@ func TestTheOverlayGuardsAndTheRefusalAreOrdered(t *testing.T) {
 // validation error comes first unless detection fails on its usual inputs.
 // Once detection succeeds, the agreed order applies: D43 before an
 // unreadable -overlay, before D46 and before D44, and a missing modules.txt
-// is no failure. At 6cd25c4 the detection-first and validation-first rows
-// passed as here; each D43 row reported another error or none.
+// is no failure. At 6cd25c4 the earlier detection-first and validation-first
+// rows passed as here; the two rows with a byte that is not UTF-8 in a flag
+// name failed there, as did each D43 row and the D44 row, reporting another
+// error or none.
 func TestTheRefusalsOnAVendoredRepositoryFollowDetection(t *testing.T) {
 	t.Setenv("GOWORK", "off")
 	t.Setenv("GOENV", "off")
