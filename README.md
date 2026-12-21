@@ -2,7 +2,11 @@
 
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
-> **Status: early implementation.** Target-scoped graph collection, ownership
+> **Status: 0.x pre-release.** First public release `v0.1.0`; interfaces may
+> change before 1.0.0; see the [release notes](docs/RELEASE-NOTES-v0.1.0.md)
+> for known limitations.
+>
+> Target-scoped graph collection, ownership
 > configuration discovery, module classification, and the `surface`, `impact`
 > and `who` analyses are implemented and answer today.
 > `who` accepts `--module`, `--package`, `--packages` (owners per package) and
@@ -42,6 +46,86 @@ A target-scoped Go dependency surface, ownership, and reverse-attribution analyz
 > command alone analyses.
 > Other writes are recorded there too, among them D54's, a Go
 > cache placed inside the repository, so no run is claimed to write nothing.
+
+## Documentation
+
+- [User manual](docs/USER-MANUAL.md): each command, its flags, what every
+  part of its output means, and DepMag's limitations, with examples.
+- [Architecture](docs/ARCHITECTURE.md): how one analysis flows through the
+  packages, and how the output is structured.
+- [Release notes for v0.1.0](docs/RELEASE-NOTES-v0.1.0.md): what this release
+  does, its known limitations and its compatibility policy.
+
+## Install and first use
+
+DepMag needs a Go toolchain at version 1.26.3 or later (the `go` directive of
+its `go.mod`) and a POSIX host: macOS, Linux, or Windows under WSL. Build it
+from a checkout of the release tag:
+
+```sh
+git clone https://github.com/lucaf/depmag
+cd depmag
+git checkout v0.1.0
+go build -o depmag ./cmd/depmag
+```
+
+Put the `depmag` binary on your `PATH`. Optionally,
+`go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` builds it from the
+module proxy instead. That route was **not verified** when v0.1.0 was
+published.
+
+> **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
+> entries itself, but any entry left over after its validation and its
+> defined handling is **dropped without notice**, `-e` for example. A
+> successful report can then describe a different build from the one your
+> `GOFLAGS` would give. DepMag refuses ten entries outright: `-race`, `-msan`,
+> `-asan`, `-compiler`, `-cover`, `-coverpkg`, `-covermode`, `-buildmode`,
+> `-ldflags` and `-linkshared`. The [user manual](docs/USER-MANUAL.md#limitations)
+> explains both.
+
+A first run, in a new folder outside the DepMag checkout. It needs no network
+and starts from an empty module cache:
+
+```sh
+export GOMODCACHE="$(mktemp -d)"
+unset GOFLAGS GOWORK
+mkdir -p hello/dep hello/cmd/hello && cd hello
+printf 'module example.com/hello\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ./dep\n' > go.mod
+printf 'module example.com/dep\n\ngo 1.24\n' > dep/go.mod
+printf 'package dep\n\nfunc Hello() string { return "hello" }\n' > dep/dep.go
+printf 'package main\n\nimport "example.com/dep"\n\nfunc main() { println(dep.Hello()) }\n' > cmd/hello/main.go
+depmag surface ./cmd/hello
+```
+
+`example.com/dep` comes from a folder through `replace`, so DepMag does not
+know who owns it. It reports it as an unclassified `local` module, outside
+the counts:
+
+```
+Unclassified local modules: 1     (not counted above)
+  example.com/dep  [replace -> ./dep]
+
+  Classify these in .depmag.json to include or exclude them.
+```
+
+Classify it as third-party and run again:
+
+```sh
+echo '{"ownership": {"external": ["example.com/dep"]}}' > .depmag.json
+depmag surface ./cmd/hello
+```
+
+Now it is a direct root of the target:
+
+```
+DIRECT ROOT       REACH   LOST  SHARED   AFF  FULL
+example.com/dep       1      1       0     1     1
+```
+
+Both runs exit 0. The full screens also show the producer and the build
+context. These excerpts were printed by a binary built
+from this repository on go1.27.1, darwin/arm64. The
+[user manual](docs/USER-MANUAL.md) goes on from here.
 
 ## The problem
 
@@ -285,7 +369,7 @@ is a human decision.
 make check                        gofmt, go vet, go test, governance tests;
                                   fails if running them changes module files
 make help                         list targets
-go build -o depmag ./cmd/depmag   build the CLI
+go build ./cmd/depmag             build the CLI as ./depmag
 ```
 
 No network access on the default path, no account, no API key. Every Go command
@@ -298,6 +382,9 @@ given. The only external process invoked is the Go toolchain.
 cmd/depmag/                  the CLI
 internal/                    collection, classification, reachability, reports
 spec/depmag_spec.md          normative specification
+docs/USER-MANUAL.md          the user manual
+docs/ARCHITECTURE.md         how the code is laid out
+docs/RELEASE-NOTES-v0.1.0.md release notes
 docs/decisions/              decision records; open questions
 docs/implementation/         milestone, defect, pilot and corpus records
 scripts/clone-pilot.sh       clone the pilot repositories at their pinned commits
