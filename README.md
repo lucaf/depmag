@@ -42,8 +42,10 @@ which 3 would be lost and 0 are shared.
 
 Measured on 2026-12-22 with DepMag `v0.1.0`, installed with `go install`, on
 go1.27.1, linux/arm64. The answer holds for that fzf revision and build
-context; another platform or setting can give a different one. DepMag runs
-offline by default, which is why `go mod download` comes first. The
+context; another platform or setting can give a different one. The commands
+above analyse for your own platform by default; `--goos` and `--goarch` choose
+another.
+DepMag runs offline by default, which is why `go mod download` comes first. The
 [verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md#follow-up-2026-12-22-go-install-on-linux)
 has the details. To try DepMag yourself, see
 [Install and first use](#install-and-first-use).

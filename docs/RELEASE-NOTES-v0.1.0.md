@@ -51,7 +51,8 @@ built, and the binary printed its usage. The first-use example and offline
 use were not run with it, and ADR-0010 lists what it stamps from the public
 proxy as unmeasured. The README's install section has the first-use example.
 
-*Note of 2026-12-22.* The paragraph above is kept as published. On
+*Note of 2026-12-22.* The paragraph above is kept as written on 2026-12-21,
+after the tag; the notes in the tag `v0.1.0` call the route not verified. On
 2026-12-22, on linux/arm64, a binary installed by that command from the
 default `GOPROXY` ran the README's first-use example and analysed fzf, both
 online and offline, with fzf's modules downloaded beforehand. Its build

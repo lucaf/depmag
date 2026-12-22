@@ -23,7 +23,10 @@ has one of these sources:
   Wi-Fi was off for the macOS offline runs.
 - **`docs/decisions/PENDING-DECISIONS.md`:** the O9 cross-reference.
 - **Terminal output of 2026-12-22**, relayed by the advisor from the owner's
-  pasted output: everything in *Follow-up, 2026-12-22*, and nothing else.
+  pasted output: every command, value and result in *Follow-up, 2026-12-22*
+  and in the dated note under *Gaps*. The comparisons with stage C are read
+  from this record, and the remark on the excerpt's spacing from
+  `internal/report/impact.go` at `v0.1.0`.
 
 ## Gaps
 
@@ -111,7 +114,7 @@ of stage C, whose result above stands as recorded on 2026-12-21. Relayed, as
 | Step | Evidence |
 |---|---|
 | Environment | A fresh `golang:1.27.1` container: Debian 13, aarch64; `go1.27.1 linux/arm64`; git 2.47.3. `GOENV=off`; fresh `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE`; `GOFLAGS` unset; default `GOPROXY`. |
-| Install | `GOBIN="$S/bin" go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` printed `install exit 0`. |
+| Install | `GOBIN="$S/bin" go install github.com/lucaf/depmag/cmd/depmag@v0.1.0`: exit 0; the output reads `install exit 0`. |
 | Producer provenance | `go version -m`: mod `github.com/lucaf/depmag v0.1.0 h1:+SlTx7MXas51PQedcEpGbs8turnzzs7RXI+f1vdjnJU=`, the module hash stage C recorded. SHA-256 `62d6e805d97db1d4594cb86ad71576e94c2343b162d52f2aebf8e9d179642ccf`, which differs from the stage C `go install` binary's; the cause was not investigated. The screens say `produced by DepMag v0.1.0`. |
 | First use | The README's example. Run 1: exit 0, with `Unclassified local modules: 1     (not counted above)` and `example.com/dep  [replace -> ./dep]`. Run 2: exit 0, with the row `example.com/dep       1      1       0     1     1`. |
 | First use, offline | After `docker network disconnect`, `docker inspect` printed `{}`: the same again. |
@@ -148,8 +151,8 @@ columns.
 **`depmag impact --cgo=0 . golang.org/x/sys`**, exit 0:
 
 - `3 first-party -> golang.org/x/sys package edges cut`: from
-  `github.com/junegunn/fzf/src`, its `src/tui` and its `src/util`, each to
-  `golang.org/x/sys/unix`.
+  `github.com/junegunn/fzf/src`, `github.com/junegunn/fzf/src/tui` and
+  `github.com/junegunn/fzf/src/util`, each to `golang.org/x/sys/unix`.
 - `Reachable packages` 1, `Packages lost` 0, `Retained` 1,
   `through other roots` 1.
 - `Root module still reachable`:
