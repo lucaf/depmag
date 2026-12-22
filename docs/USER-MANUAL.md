@@ -1,7 +1,10 @@
 # DepMag user manual
 
-For DepMag v0.1.0. This manual explains how to use DepMag and how to read
-what it prints. **It is not normative.** The rules are in the specification,
+This manual explains how to use DepMag and how to read what it prints. It
+describes the current code, which differs from the released `v0.1.0` in one
+way: `v0.1.0` does not write the
+[warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries).
+**It is not normative.** The rules are in the specification,
 `spec/depmag_spec.md`, and in the Accepted ADRs under `docs/decisions/`. Each
 explanation below names the section (§) it comes from, so you can check the
 exact rule there. Where this manual and the specification disagree, the
@@ -832,12 +835,17 @@ repositories on WSL's own Linux filesystem.
 
 ## Where the examples come from
 
-Every example in this manual but the last row's, which is a `go list` run,
-was printed on 2026-12-21 by a DepMag binary
-built from commit `dfd94df888630610e254b6efcf8d2c3db34671be` of this
+Every example in this manual but the last two rows' was printed on 2026-12-21
+by a DepMag binary built from commit `dfd94df888630610e254b6efcf8d2c3db34671be` of this
 repository with `go build -o depmag ./cmd/depmag`, on go1.27.1, darwin/arm64.
 Each ran with `GOFLAGS` empty, `GOWORK` unset, and `GOMODCACHE` an empty
 folder; the fixtures are vendored, so no download was needed.
+
+The `GOFLAGS` warning is newer than that commit. It was printed on 2026-12-22
+by a binary built with the same command and toolchain from commit
+`3ff30b1c14eca631caa0c62b37337e0e7ffbd4d3`, and ran with
+`GOFLAGS="-e -test"`, `GOWORK` unset and `GOMODCACHE` an empty folder. The
+last row is a `go list` run.
 
 | Example | Working directory (from the repository root) | Command |
 |---|---|---|
@@ -850,6 +858,7 @@ folder; the fixtures are vendored, so no download was needed.
 | `who`, sole owner | `internal/collect/testdata/sharedmodule` | `depmag who ./cmd/app corp.example/y/p1` |
 | `who --all-paths` | `internal/collect/testdata/edgeremoval` | `depmag who --all-paths --module ./cmd/app corp.example/c` (excerpt) |
 | `who`, ambiguous subject | `internal/collect/testdata/edgeremoval` | `depmag who ./cmd/app corp.example/c` (exit 2) |
+| `GOFLAGS` warning | `internal/collect/testdata/testmodes` | `depmag surface ./app` (standard error only, wrapped) |
 | `--tags=race` | `internal/collect/testdata/twotargets` | `go list -deps ./cmd/alpha`, with `-tags=race` and with `-race`, `GOWORK=off` |
 
 Some lines follow the machine, the toolchain and the build: the first line
