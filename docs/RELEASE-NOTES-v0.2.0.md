@@ -151,8 +151,7 @@ run. `v0.1.0` does the same (DEFECTS.md D72).
 ### A screen or a warning that cannot be written is lost, and the run exits 0
 
 When standard output refuses the write, a run that prints a screen loses it
-and still exits 0. With `--json` such a run exits 2 and says why, unless
-standard output is closed (`>&-`): then it exits 0 as well. When
+and still exits 0. With `--json` such a run exits 2 and says why. When
 standard error refuses the write, the `GOFLAGS` warning is lost and the run
 exits 0. When you save a screen to a file, do not rely on the exit status
 alone. `v0.1.0` loses a screen in the same way, and has no warning to lose

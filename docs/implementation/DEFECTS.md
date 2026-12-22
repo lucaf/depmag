@@ -3301,9 +3301,12 @@ descriptor opened for reading only refuses every write:
 - **The warning.** `cmd/depmag/main.go` writes §2.2.1's warning with
   `fmt.Fprintln` and does not read its error. `v0.1.0` has no such warning.
 
-Two nearby cases, measured on `surface`. With standard output closed (`>&-`)
-rather than refusing, the run exits 0 with an empty standard error, as text
-and also with `--json`, so there a lost document is not reported either. A
+Two nearby cases, measured on `surface`. A standard output that is closed when
+the run starts (`>&-`) is not this defect, because no write fails. On Unix the
+Go runtime opens `/dev/null` in place of a closed standard descriptor before
+the program runs (`checkfds`, lines 25 to 43 of `runtime/fds_unix.go`, read in
+go1.27.1), so what DepMag writes is accepted and discarded, as with
+`>/dev/null`, and the run exits 0, as text and with `--json`. A
 pipe whose reader has gone is not this defect: the run was ended by SIGPIPE,
 as text and with `--json`. A write that fails part way, as on a full disk,
 was not measured.

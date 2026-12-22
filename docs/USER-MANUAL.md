@@ -816,7 +816,7 @@ its place.
   from `GOFLAGS` for the DepMag run (DEFECTS.md D72).
 - **Output that cannot be written.** When standard output refuses the write, a
   run that prints a screen loses it and still exits 0; with `--json` the run
-  exits 2 and says so, unless standard output is closed (`>&-`). When standard error refuses it, the `GOFLAGS` warning
+  exits 2 and says so. When standard error refuses it, the `GOFLAGS` warning
   is lost and the run exits 0. When you save a screen to a file, check that
   the file is complete (DEFECTS.md D73).
 
