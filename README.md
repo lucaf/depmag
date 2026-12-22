@@ -2,6 +2,54 @@
 
 A target-scoped Go dependency surface, ownership, and reverse-attribution analyzer.
 
+## A real answer first
+
+[fzf](https://github.com/junegunn/fzf) imports `golang.org/x/sys` directly,
+from three of its packages. What would it stop reaching if it dropped those
+imports?
+
+```sh
+git clone https://github.com/junegunn/fzf
+cd fzf
+git checkout 9438a918fbdefe05b1ead1fcfe598d906c3011f1
+go mod download
+depmag impact --cgo=0 . golang.org/x/sys
+```
+
+An excerpt of the answer, with lines left out between these:
+
+```
+  3 first-party -> golang.org/x/sys package edges cut
+
+  Reachable packages                    1
+  Packages lost                         0
+  Retained                              1
+    through other roots                 1
+
+  Root module still reachable
+    yes — cutting these edges does not remove the module from the target
+
+  Still reachable through
+    github.com/mattn/go-isatty
+    golang.org/x/term
+```
+
+In this build, no external package would go away. fzf reaches one package of
+`golang.org/x/sys`, and `go-isatty` and `golang.org/x/term`, which fzf also
+imports directly, still reach it. By contrast, `depmag surface --cgo=0 .`
+shows that `github.com/charlievieth/fastwalk` reaches 3 external packages, of
+which 3 would be lost and 0 are shared.
+
+Measured on 2026-12-22 with DepMag `v0.1.0`, installed with `go install`, on
+go1.27.1, linux/arm64. The answer holds for that fzf revision and build
+context; another platform or setting can give a different one. DepMag runs
+offline by default, which is why `go mod download` comes first. The
+[verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md#follow-up-2026-12-22-go-install-on-linux)
+has the details. To try DepMag yourself, see
+[Install and first use](#install-and-first-use).
+
+## Status
+
 > **Status: 0.x.** `v0.1.0`, the first public release, is published;
 > interfaces may change before 1.0.0; see the [release notes](docs/RELEASE-NOTES-v0.1.0.md)
 > for known limitations.
@@ -76,9 +124,12 @@ your repositories on WSL's own Linux filesystem.
 
 Put the `depmag` binary on your `PATH`. Optionally,
 `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` builds it from the
-module proxy instead. On 2026-12-21 that route was checked only to install
-and launch, on linux/arm64: it built, and the binary printed its usage. The
-first-use example and offline use were not run with it.
+module proxy instead. That route has been checked on linux/arm64 only. On
+2026-12-22 the binary it installed ran the first-use example below and
+analysed fzf (above), each with the network connected and again with it
+disconnected; fzf's modules had been downloaded beforehand. The
+[verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md)
+says what was run.
 
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its

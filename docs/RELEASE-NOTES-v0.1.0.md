@@ -51,6 +51,14 @@ built, and the binary printed its usage. The first-use example and offline
 use were not run with it, and ADR-0010 lists what it stamps from the public
 proxy as unmeasured. The README's install section has the first-use example.
 
+*Note of 2026-12-22.* The paragraph above is kept as published. On
+2026-12-22, on linux/arm64, a binary installed by that command from the
+default `GOPROXY` ran the README's first-use example and analysed fzf, both
+online and offline, with fzf's modules downloaded beforehand. Its build
+information named the module version `v0.1.0`, and its screens said
+`produced by DepMag v0.1.0`. No other platform was checked. The evidence is in
+[RELEASE-VERIFICATION-v0.1.0.md](implementation/RELEASE-VERIFICATION-v0.1.0.md).
+
 ## Supported hosts
 
 DepMag requires a POSIX host: macOS, Linux, or Windows under WSL. Native

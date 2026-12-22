@@ -2,7 +2,8 @@
 
 The evidence for stages A and C of `FIRST-RELEASE-SCOPE.md`'s
 *Installation and first-use verification*, for the release `v0.1.0`, on the
-owner's decisions of 2026-12-21. This record is not normative.
+owner's decisions of 2026-12-21. This record is not normative. A follow-up
+check of `go install`, of 2026-12-22, is at the end.
 
 *Commit.* `996b44bc11fe0342c83153e4d2399087efc1056b`, the final
 release-preparation commit. Measured on 2026-12-21 in this repository:
@@ -21,6 +22,8 @@ has one of these sources:
 - **The owner's statement:** that the raw logs were not kept, and that
   Wi-Fi was off for the macOS offline runs.
 - **`docs/decisions/PENDING-DECISIONS.md`:** the O9 cross-reference.
+- **Terminal output of 2026-12-22**, relayed by the advisor from the owner's
+  pasted output: everything in *Follow-up, 2026-12-22*, and nothing else.
 
 ## Gaps
 
@@ -37,7 +40,9 @@ has one of these sources:
   container was still connected: the inspect showed the bridge network.
   It was redone after `docker network disconnect bridge depmag-a`.
 - **`go install` was checked to install and launch only.** The first-use
-  and offline cases were not run with that binary.
+  and offline cases were not run with that binary. *2026-12-22:* they were
+  run with a newly installed one; see *Follow-up, 2026-12-22*. The missing
+  dependency case still has not been run with a `go install` binary.
 - **The raw logs were not kept**, on the owner's statement.
 
 ## Stage A, Linux
@@ -96,3 +101,67 @@ Mod `v0.1.0`
 `6bc361bc1aead2a1cf6614c33c2618a7e9352f6edc20e1fc5f21c31117a23ab4`. The
 binary printed usage, exit 2. The first-use and offline cases were not run
 with it.
+
+## Follow-up, 2026-12-22: `go install` on Linux
+
+A later check of the `go install` route alone, on linux/arm64. It is not part
+of stage C, whose result above stands as recorded on 2026-12-21. Relayed, as
+*Sources* says.
+
+| Step | Evidence |
+|---|---|
+| Environment | A fresh `golang:1.27.1` container: Debian 13, aarch64; `go1.27.1 linux/arm64`; git 2.47.3. `GOENV=off`; fresh `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE`; `GOFLAGS` unset; default `GOPROXY`. |
+| Install | `GOBIN="$S/bin" go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` printed `install exit 0`. |
+| Producer provenance | `go version -m`: mod `github.com/lucaf/depmag v0.1.0 h1:+SlTx7MXas51PQedcEpGbs8turnzzs7RXI+f1vdjnJU=`, the module hash stage C recorded. SHA-256 `62d6e805d97db1d4594cb86ad71576e94c2343b162d52f2aebf8e9d179642ccf`, which differs from the stage C `go install` binary's; the cause was not investigated. The screens say `produced by DepMag v0.1.0`. |
+| First use | The README's example. Run 1: exit 0, with `Unclassified local modules: 1     (not counted above)` and `example.com/dep  [replace -> ./dep]`. Run 2: exit 0, with the row `example.com/dep       1      1       0     1     1`. |
+| First use, offline | After `docker network disconnect`, `docker inspect` printed `{}`: the same again. |
+| fzf | The three commands below, each exit 0. |
+| fzf, offline | The same three results after the network was disconnected. That run reused the modules `go mod download` had fetched online in the same container. |
+
+### fzf
+
+`git clone https://github.com/junegunn/fzf`, checkout
+`9438a918fbdefe05b1ead1fcfe598d906c3011f1` ("Quote temporary file paths in {f}
+placeholders"), then `go mod download`, online, exit 0. The relayed text does
+not keep the screens' spacing, so the values are given here without it. The
+README's excerpt of the `impact` screen is spaced as `internal/report/impact.go`
+at `v0.1.0` prints it.
+
+**`depmag surface --cgo=0 .`**, exit 0. Build context
+`linux/arm64, cgo=false, mode=readonly, tests=exclude` and
+`go 1.23.0, analysed with go1.27.1`. External packages 10, external modules
+7, direct roots 7:
+
+| Direct root | REACH | LOST | SHARED | AFF | FULL |
+|---|--:|--:|--:|--:|--:|
+| `github.com/charlievieth/fastwalk` | 3 | 3 | 0 | 1 | 1 |
+| `golang.org/x/text` | 2 | 2 | 0 | 1 | 1 |
+| `github.com/junegunn/go-shellwords` | 1 | 1 | 0 | 1 | 1 |
+| `github.com/mattn/go-isatty` | 2 | 1 | 1 | 1 | 1 |
+| `github.com/rivo/uniseg` | 1 | 1 | 0 | 1 | 1 |
+| `golang.org/x/term` | 2 | 1 | 1 | 1 | 1 |
+| `golang.org/x/sys` | 1 | 0 | 1 | 0 | 0 |
+
+Rows overlap across roots, so REACH, SHARED and AFF do not sum down the
+columns.
+
+**`depmag impact --cgo=0 . golang.org/x/sys`**, exit 0:
+
+- `3 first-party -> golang.org/x/sys package edges cut`: from
+  `github.com/junegunn/fzf/src`, its `src/tui` and its `src/util`, each to
+  `golang.org/x/sys/unix`.
+- `Reachable packages` 1, `Packages lost` 0, `Retained` 1,
+  `through other roots` 1.
+- `Root module still reachable`:
+  `yes — cutting these edges does not remove the module from the target`.
+- `Still reachable through` `github.com/mattn/go-isatty` and
+  `golang.org/x/term`.
+
+**`depmag who --cgo=0 --module . golang.org/x/sys`**, exit 0: owners
+`github.com/mattn/go-isatty`, `golang.org/x/sys` and `golang.org/x/term`,
+`shared by 3 direct roots`.
+
+### What this does not cover
+
+- Any platform other than linux/arm64.
+- The missing-dependency case with this binary.
