@@ -16,7 +16,7 @@ import (
 // testdata/whobaseline/cases.json was run by a binary built from 46452cc,
 // before --packages existed, and its exit status, stdout and stderr are
 // compared here byte for byte, but for the lines of cases 10, 11 and 14 edited
-// on D71 and D19, which testdata/whobaseline's README and ADR-0010 record.
+// on D71 and D19, which testdata/whobaseline's README records, line by line.
 //
 // The context is held by flags (--goos=linux --goarch=amd64 --cgo=0), so the
 // bytes do not follow the host. The invoked toolchain's version, which no

@@ -156,6 +156,7 @@ baseline no longer describes, for those lines only. They are what a build of
 the commit that edits them prints. Every other line of the two files, the
 suggested commands among them, is as captured, and so are the other files and
 `cases.json`, except for case 14's lines, edited as the section above says.
+That section's "the other 35 files" no longer holds of these two files.
 The JSON files do not change: no document holds these sentences. The text
 hashes that `original_context_check` records for these two invocations
 describe the 2,610-case comparison's output, as before, and not these files.

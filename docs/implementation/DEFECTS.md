@@ -3297,17 +3297,19 @@ the owner's patch, which adds the exception to each record, moves it to
 
 Pinned by `TestASentenceEndingWithTheTargetKeepsItsFullStopApart`
 (`cmd/depmag/targetstop_test.go`), which runs each sentence, the
-subject-not-found error in its three forms, for the targets `.`, `./...` and
-`./lib/... ./cmd/app ./lib/...`, displayed as `./cmd/app ./lib/...`, and for
-two whose displayed string does not end in ".", `./cmd/app` and
-`./cmd/app ./...`, displayed as `./... ./cmd/app`; and requires each suggested
-command to carry the typed arguments, unquoted. Also pinned by
+subject-not-found error in its three forms, for the targets `.`, `./...`,
+`./li...` and `./lib/... ./lib/... ./cmd/app`, displayed as
+`./cmd/app ./lib/...`, and for two whose displayed string does not end in
+".", `./cmd/app` and `./cmd/app ./...`, displayed as `./... ./cmd/app`;
+requires each suggested command to carry the typed arguments, unquoted; and
+requires the sentence that goes on with a comma to write each of the six
+without quotes. Also pinned by
 `TestImpactSuggestsTheTypedMultiPatternTarget`,
 `TestImpactRedirectsAReachableNonExternalModule`,
 `TestImpactRedirectKeepsItsOtherBranches` and cases 10 and 11 of
 `TestWhoDefaultOutputMatchesTheBaseline`. Measured on a copy of `35143f5`
-with these tests and the two recorded files put in: the 33 subtests of the
-first whose displayed target ends in "." fail and its 22 others pass; the
+with these tests and the two recorded files put in: the 44 subtests of the
+first that expect quotes fail and its 28 others pass; the
 second fails in its three subtests and the third in its three; the fourth
 fails in `unreachable module` alone; and of the baseline's, the text runs of
 cases 10 and 11 fail alone.

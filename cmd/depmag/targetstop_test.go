@@ -49,9 +49,12 @@ var stopTree = map[string]string{
 // The expected target is written out for each. The displayed string is sorted
 // and deduplicated, so the last pattern typed does not decide: one case is
 // typed ending in "./cmd/app" and displayed ending in "./lib/...", and one the
-// other way round. Each sentence is compared with the line break after it, so
-// neither a missing nor a doubled stop passes, and each suggested command is
-// checked to carry the target as typed, unquoted.
+// other way round. "./li..." ends in "." and is neither "." nor a "/..."
+// pattern. Each sentence is compared with the line break after it, so neither
+// a missing nor a doubled stop passes, and each suggested command is checked
+// to carry the target as typed, unquoted. The sentence that goes on after the
+// target with a comma is the nearest one the rule leaves alone: it is checked
+// to write every target without quotes.
 func TestASentenceEndingWithTheTargetKeepsItsFullStopApart(t *testing.T) {
 	inheritNoGoflags(t)
 	for _, k := range []string{"GOWORK", "GOOS", "GOARCH", "CGO_ENABLED"} {
@@ -98,7 +101,8 @@ func TestASentenceEndingWithTheTargetKeepsItsFullStopApart(t *testing.T) {
 	}{
 		{[]string{"."}, `"."`},
 		{[]string{"./..."}, `"./..."`},
-		{[]string{"./lib/...", "./cmd/app", "./lib/..."}, `"./cmd/app ./lib/..."`},
+		{[]string{"./li..."}, `"./li..."`},
+		{[]string{"./lib/...", "./lib/...", "./cmd/app"}, `"./cmd/app ./lib/..."`},
 		{[]string{"./cmd/app"}, "./cmd/app"},
 		{[]string{"./cmd/app", "./..."}, "./... ./cmd/app"},
 	} {
@@ -114,6 +118,17 @@ func TestASentenceEndingWithTheTargetKeepsItsFullStopApart(t *testing.T) {
 		if m := moduleOf(t, res, "corp.example/app"); m.Ownership != model.FirstParty {
 			t.Fatalf("%s: corp.example/app is %s", typed, m.Ownership)
 		}
+		t.Run(typed+"/ambiguous subject", func(t *testing.T) {
+			var out, errb bytes.Buffer
+			if code := run(append(append([]string{"who"}, c.typed...), "corp.example/a"), &out, &errb); code != exitError {
+				t.Fatalf("exit %d, want %d\nstderr: %s", code, exitError, errb.String())
+			}
+			want := "depmag: corp.example/a is both a reachable package and a reachable module of " +
+				strings.Trim(c.shown, `"`) + ",\n"
+			if !strings.HasPrefix(errb.String(), want) {
+				t.Errorf("want %q first in:\n%s", want, errb.String())
+			}
+		})
 		for _, s := range sentences {
 			t.Run(typed+"/"+s.name, func(t *testing.T) {
 				args := append(append(slices.Clone(s.args), c.typed...), s.subject)
