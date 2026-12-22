@@ -70,6 +70,7 @@ func routeEnv(t *testing.T, workspace bool) {
 	t.Setenv("GONOPROXY", "none")
 	t.Setenv("GOSUMDB", "off")
 	t.Setenv("GOMODCACHE", t.TempDir())
+	requireGoflags(t, "")
 }
 
 // goIn runs the Go command in dir with the test's environment and extra.

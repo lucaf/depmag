@@ -12,6 +12,7 @@ import (
 // on stdout - a target that does not load, an `impact` subject that is not a
 // direct root, a `who` subject that is not reachable.
 func TestJSONWritesOneDocumentOnlyOnSuccess(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "partialmodule"))
 
 	payloads := []string{"surface", "impact", "who"}

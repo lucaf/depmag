@@ -167,6 +167,9 @@ func TestOutsideTargetsAndTypedPathsFixture(t *testing.T) {
 			{"impact", app, "example.com/dep/x"},
 		} {
 			withTag := append([]string{args[0], "--tags=" + side}, args[1:]...)
+			// Not empty, so a GOFLAGS persisted in the user's GOENV file
+			// reaches neither arm; and an empty -tags= sets nothing.
+			t.Setenv("GOFLAGS", "-tags=")
 			x1, o1, e1 := fx.run(t, rootCmd, withTag...)
 			t.Setenv("GOFLAGS", "-tags="+side)
 			x2, o2, e2 := fx.run(t, rootCmd, args...)

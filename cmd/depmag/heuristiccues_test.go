@@ -106,6 +106,7 @@ const versionPlaceholder = "{{GOVERSION}}"
 // derived, and a deliberate change to one of these screens or documents
 // changes its recorded file in the same commit, for its stated reason.
 func TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput(t *testing.T) {
+	inheritNoGoflags(t)
 	fixture := fixtureDir(t, "heuristiccues")
 	env := heuristicCuesEnviron()
 	version := invokedGoVersion(t, env)
@@ -201,6 +202,7 @@ func directOutputChild(stream string) int {
 // written to: so the line is what was rejected, and it was rejected where it
 // should be.
 func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
+	inheritNoGoflags(t)
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

@@ -2531,7 +2531,7 @@ day), on the replacement diagnostic this entry left undecided:* when no
 pattern is positively established as matching nothing, the diagnostic is
 the target's original Go failure through the existing renderer
 (`withConflict(describe(err, opt.AllowDownload), conflict)`,
-`internal/collect/collect.go:399`). It is the owner's instruction, not a
+`internal/collect/collect.go:413`). It is the owner's instruction, not a
 rule §4.3.1 states, and it settles no other question of how mixed failures
 are presented. Applied with D60's order: a conflict the successful loads
 establish follows the failure, as it follows a pattern matching nothing; at
@@ -2665,7 +2665,7 @@ nothing and some other pattern's own load failed without establishing
 anything, DepMag reports the zero-match line naming the established
 patterns, then the target's original combined Go failure, once, through
 the existing `describe`, then any conflict the successful loads establish
-(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:393`).
+(`return nil, withConflict(errors.Join(`, `internal/collect/collect.go:407`).
 Where every failed pattern is established, the zero-match is reported
 alone; where none is, the original failure, as before. `probeUnresolved`
 reports only that such a failure occurred (`failed = true`,
@@ -3595,6 +3595,18 @@ as admitted entries and now uses a bare `-gcflags`, and
 `TestGoFlagsForwardsThePreservedEntriesAsSplit` no longer carries `-race`;
 their expected results are unchanged.
 
+**Reported since 2026-12-22, and still open.** By ADR-0014 and §2.2.1's rule,
+a run that exits 0 writes one warning to standard error naming each inherited
+`GOFLAGS` entry DepMag dropped, or, for `-pgo`, overrode, once and without
+its value; a name outside that rule's pattern is counted and not printed
+(`UnappliedEntries`, `internal/buildctx/unapplied.go`; `goflagsWarning`,
+`cmd/depmag/goflags.go`). So "says nothing" above no longer holds of an entry
+dropped by a run that exits 0. The rest does: the entries are still dropped,
+no result records them, the warning does not say which of them change the
+graph, and those that change none, `-work` among them, are still not
+"preserved" as §2.2.1 and §9.3 say. Pinned by
+`cmd/depmag/goflagswarning_test.go`, ADR-0014's cases W1 to W8.
+
 
 ### D44 — An overlay's digest does not determine the program it describes
 
@@ -3954,7 +3966,7 @@ about it" (`not third-party code, so the question`,
 `./cmd/app` matches no package and the exit-2 message is a different one —
 `who ./cmd/app corp.example/e/tools` prints "The module reading is `local`,
 not third-party code, …" and exits 2. It is pinned
-verbatim at `cmd/depmag/printed_test.go:317` (`The module reading is`), and
+verbatim at `cmd/depmag/printed_test.go:318` (`The module reading is`), and
 rewording it fails
 `TestWhoMixedClassNamesThroughRun` and nothing else, measured the same way.
 Both sites are in scope here: one defect, two places that say it.
@@ -3979,7 +3991,7 @@ separately, and this candidate added the heading's pins:
   third-party code" b997118 -- '*_test.go'` has no matches, so before this
   batch the heading half of this defect was unpinned; this round raised the
   repair's cost.
-- The second site adds one more, `cmd/depmag/printed_test.go:317`
+- The second site adds one more, `cmd/depmag/printed_test.go:318`
   (`The module reading is`), and one
   more function, `TestWhoMixedClassNamesThroughRun`, which is not among the
   five. **Seven sites in six test functions** for the defect as a whole, at
@@ -5799,7 +5811,7 @@ only echoed: `internal/report/command.go:59` at `221c48d` (`r.Target...`) splice
 runnable command lines the tool prints, and
 `TestEveryPrintedCommandRunsAsPromised` (`cmd/depmag/printed_test.go:175`) runs
 each printed command after `t.Chdir` and requires exit 0, with
-`TestPrintedCommandsCoverEveryFixture` (`:524`) keeping that fixture list from
+`TestPrintedCommandsCoverEveryFixture` (`:525`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
 below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
@@ -6174,8 +6186,8 @@ tells them apart.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:830`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:797`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:845`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:812`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -6401,11 +6413,11 @@ to different modules", naming neither.
 The target's findings beside a conflict. Decoding goes on past a conflict,
 and `ConflictError` carries every record listed, both of each pair.
 `Collect` takes them, at `if errors.As(err, &conflict) {`
-(`internal/collect/collect.go:364`), only for the checks the target's
+(`internal/collect/collect.go:378`), only for the checks the target's
 patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
 check and the matched packages owning no module (§4.3.1), run in their
 existing order. The finding is reported first and the conflict after it, a
-line each (`withConflict`, `:1068`). With no finding the conflict is reported
+line each (`withConflict`, `:1083`). With no finding the conflict is reported
 alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
@@ -6870,7 +6882,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:1010`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:1025`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:582`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -7032,11 +7044,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise dropped then (D43; refused from `686a649`). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1309`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1324`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1328`). Blank, not empty: with a go env file of the author's holding
+`:1343`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -10250,8 +10262,8 @@ instead of being reported as ambiguous, seven test functions fail:
 whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShape`
 (`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
-`TestSubcommandsRenderThroughRun` (`:446`), `TestImpactHintRunsAsPrinted`
-(`:832`, its `edgeremoval` and `reentry` subtests),
+`TestSubcommandsRenderThroughRun` (`:447`), `TestImpactHintRunsAsPrinted`
+(`:835`, its `edgeremoval` and `reentry` subtests),
 `TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
 and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
@@ -10259,7 +10271,7 @@ bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
 (`internal/collect/who_test.go:226`, `mixedclass`) and
 `TestWhoMixedClassNamesThroughRun`'s subtests `mixedclass`
-(`cmd/depmag/printed_test.go:346`) and `mixedexternal` (`:301`).
+(`cmd/depmag/printed_test.go:347`) and `mixedexternal` (`:302`).
 
 Until `acf85e8` no fixture had an external package reading beside a
 non-external module reading, the case the new bound exists for, and the branch
@@ -10505,7 +10517,7 @@ taken at.
 `localdownstream`, `corp.example/x` imports the `local` module
 `example.com/ld/tools`, so a root's path passes through the subject and no
 `R_X` can contain it. `TestWhoAnswersANonExternalSubjectARootPathReaches`
-(`cmd/depmag/main_test.go:595–679`) reads that path off `who corp.example/e`
+(`cmd/depmag/main_test.go:597–682`) reads that path off `who corp.example/e`
 as a precondition, then checks each answer: that it says the subject is
 reachable from the target, names the class as "classified `local`", names its
 own kind and not the other's, and that it carries none of the shapes E6
@@ -10675,7 +10687,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   screen through those assertions: `whoNonExternalHeadings` runs only on
   `localdownstream`'s two single-reading screens, `checkNotThirdParty` is
   never called with a both-readings subject, and
-  `cmd/depmag/printed_test.go:375–399` (`mixedlocal`), which does render it,
+  `cmd/depmag/printed_test.go:376–400` (`mixedlocal`), which does render it,
   checks the
   class sentence, the `local` note, that no command is printed, and digits.
   Measured at `1188f29`: an unindented "Kept reachable by / corp.example/x"
@@ -10743,32 +10755,32 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   `b322cf4` and to 226 since, and in `cmd/depmag/main_test.go` from 782 to
   786 at `32ccf8e`, to 787 until `8e90175` and to 789 since:
   1. stderr is asserted empty after a `who` answer in four places only:
-     `cmd/depmag/main_test.go:206–208` (`errb.Len() != 0`, the external
-     `corp.example/y` on `sharedmodule`, default context), `:559–561`
+     `cmd/depmag/main_test.go:207–209` (`errb.Len() != 0`, the external
+     `corp.example/y` on `sharedmodule`, default context), `:561–563`
      (`errb.Len() != 0`, non-external subjects, in the default context and, for
-     `testing` on `dupimport`, under `--tests=include`) and `:622–624`
+     `testing` on `dupimport`, under `--tests=include`) and `:625–627`
      (`errb.Len() != 0`, `example.com/ld/tools`, default context), and in
-     `cmd/depmag/printed_test.go:339–341` (`errb.Len() != 0`), after the command
+     `cmd/depmag/printed_test.go:340–342` (`errb.Len() != 0`), after the command
      `mixedexternal`'s answer prints. Elsewhere `errb` is read only to print it
      on failure: `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`
-     (`main_test.go:685–724`), under `--tests=only` and with a configuration,
-     and `printed_test.go:375–399` (`mixedlocal`) and `:416–445` (`versioned`,
+     (`main_test.go:688–727`), under `--tests=only` and with a configuration,
+     and `printed_test.go:376–400` (`mixedlocal`) and `:417–446` (`versioned`,
      `localboundary`), both in the default context. So stderr is unchecked for
      those names in the default context too, and for every subject under
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
      owners" to stderr whenever `--tests=only` or a configuration is in effect,
      for every subject.
-  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:819`
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:822`
      and `internal/report/who_test.go:254`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
      item-7 test catches that particular string, through the shapes E6 forbids;
      the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:809` and
+  3. the check starts at `"\nSubject\n"` (`main_test.go:812` and
      `who_test.go:244`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
   4. any line whose first field is `digest:` is skipped whole (`f[0] ==
-     "digest:"`, `main_test.go:816` and `who_test.go:251`). Broken by appending
+     "digest:"`, `main_test.go:819` and `who_test.go:251`). Broken by appending
      "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
   EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",
@@ -11331,7 +11343,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:958`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:973`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -11504,7 +11516,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:168-172`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:937-945`).
+(`m.Replace.Dir`, `internal/collect/collect.go:952-960`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1219`).

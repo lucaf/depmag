@@ -13,8 +13,8 @@ For how to use DepMag, read the [user manual](USER-MANUAL.md).
 
 | Package | Files | Job |
 |---|---|---|
-| `cmd/depmag` | `main.go`, `producer.go` | The command line: the three commands and their flags (§6.1), the exit codes, and the producer read from the binary's build information (§8.4, ADR-0010). |
-| `internal/buildctx` | `buildctx.go` | The effective build context: flags merged with what the Go command observes, `GOFLAGS` validated, disagreements and the ten refused entries rejected, and the `GOFLAGS` the collection passes on (§2.2, §2.2.1). |
+| `cmd/depmag` | `main.go`, `goflags.go`, `producer.go` | The command line: the three commands and their flags (§6.1), the exit codes, the warning about unapplied `GOFLAGS` entries (§2.2.1, ADR-0014), and the producer read from the binary's build information (§8.4, ADR-0010). |
+| `internal/buildctx` | `buildctx.go`, `unapplied.go` | The effective build context: flags merged with what the Go command observes, `GOFLAGS` validated, disagreements and the ten refused entries rejected, the `GOFLAGS` the collection passes on, and the entries it does not apply (§2.2, §2.2.1). |
 | `internal/gotool` | `gotool.go`, `pwd.go`, `workfile.go` | Runs the Go command under the offline contract and decodes its JSON (§9, §9.2). One `Runner` per load, so every Go command of a load sees one environment; `--tests=only` makes two loads, and `collect/contextchange.go` refuses a run whose two loads resolved different contexts. |
 | `internal/collect` | `collect.go`, `target.go`, `outsidemodule.go`, `contextchange.go`, `reported.go`, `who.go`, `allpaths.go` | Builds the target-scoped package graph and runs the analysis. `internal/gotool` and `internal/ownership` also handle machine-local paths, which the Go command reports and configuration discovery needs; `collect` keeps them out of the result (§9.4). |
 | `internal/ownership` | `config.go`, `classify.go` | Finds and reads `.depmag.json` (`config.go`, §4.6), then classifies every module (`classify.go`, §4.3, ADR-0002). |
@@ -79,7 +79,7 @@ flowchart TD
   O --> P["collect: reporting view, by package path (§10.2, §10.3)"]
   P --> Q["collect: check every listed package against its module (§9.4)"]
   Q --> R["report: screen or --json document"]
-  R --> S["stdout, exit 0"]
+  R --> S["stdout, exit 0, with one warning on stderr if a GOFLAGS entry was not applied (§2.2.1)"]
   B -. "any refusal or failure" .-> X["stderr, exit 2, no result"]
   E -.-> X
   F -.-> X
@@ -109,6 +109,8 @@ Each step, with the file it lives in:
    then `-mod` at its resolved value and the `-modfile` and `-overlay` that
    were recorded; every other entry is dropped. The build tags go on each
    `go list` command line instead (`ListArgs`, DEFECTS.md D57).
+   `UnappliedEntries` (`buildctx/unapplied.go`) lists the dropped entries, and `-pgo`, which every load
+   overrides, for the warning below.
 5. **Overlay guards** (`collect/collect.go`). An `-overlay` that would move
    the module or workspace the Go command finds (`overlayMovesDiscovery`),
    that touches the analysis root's `vendor` folder (`overlayTouchesVendor`),
@@ -164,6 +166,12 @@ Any refusal or failure on the way returns an error to `cmd/depmag`, which
 prints it on standard error and exits 2 with nothing on standard output
 (§6.1). `impact` on a subject that is not a direct root, and an ambiguous
 `who` subject, are such errors too (§6.3, §6.4).
+
+A run that exits 0 writes to standard error only the warning of §2.2.1, one
+line naming the inherited `GOFLAGS` entries DepMag dropped or overrode, and
+nothing where there are none (ADR-0014). `cmd/depmag` writes it after the
+renderer has succeeded, from `Result.UnappliedGoflags`; no screen or document
+carries it.
 
 ## The structure of the output
 

@@ -82,9 +82,11 @@ first-use example and offline use were not run with it.
 
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its
-> defined handling is **dropped without notice**, `-e` for example. A
-> successful report can then describe a different build from the one your
-> `GOFLAGS` would give. DepMag refuses ten entries outright: `-race`, `-msan`,
+> defined handling is **dropped**, `-e` for example. A successful report can
+> then describe a different build from the one your `GOFLAGS` would give.
+> `v0.1.0` drops it without notice; a build of the current code writes one
+> warning on standard error naming what it did not apply, and leaves the
+> report itself unchanged. DepMag refuses ten entries outright: `-race`, `-msan`,
 > `-asan`, `-compiler`, `-cover`, `-coverpkg`, `-covermode`, `-buildmode`,
 > `-ldflags` and `-linkshared`. The [user manual](docs/USER-MANUAL.md#limitations)
 > explains both.

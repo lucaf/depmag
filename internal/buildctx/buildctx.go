@@ -742,9 +742,7 @@ func parseGoflags(s string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, tok := range entries {
 		name := goflagName(tok)
-		switch name {
-		case "tags", "mod", "modfile", "overlay":
-		default:
+		if !applied[name] {
 			continue
 		}
 		_, value, ok := strings.Cut(tok, "=")

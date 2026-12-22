@@ -12,6 +12,7 @@ import (
 // invocation `who` refuses without it is refused with it in exactly the same
 // words, with nothing on stdout.
 func TestWhoPackagesThroughRun(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "sharedmodule"))
 
 	var out, errb bytes.Buffer
@@ -54,6 +55,7 @@ func TestWhoPackagesThroughRun(t *testing.T) {
 // external is answered as without the flag, on the screen and in the
 // document. Each pair is compared byte for byte, and must exit 0.
 func TestWhoPackagesChangesNoDocumentAndNoOtherAnswer(t *testing.T) {
+	inheritNoGoflags(t)
 	for _, c := range []struct {
 		dir      string
 		args     []string

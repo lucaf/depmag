@@ -86,6 +86,7 @@ func isDirectRoot(res *collect.Result, id model.ModuleID) bool {
 // --json added, its payload is not_third_party with one module reading and
 // no owners or count.
 func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
+	inheritNoGoflags(t)
 	dir := fixtureDir(t, "byteorder")
 	t.Chdir(dir)
 	for _, c := range []struct {
@@ -205,6 +206,7 @@ func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
 // is not a module path gets no `who --module` command. Each through run(),
 // with the fixture fact that makes it that branch asserted first.
 func TestImpactRedirectKeepsItsOtherBranches(t *testing.T) {
+	inheritNoGoflags(t)
 	type check func(t *testing.T, res *collect.Result, code int, stderr string, cmds [][]string)
 	noCommand := func(t *testing.T, res *collect.Result, code int, stderr string, cmds [][]string) {
 		t.Helper()

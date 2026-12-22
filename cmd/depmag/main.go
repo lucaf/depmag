@@ -187,15 +187,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
-		return exitOK
 	case "impact":
 		if err := impact(stdout, programProducer(), res, subject, asJSON); err != nil {
 			fmt.Fprintln(stderr, "depmag:", err)
 			return exitError
 		}
-		return exitOK
 	case "who":
-		return who(stdout, stderr, programProducer(), res, subject, asJSON, asModule, asPackage, perPackage, allPaths)
+		if code := who(stdout, stderr, programProducer(), res, subject, asJSON, asModule, asPackage, perPackage, allPaths); code != exitOK {
+			return code
+		}
 	default:
 		// Unreachable while `commands` and this switch agree, and that is the
 		// point of writing it out: `who` used to be answered from the default
@@ -205,6 +205,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 			"§6.1 grammar but this build dispatches no implementation for it\n", name)
 		return exitError
 	}
+	// Only here is it known that the run exits 0, the one kind of run §2.2.1
+	// lets write the warning.
+	if w := goflagsWarning(res.UnappliedGoflags()); w != "" {
+		fmt.Fprintln(stderr, w)
+	}
+	return exitOK
 }
 
 // who answers §6.4 for one subject, through report.Who, or with --json §8.4's

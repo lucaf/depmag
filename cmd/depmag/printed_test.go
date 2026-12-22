@@ -298,6 +298,7 @@ func TestEveryPrintedCommandRunsAsPromised(t *testing.T) {
 // external and the module reading `local`, so the one command printed is for
 // the package reading, and it answers when run.
 func TestWhoMixedClassNamesThroughRun(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Run("mixedexternal", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "mixedexternal/app"))
 		var out, errb bytes.Buffer

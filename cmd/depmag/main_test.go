@@ -189,6 +189,7 @@ func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
 // nothing on stdout, and the words say which way it was - §6.1 has only 0 and
 // 2, so the words are the whole difference between the cases.
 func TestWhoAnswersThroughRun(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "sharedmodule"))
 
 	var out, errb bytes.Buffer
@@ -533,6 +534,7 @@ func TestImpactPackageOfARootRedirectsToImpact(t *testing.T) {
 // it. Each exits 0, prints its answer on stdout and nothing on stderr, and
 // prints no number about the subject.
 func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
+	inheritNoGoflags(t)
 	for _, c := range []struct {
 		dir  string
 		args []string
@@ -593,6 +595,7 @@ func TestWhoAnswersANonExternalSubjectEndToEnd(t *testing.T) {
 // corp.example/e, so the test fails if the fixture stops putting tools on a
 // root's path.
 func TestWhoAnswersANonExternalSubjectARootPathReaches(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "localdownstream/app"))
 	var out, errb bytes.Buffer
 	if got := run([]string{"who", "--package", "./cmd/app", "corp.example/e"}, &out, &errb); got != exitOK {

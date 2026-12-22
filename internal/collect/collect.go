@@ -119,7 +119,17 @@ type Result struct {
 	// for matchedBy's reason: needed inside the process, not part of the
 	// document.
 	invoked invocation
+
+	// unapplied are the inherited GOFLAGS entries this analysis did not apply
+	// (§2.2.1, ADR-0014). Unexported for invoked's reason: the command warns
+	// of them on standard error, and no document or screen carries them.
+	unapplied buildctx.Unapplied
 }
+
+// UnappliedGoflags are the inherited GOFLAGS entries DepMag dropped or
+// overrode in this analysis, for the warning §2.2.1 requires of a run that
+// exits 0.
+func (r *Result) UnappliedGoflags() buildctx.Unapplied { return r.unapplied }
 
 // Graph exposes the adjacency of the collected packages, and F0 once
 // classification has produced it (§2.4).
@@ -291,6 +301,10 @@ func collect(opt Options, second bool) (*Result, error) {
 	// Impose the resolved context on the collection, so what was recorded and
 	// what was measured cannot drift apart.
 	goflags, err := ctx.GoFlags(observed)
+	if err != nil {
+		return nil, err
+	}
+	unapplied, err := buildctx.UnappliedEntries(observed)
 	if err != nil {
 		return nil, err
 	}
@@ -492,6 +506,7 @@ func collect(opt Options, second bool) (*Result, error) {
 	res := &Result{
 		Target: target, TargetLocations: locations, invoked: newInvocation(opt.Dir, opt.Patterns),
 		Context: ctx, Config: cfg, MatchedPackages: matchedPkgs, matchedBy: provenance,
+		unapplied: unapplied,
 	}
 	if err := build(res, raw, root); err != nil {
 		return nil, err

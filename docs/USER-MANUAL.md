@@ -13,9 +13,11 @@ each screen stay stable (see the [release notes](RELEASE-NOTES-v0.1.0.md)).
 
 > **Before you start: check your `GOFLAGS`.** DepMag reads `GOFLAGS` and
 > handles some entries itself. Any entry left over after its validation and
-> its defined handling is **dropped without notice**, so a successful report
-> can describe a different build from the one your `GOFLAGS` would give. Ten
-> entries are refused outright. See [Limitations](#limitations).
+> its defined handling is **dropped**, so a successful report can describe a
+> different build from the one your `GOFLAGS` would give. A
+> `depmag: warning:` line on standard error then names what was not applied;
+> `v0.1.0` itself drops it without notice. Ten entries are refused outright.
+> See [Limitations](#limitations).
 
 ## Contents
 
@@ -140,7 +142,7 @@ default that the flag overrides.
 
 | Code | Meaning |
 |---|---|
-| `0` | The analysis completed. The screen or document is on standard output. |
+| `0` | The analysis completed. The screen or document is on standard output. Standard error is empty, or holds one warning about [`GOFLAGS` entries DepMag did not apply](#what-the-report-does-not-show-leftover-goflags-entries). |
 | `2` | DepMag could not analyse, or the configuration is wrong. The reason is on standard error, and nothing is on standard output. |
 
 There is no failure code: DepMag gives no verdicts, so a large or worrying
@@ -694,11 +696,11 @@ configuration".
 
 ## Limitations
 
-This section says, in plain words, what DepMag refuses, what it can miss
-without telling you, and what its results do and do not show. The full list
+This section says, in plain words, what DepMag refuses, what its
+report can leave out, and what its results do and do not show. The full list
 of open defects is in [DEFECTS.md](implementation/DEFECTS.md).
 
-### What DepMag can miss without notice: leftover `GOFLAGS` entries
+### What the report does not show: leftover `GOFLAGS` entries
 
 DepMag reads `GOFLAGS` from your environment, a `GOENV` file and the
 toolchain's `go.env`, and handles entries as follows (§2.2.1):
@@ -707,14 +709,34 @@ toolchain's `go.env`, and handles entries as follows (§2.2.1):
 |---|---|
 | `-tags`, `-mod`, `-modfile`, `-overlay` | Uses and records them. Refuses one that disagrees with a DepMag flag or with the detected module mode. |
 | A fixed list that changes no graph, such as `-trimpath`, `-v`, `-x` | Passes them on to the Go command. |
-| `-pgo` | Overrides it: package loads always run with `-pgo=off` (ADR-0006). |
+| `-pgo` | Overrides it: package loads always run with `-pgo=off` (ADR-0006). Warns, at any value. |
 | The ten below | Refuses the run. |
-| **Anything else**, such as `-e`, `-coverprofile`, `-work`, `-toolexec` | **Drops it, without telling you.** |
+| **Anything else**, such as `-test`, `-e`, `-coverprofile`, `-work`, `-toolexec` | **Drops it, and warns.** |
 
 So a successful report can describe a different build from the one your
-`GOFLAGS` would give the Go command. If you rely on an entry outside the
-lists above, check whether it changes your build before trusting the report
-(DEFECTS.md D43).
+`GOFLAGS` would give the Go command. When a run that exits 0 dropped or
+overrode an entry, it writes one line to standard error (§2.2.1), here for
+`GOFLAGS="-e -test"` and wrapped to fit:
+
+```text
+depmag: warning: GOFLAGS sets -e, -test, which DepMag did not pass to the Go
+commands that load packages; -test was ignored, and --tests chooses whether
+tests are included
+```
+
+- It names each flag once and never its value. A name that is not made of
+  ASCII letters, digits, `_` and `-`, starting with a letter or digit, is
+  counted and not printed, as in `1 flag name withheld`; `go env GOFLAGS`
+  shows it.
+- It says what DepMag did not apply, not that your result is wrong: DepMag
+  does not determine which of these entries change the graph.
+- It is on standard error only. The screen and the `--json` document are the
+  same as without the entry, so a saved report does not show it.
+- A run that exits 2 does not write it. Neither does `v0.1.0`, which drops
+  these entries without notice.
+
+If you rely on an entry outside the lists above, check whether it changes
+your build before trusting the report (DEFECTS.md D43).
 
 ### What DepMag refuses, and why
 

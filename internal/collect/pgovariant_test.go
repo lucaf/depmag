@@ -825,6 +825,7 @@ var goenvSetting = pgoInherited{"GOENV file GOFLAGS=-pgo=<file>", func(t *testin
 
 var pgoInheritedSettings = []pgoInherited{
 	goflagsSetting("GOFLAGS=-pgo=auto", "-pgo=auto"),
+	goflagsSetting("GOFLAGS=-pgo=off", "-pgo=off"),
 	goflagsSetting("GOFLAGS=-pgo=<file>", "-pgo=<file>"),
 	goflagsSetting("GOFLAGS=--pgo=<file>", "--pgo=<file>"),
 	goflagsSetting("GOFLAGS=-pgo", "-pgo"),

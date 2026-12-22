@@ -34,6 +34,7 @@ import (
 // complete sole owner with several paths, which --all-paths must leave as
 // the build before it printed them.
 func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
+	inheritNoGoflags(t)
 	var m struct {
 		Placeholder string `json:"placeholder"`
 		Invocations []struct {
@@ -96,9 +97,6 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 
 	for _, inv := range m.Invocations {
 		t.Run(inv.Dir+" "+strings.Join(inv.Args, " "), func(t *testing.T) {
-			for _, k := range []string{"GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED"} {
-				t.Setenv(k, "")
-			}
 			t.Chdir(fixtureDir(t, inv.Dir))
 			var stdout, stderr bytes.Buffer
 			got := run(inv.Args, &stdout, &stderr)

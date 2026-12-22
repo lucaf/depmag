@@ -316,6 +316,7 @@ func expectedScreen(t *testing.T, off string, c allPathsCase) string {
 //     the case is complete with one owner and several listed paths, the
 //     sole-owned sentence replaced by the several-path one, byte for byte.
 func TestWhoAllPathsCases(t *testing.T) {
+	inheritNoGoflags(t)
 	for _, c := range allPathsCases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Chdir(c.where(t))
@@ -375,6 +376,7 @@ func TestWhoAllPathsCases(t *testing.T) {
 // true for whoincomplete's corp.example/y and false for partialdepfixed's
 // example.com/ext2, with and without the flag.
 func TestWhoAllPathsKeepsTheFlagOffValues(t *testing.T) {
+	inheritNoGoflags(t)
 	owner := func(t *testing.T, doc map[string]any, root string) map[string]any {
 		t.Helper()
 		for _, o := range doc["who"].(map[string]any)["owners"].([]any) {
@@ -442,6 +444,7 @@ func TestWhoAllPathsKeepsTheFlagOffValues(t *testing.T) {
 // `Direct-root owners` example is printed byte for byte by
 // `who --all-paths --module ./cmd/app corp.example/y` in whoincomplete/app.
 func TestWhoAllPathsLayoutIsTheSpecsExample(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "whoincomplete/app"))
 	out := runOK(t, "who", "--all-paths", "--module", "./cmd/app", "corp.example/y")
 	const example = `
@@ -478,9 +481,7 @@ Direct-root owners
 // after its target (insertTargetLocations); its paths are exactly the hand-derived
 // ones. The capture is the historical flag-off document, not this build's.
 func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
-	for _, k := range []string{"GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED"} {
-		t.Setenv(k, "")
-	}
+	inheritNoGoflags(t)
 	blob, err := os.ReadFile(filepath.Join("testdata", "whobaseline", "12.json.stdout"))
 	if err != nil {
 		t.Fatal(err)
@@ -523,6 +524,7 @@ func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 // `--json --packages --all-paths` writes `--json --all-paths`' bytes. The
 // other screen sections are as without either flag, by the same comparison.
 func TestWhoAllPathsWithPackages(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Chdir(fixtureDir(t, "onlyrows/app"))
 	args := []string{"--tests=include", "--module", "./lib", "corp.example/m"}
 	who := func(flags ...string) string { return runOK(t, append(append([]string{"who"}, flags...), args...)...) }
@@ -559,6 +561,7 @@ func TestWhoAllPathsWithPackages(t *testing.T) {
 // otherwise the default one. A subject that is not external is answered
 // exactly as without the flag, in both formats, with --packages too.
 func TestWhoAllPathsOwnerlessAndNotExternal(t *testing.T) {
+	inheritNoGoflags(t)
 	t.Run("ownerless", func(t *testing.T) {
 		t.Chdir(fixtureDir(t, "ownerless/app"))
 		args := []string{"--module", "./cmd/app", "corp.example/e"}

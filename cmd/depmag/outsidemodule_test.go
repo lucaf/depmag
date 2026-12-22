@@ -105,6 +105,7 @@ func TestAPackageOutsideItsModuleStopsWithWhatDepMagSaw(t *testing.T) {
 // outside the analysis root whose package's import path lies within its
 // module is labelled, in the same vendor directory and as a member's root.
 func TestAPackageWithinItsModuleOutsideTheRootIsLabelled(t *testing.T) {
+	inheritNoGoflags(t)
 	outsideModuleTree(t)
 	for _, tc := range []struct {
 		pattern, label string

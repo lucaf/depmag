@@ -155,6 +155,7 @@ func sameMember[T comparable](a, b *T) bool {
 // prerequisite (ADR-0010 OC11); it is not skipped. If the untracked file is
 // not listed by `git status --porcelain`, it fails at that precondition.
 func TestBuiltProgramReportsItsOwnBuild(t *testing.T) {
+	inheritNoGoflags(t)
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Fatalf("missing prerequisite: git on PATH, which this test needs to clone the checkout: %v", err)
 	}
@@ -237,6 +238,7 @@ func TestBuiltProgramReportsItsOwnBuild(t *testing.T) {
 // with this checkout, its path written as a quoted go.mod string; its go line
 // is the checkout's own. The build needs no git and no network.
 func TestReplacedBuildReportsNoProducerVersion(t *testing.T) {
+	inheritNoGoflags(t)
 	root := checkoutRoot(t)
 	modBytes, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
