@@ -2704,3 +2704,15 @@ A3 and B3, on D19, and the recordings A1 and B1, on D23. Each README records
 the edit in a dated section, which is now the provenance of those lines; the
 capture remains the provenance of every other line. The declared insertion
 is unchanged.
+
+## Note — recorded files edited on the owner's decision of 2026-12-22 on D71
+
+Added by the commit that applies the owner's decision of 2026-12-22 on
+DEFECTS.md D71. *The who-baseline captures and their provenance* says the 36
+files and `cases.json` are not edited or regenerated. On that decision, three
+lines of two files were edited: lines 47 and 50 of
+`whobaseline/10.text.stdout` and line 40 of `whobaseline/11.text.stdout`. No
+`heuristiccues` recording was. The baseline's README records the edit in a
+dated section, which is now the provenance of those lines; the note above
+gives the provenance of the lines it names, and the capture remains the
+provenance of every other line. The declared insertion is unchanged.

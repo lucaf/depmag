@@ -1812,3 +1812,31 @@ files untouched. That no longer holds of `14.text.stdout`, the text answer
 for a `local` subject, whose changed lines were edited on these decisions.
 It holds of the other 35 expected files, among them those of the sole-owner
 cases AC7 concerns.
+
+## Exception — a target ending in "." where a sentence ends with it
+
+Added by the commit that applies the owner's decision of 2026-12-22 on
+DEFECTS.md D71. S12 is excepted, and with it its restatements under
+*Consequences* and *Compatibility / migration*, for this quoting and nothing
+else, beside the exception above: where a sentence ends with the displayed
+target and then the sentence's full stop, and the displayed target itself
+ends in ".", the whole displayed target is written in double quotes, as in
+`unreachable from "./...".` With several patterns the displayed target is the
+sorted, deduplicated string as rendered, and it is quoted as one. In `who`'s
+default output these are the shared subject's removal condition, the
+subject-not-found error in its three forms, and the direct-root sentence for
+a module and for a package subject. A target not ending in "." is written as
+it was. Where the sentence continues after the target, with a comma or a
+colon, the target is written as it was, whatever it ends in. The suggested
+commands are as they were. The same decision quotes the target in `impact`'s
+five not-a-direct-root diagnostics, which DEFECTS.md D71 lists. Every
+other default screen and document is as S12 states, with the exception above.
+
+AC7 says `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected
+files untouched. That no longer holds of `10.text.stdout`, whose lines 47
+and 50 were edited on this decision, or of `11.text.stdout`, whose line 40
+was; nor, as the exception above says, of `14.text.stdout`. So the statement
+above that it holds of the other 35 expected files no longer holds of these
+two; it holds of the other 33. Case 11 is one of the sole-owner cases AC7
+concerns: its edited line is the direct-root sentence, and the sole-owned
+sentence AC7 pins there is as captured.

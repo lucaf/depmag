@@ -1235,3 +1235,28 @@ JSON payload is unchanged. Condition D's baseline holds that answer as case
 14; its changed lines were edited on these decisions, as
 `cmd/depmag/testdata/whobaseline/README.md` records, and every other
 expected file is as captured.
+
+## Exception — a target ending in "." where a sentence ends with it
+
+Added by the commit that applies the owner's decision of 2026-12-22 on
+DEFECTS.md D71. C6 is excepted for this quoting and nothing else, beside the
+exception above: where a sentence ends with the displayed target and then the
+sentence's full stop, and the displayed target itself ends in ".", the whole
+displayed target is written in double quotes, as in
+`unreachable from "./...".` With several patterns the displayed target is the
+sorted, deduplicated string as rendered, and it is quoted as one. In `who`'s
+default output these are the shared subject's removal condition, the
+subject-not-found error in its three forms, and the direct-root sentence for
+a module and for a package subject. A target not ending in "." is written as
+it was. Where the sentence continues after the target, with a comma or a
+colon, the target is written as it was, whatever it ends in. The suggested
+commands are as they were. The same decision quotes the target in `impact`'s
+five not-a-direct-root diagnostics, which DEFECTS.md D71 lists. Every
+other byte of these screens, every other screen, every document and every
+exit status are as C6 states, with the exception above.
+
+Condition D's baseline holds three such lines, in cases 10 and 11: lines 47
+and 50 of `10.text.stdout` and line 40 of `11.text.stdout`. They were edited
+on this decision, as `cmd/depmag/testdata/whobaseline/README.md` records. So
+the statement above that every expected file other than case 14's is as
+captured no longer holds of these two; it holds of the rest.

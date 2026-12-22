@@ -3232,6 +3232,8 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+## Fixed
+
 ### D71 — A sentence that ends with a target ending in "." runs the target's dots into its full stop
 
 Filed on the owner's brief of 2026-12-22. Nine sentences of `who` and
@@ -3286,14 +3288,20 @@ A target not ending in "." is written as before. Suggested commands are
 unchanged: they carry the typed arguments in typed order. §6.3's and §6.4's
 examples, whose target is `./cmd/server`, stay true.
 
-**Repaired by the commit that adds this entry.** `targetBeforeStop`
-(`internal/report/scope.go`) writes the target for the nine sentences and for
-nothing else. Three lines of `whobaseline/10.text.stdout` and
-`11.text.stdout` carry the new form, and that directory's README says which.
-Documents and exit statuses do not change. ADR-0007's C6 and ADR-0008's S12
-say default screens keep their bytes, so the entry stays under *Open* until
-the owner's patch, which adds the exception to each record, moves it to
-*Fixed*.
+**Fixed by three commits,** on that decision:
+
+- `436d836` (`436d8369fdf24fcc1ff9eca53de76fc845a6eb77`), which filed
+  this entry under *Open*: `targetBeforeStop` (`internal/report/scope.go`)
+  writes the target for the nine sentences and for nothing else. Three lines
+  of `whobaseline/10.text.stdout` and `11.text.stdout` carry the new form,
+  and that directory's README says which. Documents and exit statuses do not
+  change;
+- `d89fa5d` (`d89fa5d4136b9b251682721f3a1349666eb62c3f`), which changes no
+  product code: it completes the test, after reviews of the first commit
+  found that its multi-pattern case was not the one its comment described;
+- the commit that applies this text, which appends to ADR-0007 and ADR-0008
+  an exception to C6 and S12 scoped to this quoting, and to ADR-0009 and
+  ADR-0010 notes naming the recorded files edited.
 
 Pinned by `TestASentenceEndingWithTheTargetKeepsItsFullStopApart`
 (`cmd/depmag/targetstop_test.go`), which runs each sentence, the
@@ -3313,8 +3321,6 @@ first that expect quotes fail and its 28 others pass; the
 second fails in its three subtests and the third in its three; the fourth
 fails in `unreachable module` alone; and of the baseline's, the text runs of
 cases 10 and 11 fail alone.
-
-## Fixed
 
 ### D43 — A `GOFLAGS` entry that changes the graph and that §2.2 does not name is dropped without record (ten now refused; the rest still dropped)
 

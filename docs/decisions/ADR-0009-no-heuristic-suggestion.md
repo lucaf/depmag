@@ -1142,3 +1142,15 @@ names `AFF`. A4, B4, C1 and the documents A2, B2 and C2 are unchanged. The
 fixture's README states which lines changed. The `who` baseline's case 14,
 which this record names as a `local` subject's answer, was edited on D19
 likewise; the comparison is otherwise as described.
+
+## Note — the `who` baseline after the owner's decision of 2026-12-22 on D71
+
+Added by the commit that applies the owner's decision of 2026-12-22 on
+DEFECTS.md D71. The annotation made at ADR-0010's adoption to *Other
+first-release workstreams* says the `who` baseline's files are kept as
+captured, and the note above excepts case 14. Cases 10 and 11 are now
+excepted too: lines 47 and 50 of `10.text.stdout` and line 40 of
+`11.text.stdout` were edited on that decision, which writes a displayed
+target ending in "." in double quotes where a sentence ends with it. The
+baseline's README states which lines changed. No `heuristiccues` file was
+edited on D71.
