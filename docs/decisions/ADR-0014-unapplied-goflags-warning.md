@@ -206,8 +206,8 @@ Results are unchanged. Only standard error of a run that exits 0 changes.
 >   it, and never its value. A flag's name, without its one or two leading
 >   dashes, is printed only if it is one ASCII letter or digit followed by
 >   none or more ASCII letters, digits, `_` or `-`; the warning does not
->   print any other. Only where it withholds at least one name does it say
->   how many distinct names it withheld; it is written also where it
+>   print any other. Where it withholds at least one name, and only there, it
+>   says how many distinct names it withheld; it is written also where it
 >   withholds every name. Where it names `-test`, it says that
 >   `-test` was ignored and that `--tests` chooses whether tests are
 >   included. Where it names `-pgo`, it says that DepMag always loads
@@ -315,7 +315,7 @@ existing amendment is named by its title, since A1 follows it.
 | Exit-2 standard error names no producer; case 08 is byte-identical | `docs/decisions/ADR-0010-producer-identification.md:33`, `:1637`, `:2086` | Exit 2 is unchanged, and the warning is no result, so it carries no producer |
 | Item 5: the child processes get the inherited environment "plus three groups of settings" | `docs/decisions/ADR-0010-producer-identification.md:2112–2113` | Holds if the test controls its own process's environment, which its children inherit, rather than adding a fourth group |
 | The fixture keeps "`GOCACHE` and `GOENV`" at "their values" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:1110–1111` | Holds: `run05` leaves `GOENV` alone and isolates a persisted setting through `GOFLAGS`, below |
-| Run 5: under `GOFLAGS=-tags=T/out/side`, "output byte-identical to the same run with `--tags`" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:1187–1188` | Holds: both arms of `run05` set the process `GOFLAGS`, so no persisted setting reaches either and neither prints the warning (*measured* below) |
+| Run 5: under `GOFLAGS=-tags=T/out/side`, "output byte-identical to the same run with `--tags`" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:1187–1188` | Holds. Once the typed arm is changed as below, both arms set a non-empty process `GOFLAGS`, so no persisted setting reaches either and neither prints the warning (*measured* below) |
 | Exit-0 runs "wrote nothing to standard error" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:191`, `docs/decisions/PENDING-DECISIONS.md:1989`, `:2039` | Records of past measurements |
 
 No sentence of the specification or an Accepted ADR states, as a rule for
@@ -411,9 +411,9 @@ Unless a row says otherwise, a case runs on testmodes with target `./app`.
 | W3 | pgotestre with a `default.pgo`, target `./cmd/...`, `surface --json --tests=include`; `-pgo=auto`, `-pgo=off`, `-pgo`, `--pgo=<file>` | exit 0; the warning names `-pgo`, with its clause and not `-test`'s, and prints no value but the clause's own `-pgo=off`; the document equals that of the copy without a profile and with an empty `GOFLAGS`, so the load ran with `-pgo=off` | fails: no warning |
 | W4 | `surface --json --tests=only`; `-toolexec=zqva<NBSP>-zqvsecret<TAB>--work<TAB>-trimpath -e=true -pgo=off -test -tags=zqvb -debug-trace=zqvc -find -nosuch=zqvd --e -test=false -coverprofile=zqve`, where `<TAB>` is a tab, which separates entries, and `<NBSP>` a no-break space, which does not | exit 0; one warning, naming exactly `-toolexec, -work, -e, -pgo, -test, -debug-trace, -find, -nosuch, -coverprofile`, with both clauses; no `zqv` and no `=true` | fails: no warning |
 | W5 | `-test -race` against `-race`, and `-test '-x'` against `'-x'`, for `surface`; `-test` against empty for an unmatched target, for an unreachable `impact` and `who` subject, and for a `surface --json`, an `impact --json` and a `who --json` run whose standard output refuses the write | exit 2, nothing on standard output, standard error byte-identical to the run without the dropped entry | passes |
-| W6 | `surface --json`; process `GOFLAGS` empty and a temporary `GOENV` file with `GOFLAGS=-test -trimpath`; the same file with `-trimpath` alone; and a process `-trimpath` over a file with `-test` | the warning names `-test`; silence; silence | first arm fails, the others pass |
+| W6 | `surface --json`; process `GOFLAGS` empty and a temporary `GOENV` file with `GOFLAGS=-test -trimpath`; the same file with `-trimpath` alone; and a process `-trimpath` over a file with `-test` | the warning names `-test`, with its clause; silence; silence | first arm fails, the others pass |
 | W7 | `surface --json`; each alone: `-e`, `-find`, `-work`, `-toolexec=zqv`, `-debug-trace=zqv`, `-nosuch=zqv-test-pgo`, `-testx`, `-pgox` | exit 0; the warning names exactly that flag, with neither clause and no `zqv`; the document of an empty `GOFLAGS` | fails: no warning |
-| W8 | `surface --json`; (a) each alone: `-/zqv/dir=1`, `-_zqv`, `-zqvé`, `-zqv٣` (a non-ASCII digit); (b) `-e -/zqv/a=1 --/zqv/a=2 -zqv.b -trimpath -zqv:c -test`; (c) `-Ab-c_9- --9x`; (d) `-e -/zqv/dir=1` | exit 0 and the document of an empty `GOFLAGS`; one warning, no `zqv` in it; (a) names no flag, `1 flag name withheld`, neither clause; (b) names exactly `-e, -test`, with `-test`'s clause, `3 flag names withheld`; (c) names exactly `-Ab-c_9-, -9x`, nothing withheld; (d) names exactly `-e`, `1 flag name withheld`, neither clause | fails: no warning |
+| W8 | `surface --json`; (a) each alone: `-/zqv/dir=1`, `-_zqv`, `-zqvé`, `-zqv٣` (a non-ASCII digit); (b) `-e -/zqv/a=1 --/zqv/a=2 -zqv.b -trimpath -zqv:c -test`; (c) `-Ab-c_9- --9x`; (d) `-e -/zqv/dir=1`; (e) `-/zqv/a -/zqv/b` | exit 0 and the document of an empty `GOFLAGS`; one warning, no `zqv` in it; (a) names no flag, `1 flag name withheld`, neither clause; (b) names exactly `-e, -test`, with `-test`'s clause, `3 flag names withheld`; (c) names exactly `-Ab-c_9-, -9x`, nothing withheld; (d) names exactly `-e`, `1 flag name withheld`, neither clause; (e) names no flag, `2 flag names withheld`, neither clause | fails: no warning |
 
 W5's subject and write arms matter because they fail after the analysis
 completes. Its write arm uses `--json` only: *measured* at `730d938`, a text
@@ -422,7 +422,7 @@ does not change. W2 is W1's nearest negative, and W6's third arm W6's own.
 That the `-pgo` clause does not suggest a changed graph is left to reading the
 approved wording; no substring test can settle it.
 
-**Evidence.** *Measured* by the author on 2026-12-21, go1.27.1 darwin/arm64,
+**Evidence.** *Measured* by the author on 2026-12-21 and 2026-12-22, go1.27.1 darwin/arm64,
 in scratch clones of `730d938`; neither the prototype nor the tests are part
 of this candidate. The eight cases written as Go tests: at `730d938` W1, W3,
 W4, W6, W7 and W8 fail, and W2 and W5 pass; with a prototype of the Decision
@@ -492,7 +492,6 @@ the implementation adds one.
 5. **What S1 states**: the passed-through flags and the drops as facts about
    the program, `spec/depmag_spec.md:197` unchanged, D43's breach open.
 6. **`run05`** keeps `GOENV` at its value and uses `GOFLAGS=-tags=`.
-
 7. **The other two wordings**: "2 flag names withheld", and, where every name
    is withheld, "GOFLAGS sets flags which DepMag did not pass".
 
