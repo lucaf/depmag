@@ -3255,7 +3255,9 @@ Filed on the owner's brief of 2026-12-22, and not repaired. Measured at
 | `-changed`, `--changed` or `-changed=true` | exit 2, nothing on standard output, and `depmag: not inside a Go module or workspace` |
 | `-changed=false` | exit 0, the same screen, and §2.2.1's warning naming `-changed` |
 
-Under `-changed`, `surface --json`, `impact` and `who` end the same way.
+Under `-changed`, `surface --json`, `impact` and `who` end the same way, and
+so does `surface` with the entry in a `GOENV` file, and in the workspace of
+`internal/collect/testdata/workspace`.
 `surface` does on go1.26.3 and go1.26.8 too, and so does a binary built from
 the tag `v0.1.0`.
 
@@ -3267,7 +3269,8 @@ under `GOFLAGS=-changed`, `go env -json` exits 0 and its object holds neither
 `GOMOD` nor `GOWORK`. DepMag reads the missing `GOMOD` as no module
 (`analysisRoot`, `internal/collect/collect.go`). The run ends before
 `GOFLAGS` is validated and before the warning could be written, so nothing
-names the entry.
+names the entry. `-changed -race` and `-changed notaflag` print the same false
+message, in place of the diagnostic §2.2.1 requires for the second entry.
 
 ADR-0014's *Implementation notes* record that `-C=/tmp` and `-u` make that
 first command itself fail. This entry is a different case: the command
@@ -3289,7 +3292,7 @@ descriptor opened for reading only refuses every write:
 | the same three with `--json` and `1</dev/null` | 2 | the document, and `depmag: write /dev/stdout: bad file descriptor` says so |
 | the same three, as text and with `--json`, under `GOFLAGS=-test`, with `2</dev/null` | 0 | the warning about `-test`; standard output is that of an empty `GOFLAGS` |
 
-- **The screen.** ADR-0014 recorded the first row at `730d938`: "a text screen
+- **The screen.** ADR-0014 recorded the first row's exit at `730d938`: "a text screen
   whose standard output refuses the write exits 0"
   (`docs/decisions/ADR-0014-unapplied-goflags-warning.md:#`). The screens are
   written with `fmt.Fprintf` and its relatives, whose errors
@@ -3298,13 +3301,18 @@ descriptor opened for reading only refuses every write:
 - **The warning.** `cmd/depmag/main.go` writes §2.2.1's warning with
   `fmt.Fprintln` and does not read its error. `v0.1.0` has no such warning.
 
-A pipe whose reader has gone is not this defect: a run that writes to one,
-as text or with `--json`, was ended by SIGPIPE, measured on `surface`.
+Two nearby cases, measured on `surface`. With standard output closed (`>&-`)
+rather than refusing, the run exits 0 with an empty standard error, as text
+and also with `--json`, so there a lost document is not reported either. A
+pipe whose reader has gone is not this defect: the run was ended by SIGPIPE,
+as text and with `--json`. A write that fails part way, as on a full disk,
+was not measured.
 
 **Severity:** a script that reads only the exit status takes a lost screen for
-a completed one, or misses that an entry was not applied. A run with `--json`
-reports a lost document. What a run should do when it cannot write its
-warning is not decided here.
+a completed one. A lost warning is the only sign §2.2.1 gives that an entry
+was not applied, and nothing reports its loss: "a run that exits 0 writes one
+warning to standard error" does not hold of such a run. What a run should do
+when it cannot write its warning is not decided here.
 
 ## Fixed
 
@@ -3770,8 +3778,8 @@ dropped by a run that exits 0. The rest does: the entries are still dropped,
 no result records them, the warning does not say which of them change the
 graph, and those that change none, `-work` among them, are still not
 "preserved" as §2.2.1 and §9.3 say. Pinned by
-`cmd/depmag/goflagswarning_test.go`, ADR-0014's cases W1 to W8.
-
+`cmd/depmag/goflagswarning_test.go`, ADR-0014's cases W1 to W8 and, since
+2026-12-22, the four tests after them.
 
 ### D44 — An overlay's digest does not determine the program it describes
 

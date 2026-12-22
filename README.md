@@ -141,10 +141,10 @@ installed binary.
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its
 > defined handling is **dropped**, `-e` for example. A successful report can
-> then describe a different build from the one your `GOFLAGS` would give. A
-> run that exits 0 writes one warning on standard error that names each flag it
-> did not apply, and counts those whose names it does not print; the report
-> itself is unchanged. `v0.1.0` writes no warning. DepMag refuses ten entries
+> then describe a different build from the one your `GOFLAGS` would give. When
+> that happens in a run that exits 0, it writes one warning on standard error
+> that names each flag it did not apply, and counts those whose names it does
+> not print; the report itself is unchanged. `v0.1.0` writes no warning. DepMag refuses ten entries
 > outright: `-race`, `-msan`, `-asan`, `-compiler`, `-cover`, `-coverpkg`,
 > `-covermode`, `-buildmode`, `-ldflags` and `-linkshared`. The
 > [user manual](docs/USER-MANUAL.md#limitations) explains both.

@@ -52,7 +52,9 @@ cells they are was not recorded.
 - **On macOS, `GOPROXY` was `off`**, inherited from the owner's shell,
   where stage A's Linux run had `https://proxy.golang.org,direct`. That
   stage C's had the same value is this record's inference from "the default
-  `GOPROXY`": its `go env` values were not recorded.
+  `GOPROXY`": its `go env` values were not recorded. Nor was the value in
+  *Follow-up, 2026-12-22*, or whether the proxy or the `direct` fallback
+  served the module there.
 - **The first Linux offline attempt does not count.** It ran while the
   container was still connected: the inspect showed the bridge network.
   It was redone after `docker network disconnect bridge depmag-a`.

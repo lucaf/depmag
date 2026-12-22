@@ -173,8 +173,8 @@ prints it on standard error and exits 2 with nothing on standard output
 
 A run that exits 0 writes to standard error only the warning of §2.2.1, and
 nothing where no inherited `GOFLAGS` entry was dropped or overridden. It is
-one line, which names each distinct flag of those entries once and gives the
-number of distinct names it may not print (ADR-0014). `cmd/depmag` writes it
+one line, which names each distinct flag it may print once and, where there
+are any, gives the number of distinct names it may not print (ADR-0014). `cmd/depmag` writes it
 after the renderer has returned no error, from `Result.UnappliedGoflags`; no
 screen or document carries it.
 

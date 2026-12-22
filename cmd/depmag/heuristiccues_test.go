@@ -91,13 +91,15 @@ const versionPlaceholder = "{{GOVERSION}}"
 // variables the who baseline sets (inheritNoGoflags): GOENV to off, and GOWORK,
 // GOFLAGS, GOOS, GOARCH and CGO_ENABLED to empty, and requires the effective
 // GOFLAGS to be empty. The last four are then removed from the child's
-// environment, which keeps the first two. The invoked toolchain's version, which no flag sets, is stored
-// as a placeholder and put back from `go env GOVERSION` under
-// GOTOOLCHAIN=local, the setting every collection runs the Go command under,
-// so the version is compared in place. The recordings predate ADR-0010's
-// producer, so it is inserted into each expectation, below the title or after
-// `"schema_version": 1,`, as the test reads it from the built program's build
-// information. Nothing the program prints is rewritten, and stdout is
+// environment, which keeps the first two. The invoked toolchain's version,
+// which no flag sets, is stored as a placeholder and put back from
+// `go env GOVERSION` under GOTOOLCHAIN=local, the setting every collection
+// runs the Go command under, so the version is compared in place. The
+// recordings predate ADR-0010's producer, so it is inserted into each
+// expectation, below the title or after `"schema_version": 1,`, as the test
+// reads it from the built program's build information. They predate ADR-0011's
+// target_locations too, which is inserted into each expected document after
+// its target (insertTargetLocations). Nothing the program prints is rewritten, and stdout is
 // compared as bytes, not decoded.
 //
 // For each invocation: the exit status is 0, stderr is empty, stdout is the

@@ -10,8 +10,8 @@ section that states it.
 
 - **A warning about `GOFLAGS` entries DepMag does not apply** (§2.2.1,
   ADR-0014). `v0.1.0` dropped such an entry, `-test` or `-e` for example,
-  without saying so. Now a run that exits 0 writes one `depmag: warning:` line
-  to standard error. It names each flag DepMag dropped or, for `-pgo`,
+  without saying so. Now a run that exits 0 and did not apply such an entry
+  writes one `depmag: warning:` line to standard error. It names each flag DepMag dropped or, for `-pgo`,
   overrode, never its value, and counts those whose names it does not print.
   The entries are still dropped, and the screen and the `--json` document do
   not change. **If a script treats any standard error as a failure, it will
@@ -128,8 +128,8 @@ toolchain's `go.env` (§2.2.1). It handles some entries itself:
 - `-tags`, `-mod`, `-modfile` and `-overlay` change the graph, so it records
   them, and refuses one that disagrees with a DepMag flag or with the detected
   module mode (§2.2.1);
-- a fixed list of entries, such as `-trimpath` or `-v`, is passed on to the Go
-  command;
+- a fixed list of entries that change no graph, such as `-trimpath` or `-v`,
+  is passed on to the Go command;
 - `-pgo` is overridden, since every package load runs with `-pgo=off`
   (ADR-0006), and the warning names it;
 - ten entries are refused (below).
@@ -143,15 +143,16 @@ entries change the graph.
 
 ### `-changed` in `GOFLAGS` is reported as not being inside a module
 
-With `-changed` in `GOFLAGS`, DepMag run inside a module exits 2 and says
-`not inside a Go module or workspace`. The flag makes `go env -json` print too
+With `-changed` in `GOFLAGS` (not `-changed=false`), DepMag run inside a
+module exits 2 and says `not inside a Go module or workspace`. The flag makes `go env -json` print too
 little for DepMag to find the module. Remove it from `GOFLAGS` for the DepMag
 run. `v0.1.0` does the same (DEFECTS.md D72).
 
 ### A screen or a warning that cannot be written is lost, and the run exits 0
 
 When standard output refuses the write, a run that prints a screen loses it
-and still exits 0. With `--json` such a run exits 2 and says why. When
+and still exits 0. With `--json` such a run exits 2 and says why, unless
+standard output is closed (`>&-`): then it exits 0 as well. When
 standard error refuses the write, the `GOFLAGS` warning is lost and the run
 exits 0. When you save a screen to a file, do not rely on the exit status
 alone. `v0.1.0` loses a screen in the same way, and has no warning to lose

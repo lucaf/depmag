@@ -52,8 +52,8 @@ var stopTree = map[string]string{
 // and one the other way round; and one is typed starting with "./cmd/app" and
 // displayed ending in "./lib/...", and one typed starting with "./..." and
 // displayed ending in "./cmd/app". "./li..." ends in "." and is neither "."
-// nor a "/..." pattern. Each sentence is compared with the line break after it, so neither
-// a missing nor a doubled stop passes, and each suggested command is checked
+// nor a "/..." pattern. Each sentence is compared with the line break after
+// it, so neither a missing nor a doubled stop passes, and each suggested command is checked
 // to carry the target as typed, unquoted. The sentence that goes on after the
 // target with a comma is the nearest one the rule leaves alone: it is checked
 // to write every target without quotes.
