@@ -47,10 +47,12 @@ var stopTree = map[string]string{
 // every sentence that ends with the displayed target, through run(), for
 // targets whose displayed string ends in "." and for ones whose does not.
 // The expected target is written out for each. The displayed string is sorted
-// and deduplicated, so the last pattern typed does not decide: one case is
-// typed ending in "./cmd/app" and displayed ending in "./lib/...", and one the
-// other way round. "./li..." ends in "." and is neither "." nor a "/..."
-// pattern. Each sentence is compared with the line break after it, so neither
+// and deduplicated, so neither the last pattern typed nor the first decides:
+// one case is typed ending in "./cmd/app" and displayed ending in "./lib/...",
+// and one the other way round; and one is typed starting with "./cmd/app" and
+// displayed ending in "./lib/...", and one typed starting with "./..." and
+// displayed ending in "./cmd/app". "./li..." ends in "." and is neither "."
+// nor a "/..." pattern. Each sentence is compared with the line break after it, so neither
 // a missing nor a doubled stop passes, and each suggested command is checked
 // to carry the target as typed, unquoted. The sentence that goes on after the
 // target with a comma is the nearest one the rule leaves alone: it is checked
@@ -105,6 +107,8 @@ func TestASentenceEndingWithTheTargetKeepsItsFullStopApart(t *testing.T) {
 		{[]string{"./lib/...", "./lib/...", "./cmd/app"}, `"./cmd/app ./lib/..."`},
 		{[]string{"./cmd/app"}, "./cmd/app"},
 		{[]string{"./cmd/app", "./..."}, "./... ./cmd/app"},
+		{[]string{"./cmd/app", "./lib/..."}, `"./cmd/app ./lib/..."`},
+		{[]string{"./...", "./cmd/app"}, "./... ./cmd/app"},
 	} {
 		typed := strings.Join(c.typed, " ")
 		res, err := collect.Collect(collect.Options{Dir: dir, Patterns: slices.Clone(c.typed)})

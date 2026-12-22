@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -339,4 +340,100 @@ func TestAFlagNameOutsideThePatternIsWithheld(t *testing.T) {
 		{"-e -/zqv/dir=1", warned("-e", one)},
 		{"-/zqv/a -/zqv/b", warned("", "; 2 flag names withheld")},
 	})
+}
+
+// The cases below are beside W1 to W8, which pass on a build with any one of
+// these faults: who saying nothing of a subject that is not external, entries
+// split at a space and a tab only, a name matched without regard to case, and
+// $GOROOT/go.env not read.
+
+// A who subject that is not external is answered on an exit 0 like any other,
+// so its answer carries the warning too: the target's own module and package,
+// and a `local` module.
+func TestAWhoAnswerForANonExternalSubjectIsWarnedOf(t *testing.T) {
+	for _, c := range []struct {
+		dir, gowork string
+		args        []string
+	}{
+		{"testmodes", "off", []string{"--module", "./app", "example.com/tm"}},
+		{"testmodes", "off", []string{"--package", "./app", "example.com/tm/app"}},
+		{"localboundary/app", "", []string{"./cmd/app", "example.com/lb/tools"}},
+	} {
+		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
+			t.Chdir(fixtureDir(t, c.dir))
+			for _, form := range [][]string{nil, {"--json"}} {
+				args := slices.Concat([]string{"who"}, form, c.args)
+				setGoEnv(t, "", "off", c.gowork, "")
+				want := answers(t, args, "")
+				if form == nil && !strings.Contains(want, "\nReachable, and not ") {
+					t.Fatalf("depmag %q: not the answer for a subject that is not external:\n%s", args, want)
+				}
+				setGoEnv(t, "-test", "off", c.gowork, "-test")
+				if out := answers(t, args, warned("-test", testClause)); out != want {
+					t.Errorf("depmag %q: stdout under GOFLAGS=-test\n%s\nand under an empty GOFLAGS\n%s", args, out, want)
+				}
+			}
+		})
+	}
+}
+
+// The Go command also ends an entry at a newline and at a carriage return.
+func TestEntriesAreSplitAtANewlineAndACarriageReturn(t *testing.T) {
+	warnsOnTestmodes(t, []goflagsWarned{
+		{"-toolexec=zqv\n-work", warned("-toolexec, -work")},
+		{"-toolexec=zqv\r-work", warned("-toolexec, -work")},
+	})
+}
+
+// U+017F and U+212A are the two letters outside ASCII that fold to an ASCII
+// letter, s and k, so a pattern of ASCII letters matched without regard to
+// case admits them. Each is withheld.
+func TestALetterThatFoldsToAnASCIIOneIsWithheld(t *testing.T) {
+	const one = "; 1 flag name withheld"
+	warnsOnTestmodes(t, []goflagsWarned{
+		{"-zqv\u017f", warned("", one)},
+		{"-zqv\u212a", warned("", one)},
+	})
+}
+
+// §2.2.1 counts $GOROOT/go.env among the places GOFLAGS is inherited from.
+// The toolchain's own file is not touched: GOROOT names a temporary directory
+// of links to its entries, with a go.env of its own. An entry set only there
+// is reported, one DepMag passes on is not, and one that a process GOFLAGS
+// hides is not.
+func TestTheWarningReadsTheToolchainsGoEnv(t *testing.T) {
+	inheritNoGoflags(t)
+	out, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatalf("go env GOROOT: %v", err)
+	}
+	real := strings.TrimSpace(string(out))
+	entries, err := os.ReadDir(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goroot := t.TempDir()
+	for _, e := range entries {
+		if e.Name() == "go.env" {
+			continue
+		}
+		if err := os.Symlink(filepath.Join(real, e.Name()), filepath.Join(goroot, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defaults, err := os.ReadFile(filepath.Join(real, "go.env"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	t.Chdir(fixtureDir(t, "testmodes"))
+	t.Setenv("GOROOT", goroot)
+	for _, c := range []struct{ process, goenv, effective, want string }{
+		{"", "-test -trimpath", "-test -trimpath", warned("-test", testClause)},
+		{"", "-trimpath", "-trimpath", ""},
+		{"-trimpath", "-test", "-trimpath", ""},
+	} {
+		writeFile(t, filepath.Join(goroot, "go.env"), string(defaults)+"\nGOFLAGS="+c.goenv+"\n")
+		setGoEnv(t, c.process, "off", "off", c.effective)
+		answers(t, []string{"surface", "--json", "./app"}, c.want)
+	}
 }
