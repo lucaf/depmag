@@ -135,7 +135,7 @@ func TestImpactRedirectsAReachableNonExternalModule(t *testing.T) {
 			}
 			for _, want := range []string{
 				"depmag: " + string(c.subject) + " is reachable but is not a direct root for " +
-					strings.Join(res.Target, " ") + ".\n",
+					beforeStop(strings.Join(res.Target, " ")) + ".\n",
 				"classified `" + string(c.class) + "`",
 				report.CommandCaveat,
 			} {
@@ -219,7 +219,7 @@ func TestImpactRedirectKeepsItsOtherBranches(t *testing.T) {
 		if strings.Contains(stderr, "is reachable but") {
 			t.Errorf("the diagnostic calls the subject reachable:\n%s", stderr)
 		}
-		if !strings.Contains(stderr, " is not a direct root of "+strings.Join(res.Target, " ")+".\n") {
+		if !strings.Contains(stderr, " is not a direct root of "+beforeStop(strings.Join(res.Target, " "))+".\n") {
 			t.Errorf("the final branch's sentence is missing:\n%s", stderr)
 		}
 	}

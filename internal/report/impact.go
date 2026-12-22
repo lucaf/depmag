@@ -391,7 +391,7 @@ func notADirectRoot(r *collect.Result, subject string) error {
 	// alone would say the subject is not a root of something narrower than
 	// what was analysed. The suggested command is a different rendering, the
 	// typed arguments (Result.CommandTarget), and suggest builds it.
-	target := strings.Join(r.Target, " ")
+	target := targetBeforeStop(strings.Join(r.Target, " "))
 	switch {
 	// Why it is not a root is said in the REACH gloss's words for F0, "the
 	// first-party code your target reaches on its own". Not "your own code": a

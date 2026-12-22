@@ -1,9 +1,12 @@
 # DepMag user manual
 
 This manual explains how to use DepMag and how to read what it prints. It
-describes the current code, which differs from the released `v0.1.0` in one
-way: `v0.1.0` does not write the
+describes the current code, which differs from the released `v0.1.0` in two
+ways. `v0.1.0` does not write the
 [warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries).
+And where a sentence ends with a target that itself ends in ".", such as
+`./...`, the current code writes the target in double quotes and `v0.1.0` does
+not.
 **It is not normative.** The rules are in the specification,
 `spec/depmag_spec.md`, and in the Accepted ADRs under `docs/decisions/`. Each
 explanation below names the section (§) it comes from, so you can check the

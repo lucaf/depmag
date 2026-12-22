@@ -44,10 +44,10 @@ Ownership
 Removal condition
   No single root is sufficient. Under the current graph, all paths from these
   direct roots to corp.example/both must be eliminated before the module becomes
-  unreachable from ./....
+  unreachable from "./...".
 
 Direct root
-  corp.example/both is itself a direct root of ./....
+  corp.example/both is itself a direct root of "./...".
   To see which packages of the first-party code your target reaches on its own
   import it directly, run
 

@@ -3232,6 +3232,86 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+### D71 — A sentence that ends with a target ending in "." runs the target's dots into its full stop
+
+Filed on the owner's brief of 2026-12-22. Nine sentences of `who` and
+`impact` end with the displayed target, `Result.Target`'s entries joined by
+spaces, and then the sentence's full stop. Where the displayed target itself
+ends in ".", as `./...` and `.` do, the two run together, and the reader
+cannot tell which dots are the target's.
+
+Measured at `35143f5`:
+
+- `cmd/depmag/testdata/whobaseline/10.text.stdout`, target `./...`, reads
+  "unreachable from ./...." and "corp.example/both is itself a direct root
+  of ./....", and `11.text.stdout` the second for `corp.example/tdep`;
+- with a binary built from that commit, in
+  `internal/collect/testdata/partialdepfixed`, `impact . nosuch.example/z`
+  prints "nosuch.example/z is not a direct root of .." and
+  `who . nosuch.example/z` prints "no package or module named
+  nosuch.example/z is reachable from ..".
+
+The nine sentences, by their format strings, each at `35143f5`:
+
+- `unreachable from %s.` (`internal/report/who.go:159` at `35143f5`), the
+  shared subject's removal condition;
+- `is reachable from %s.` (`internal/report/who.go:220` at `35143f5`), the
+  subject-not-found error, in its three forms (package or module, package,
+  module);
+- `is itself a direct root of %s.` (`internal/report/who.go:389` at `35143f5`
+  and `internal/report/who.go:391` at `35143f5`), the direct-root note for a
+  module and for a package subject;
+- `is reachable but is not a direct root for %s.`
+  (`internal/report/impact.go:403` at `35143f5` and
+  `internal/report/impact.go:441` at `35143f5`), for an external module and
+  for a module that is not external;
+- `root of %s.` (`internal/report/impact.go:421` at `35143f5` and
+  `internal/report/impact.go:428` at `35143f5`), for a package whose module
+  is a direct root and for one whose module is not;
+- `is not a direct root of %s.` (`internal/report/impact.go:453` at
+  `35143f5`), for a subject in none of the sets checked.
+
+A search of every use of `Result.Target` in `internal/report` and
+`cmd/depmag`, and of every format string there that ends a sentence with a
+value, found no other. Two sentences of `who` name the target and go on after
+it, with a comma (`reachable module of %s,`, `internal/report/who.go:178` at
+`35143f5`) and with a colon (`is reachable from %s: %s.`,
+`internal/report/who.go:283` at `35143f5`); they are not in this defect.
+
+**Ruled, 2026-12-22.** The owner decided: in such a sentence, where the
+displayed target ends in ".", the whole displayed target is written in double
+quotes, as in `unreachable from "./...".` With several patterns the displayed
+target is the sorted, deduplicated string as rendered, and is quoted as one.
+A target not ending in "." is written as before. Suggested commands are
+unchanged: they carry the typed arguments in typed order. §6.3's and §6.4's
+examples, whose target is `./cmd/server`, stay true.
+
+**Repaired by the commit that adds this entry.** `targetBeforeStop`
+(`internal/report/scope.go`) writes the target for the nine sentences and for
+nothing else. Three lines of `whobaseline/10.text.stdout` and
+`11.text.stdout` carry the new form, and that directory's README says which.
+Documents and exit statuses do not change. ADR-0007's C6 and ADR-0008's S12
+say default screens keep their bytes, so the entry stays under *Open* until
+the owner's patch, which adds the exception to each record, moves it to
+*Fixed*.
+
+Pinned by `TestASentenceEndingWithTheTargetKeepsItsFullStopApart`
+(`cmd/depmag/targetstop_test.go`), which runs each sentence, the
+subject-not-found error in its three forms, for the targets `.`, `./...` and
+`./lib/... ./cmd/app ./lib/...`, displayed as `./cmd/app ./lib/...`, and for
+two whose displayed string does not end in ".", `./cmd/app` and
+`./cmd/app ./...`, displayed as `./... ./cmd/app`; and requires each suggested
+command to carry the typed arguments, unquoted. Also pinned by
+`TestImpactSuggestsTheTypedMultiPatternTarget`,
+`TestImpactRedirectsAReachableNonExternalModule`,
+`TestImpactRedirectKeepsItsOtherBranches` and cases 10 and 11 of
+`TestWhoDefaultOutputMatchesTheBaseline`. Measured on a copy of `35143f5`
+with these tests and the two recorded files put in: the 33 subtests of the
+first whose displayed target ends in "." fail and its 22 others pass; the
+second fails in its three subtests and the third in its three; the fourth
+fails in `unreachable module` alone; and of the baseline's, the text runs of
+cases 10 and 11 fail alone.
+
 ## Fixed
 
 ### D43 — A `GOFLAGS` entry that changes the graph and that §2.2 does not name is dropped without record (ten now refused; the rest still dropped)

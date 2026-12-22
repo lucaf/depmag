@@ -504,7 +504,7 @@ func TestImpactSuggestsTheTypedMultiPatternTarget(t *testing.T) {
 			if code != exitError {
 				t.Fatalf("exit %d, want %d: a subject that is not a direct root is an error\n%s", code, exitError, errb.String())
 			}
-			if want := "corp.example/t is reachable but is not a direct root for ./app/... ./tools/....\n"; !strings.Contains(errb.String(), want) {
+			if want := "corp.example/t is reachable but is not a direct root for \"./app/... ./tools/...\".\n"; !strings.Contains(errb.String(), want) {
 				t.Errorf("the redirect does not name the whole target; want %q in:\n%s", want, errb.String())
 			}
 			if len(cmds) != 1 {

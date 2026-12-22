@@ -37,7 +37,7 @@ Removal condition
   from the selected target.
 
 Direct root
-  corp.example/tdep is itself a direct root of ./....
+  corp.example/tdep is itself a direct root of "./...".
   To see which packages of the first-party code your target reaches on its own
   import it directly, run
 

@@ -117,7 +117,7 @@ func whoScreen(w io.Writer, p Producer, r *collect.Result, subject, kind string,
 	}
 
 	fmt.Fprintln(w, "\nRemoval condition")
-	removalCondition(w, o, strings.Join(r.Target, " "), rep.Paths)
+	removalCondition(w, o, targetBeforeStop(strings.Join(r.Target, " ")), rep.Paths)
 	directRootNote(w, r, o)
 
 	localBucket(w, r)
@@ -217,7 +217,7 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 		case model.SubjectModule:
 			what = "no module"
 		}
-		fmt.Fprintf(&b, "%s named %s is reachable from %s.\n", what, e.Subject, target)
+		fmt.Fprintf(&b, "%s named %s is reachable from %s.\n", what, e.Subject, targetBeforeStop(target))
 		if e.OtherKindMatches {
 			other := model.SubjectModule
 			if e.Kind == model.SubjectModule {
@@ -383,7 +383,7 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 	if !root {
 		return
 	}
-	target := strings.Join(r.Target, " ")
+	target := targetBeforeStop(strings.Join(r.Target, " "))
 	fmt.Fprintln(w, "\nDirect root")
 	if o.SubjectKind == model.SubjectModule {
 		fmt.Fprintf(w, "  %s is itself a direct root of %s.\n", m, target)

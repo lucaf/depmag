@@ -210,3 +210,15 @@ func declaredGo(v string) string {
 
 // short is a digest as a screen shows it: its first 16 characters.
 func short(digest string) string { return digest[:min(16, len(digest))] }
+
+// targetBeforeStop is the displayed target, Result.Target's entries joined by
+// spaces, as a sentence that ends with it writes it: in double quotes, whole,
+// where it ends in ".", so that its dots do not run into the sentence's full
+// stop (DEFECTS.md D71). Only a sentence whose full stop follows the target
+// directly uses it; a suggested command never does.
+func targetBeforeStop(target string) string {
+	if strings.HasSuffix(target, ".") {
+		return `"` + target + `"`
+	}
+	return target
+}

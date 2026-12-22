@@ -139,3 +139,23 @@ version put back as `{{GOVERSION}}`. Every other line of the file, the other
 the document's `not_third_party` answer is the same. The text hash that
 `original_context_check` records for this invocation describes the
 2,610-case comparison's output, as before, and not this file.
+
+## Cases 10 and 11, edited on the owner's decision of 2026-12-22 on D71
+
+`10.text.stdout` and `11.text.stdout` are no longer the captures throughout.
+Their target, `./...`, ends in ".", and on the owner's decision on DEFECTS.md
+D71 a sentence that ends with such a target writes it in double quotes, so
+that its dots do not run into the full stop. Three lines changed: line 47 of
+`10.text.stdout`, from `unreachable from ./....` to
+`unreachable from "./...".`, and line 50 of `10.text.stdout` and line 40 of
+`11.text.stdout`, from `is itself a direct root of ./....` to
+`is itself a direct root of "./...".`
+
+This too is the second case named under *Regenerating*: a decision that this
+baseline no longer describes, for those lines only. They are what a build of
+the commit that edits them prints. Every other line of the two files, the
+suggested commands among them, is as captured, and so are the other files and
+`cases.json`, except for case 14's lines, edited as the section above says.
+The JSON files do not change: no document holds these sentences. The text
+hashes that `original_context_check` records for these two invocations
+describe the 2,610-case comparison's output, as before, and not these files.
