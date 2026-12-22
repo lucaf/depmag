@@ -1,11 +1,18 @@
 # ADR-0014 — A warning for inherited `GOFLAGS` entries DepMag drops or overrides
 
-**Status:** Proposed
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
 **Date:** 2026-12-21
 
 This record proposes specification text and appended amendments to ADR-0006
 and ADR-0011. It applies none of them. Every line cited is at `730d938`
 (`730d9381986d1910233f97b605c540a4362877f0`).
+
+*Note added on acceptance, 2026-12-22.* The owner accepted this record as
+proposed at `31546cd3e469b87b71357be7c36ed4c16cb517df`. The commit that sets
+this status applies S1, S2, A1, A2, H1 and H2 and updates the specification
+citations S1 moves in the enforced records. The paragraph above, and "would"
+below, describe the record as proposed. The warning and W1 to W8 are not in
+that commit: they are the implementation candidate's.
 
 ## Decision question
 

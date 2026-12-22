@@ -1,7 +1,7 @@
 # ADR-0006 — Package loads disable profile-guided optimization
 
 **Status:** Accepted
-**Date:** 2026-10-28; **Amended:** 2026-12-20 — ten of D43's other entries are refused (the owner's rulings on DEFECTS.md D43; the last section below)
+**Date:** 2026-10-28; **Amended:** 2026-12-20 — ten of D43's other entries are refused (the owner's rulings on DEFECTS.md D43; the section "Amendment — ten of D43's other entries are refused"); **Amended:** 2026-12-22 — a run that exits 0 reports the override (ADR-0014; the section "Amended by ADR-0014")
 
 ## Decision question
 
@@ -230,3 +230,12 @@ decides for `-pgo` is unchanged: an admitted `-pgo` entry is still dropped
 and overridden, and beside one of the ten the run is refused for that
 entry. Every other entry outside the allowlist is still dropped, and its
 class stays open.
+
+## Amended by ADR-0014
+
+Decision 5 says that the override of an inherited `-pgo` "is not reported".
+That no longer holds for a run that exits 0: §2.2.1's warning names `-pgo`,
+at any value, and says that DepMag always loads packages with its own `-pgo=off`.
+The rest of the decision is unchanged: every package load passes
+`-pgo=off`, an admitted `-pgo` entry is dropped, no profile selection is
+recorded, and no document changes.

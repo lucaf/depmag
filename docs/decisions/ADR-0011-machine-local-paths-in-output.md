@@ -1,6 +1,6 @@
 # ADR-0011 — Which paths output may show, and how a target outside the analysis root is recorded
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012 and, on 2026-12-18, by ADR-0013
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012 and, on 2026-12-18, by ADR-0013; **Amended:** 2026-12-22 by ADR-0014 (the section "Amended by ADR-0014")
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
 Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
@@ -1478,3 +1478,12 @@ a refusal of a target; no pattern is refused merely for lying outside
 the analysis root. "No
 `std:` label ends in
 `...`" does not hold where `GOROOT` lies inside a workspace member.
+
+## Amended by ADR-0014
+
+D1 and N1 define an error message as anything DepMag writes to standard
+error. Read both as: what a run that exits 2 writes to standard error,
+which is all it prints. A run that exits 0 can also write §2.2.1's warning
+about inherited `GOFLAGS` entries there. That warning is neither a result
+nor an error message: it shows no entry's value, and it withholds a flag's
+name that §2.2.1 does not let it print. What a result and an error message may show is unchanged.
