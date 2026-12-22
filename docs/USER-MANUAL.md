@@ -15,7 +15,8 @@ each screen stay stable (see the [release notes](RELEASE-NOTES-v0.1.0.md)).
 > handles some entries itself. Any entry left over after its validation and
 > its defined handling is **dropped**, so a successful report can describe a
 > different build from the one your `GOFLAGS` would give. A
-> `depmag: warning:` line on standard error then names what was not applied;
+> `depmag: warning:` line on standard error then names what was not applied, or
+> counts a flag whose name it does not print;
 > `v0.1.0` itself drops it without notice. Ten entries are refused outright.
 > See [Limitations](#limitations).
 
@@ -590,7 +591,10 @@ root keeps it", which can be false.
 
 ## Machine-readable output: `--json`
 
-With `--json`, a run that exits 0 writes one JSON document and nothing else.
+With `--json`, a run that exits 0 writes one JSON document to standard output
+and nothing else there. It can also write one
+[warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries)
+to standard error, so read the two streams separately.
 A run that exits 2 writes no document (§8.4). The document has one envelope
 and one payload, named after the command:
 

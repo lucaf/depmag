@@ -6157,7 +6157,7 @@ where an inherited `-pgo=<file>` takes effect in the test load), `pgodup`
 - Transport, from the Go command's side, by a logging `go` that records each
   invocation's argument vector and environment losslessly: every package
   load of every route carries exactly one pgo argument, `-pgo=off`, before
-  its patterns, and a GOFLAGS of DepMag's with no pgo entry, under seven
+  its patterns, and a GOFLAGS of DepMag's with no pgo entry, under eight
   inherited settings (`TestEveryPackageLoadRunsWithPgoOff`).
 - Precedence: an inherited `-pgo=auto`, `-pgo=<file>`, or `-pgo=<file>` in a
   go env file changes no document (`TestAnInheritedPgoChangesNoDocument`).

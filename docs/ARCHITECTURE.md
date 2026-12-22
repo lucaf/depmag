@@ -1,7 +1,9 @@
 # DepMag architecture
 
-How the code of DepMag v0.1.0 is laid out, and how one analysis moves through
-it. **This document is not normative.** It names packages and files so you can
+How the code of DepMag is laid out, and how one analysis moves through it. It
+follows the current code: `v0.1.0` has neither the `GOFLAGS` warning described
+below nor its two files, `cmd/depmag/goflags.go` and
+`internal/buildctx/unapplied.go`. **This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section
 that states it. Where the code and this document disagree, read the code;
@@ -168,8 +170,9 @@ prints it on standard error and exits 2 with nothing on standard output
 `who` subject, are such errors too (§6.3, §6.4).
 
 A run that exits 0 writes to standard error only the warning of §2.2.1, one
-line naming the inherited `GOFLAGS` entries DepMag dropped or overrode, and
-nothing where there are none (ADR-0014). `cmd/depmag` writes it after the
+line naming the inherited `GOFLAGS` entries DepMag dropped or overrode, or
+counting those whose names it may not print, and nothing where there are none
+(ADR-0014). `cmd/depmag` writes it after the
 renderer has succeeded, from `Result.UnappliedGoflags`; no screen or document
 carries it.
 
@@ -218,7 +221,7 @@ flowchart TB
 | Topic | Specification | Main code |
 |---|---|---|
 | Targets and anchoring | §2.1, §4.3.1 | `collect/target.go` |
-| Build context and `GOFLAGS` | §2.2, §2.2.1, §2.2.2 | `buildctx/buildctx.go`, `collect/collect.go` |
+| Build context and `GOFLAGS` | §2.2, §2.2.1, §2.2.2 | `buildctx/buildctx.go`, `buildctx/unapplied.go`, `collect/collect.go`, `cmd/depmag/goflags.go` |
 | Ownership classes and configuration | §2.3, §4 | `ownership/config.go`, `ownership/classify.go` |
 | First-party closure, roots, entry edges | §2.4 to §2.6 | `reach/reach.go` |
 | Sets, partition, impact | §3 | `reach/owners.go`, `reach/impact.go` |
