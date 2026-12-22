@@ -805,10 +805,11 @@ actionable items at the end of it, relayed.
   carries a backlog. Source check, 2026-12-21: `enforced` in
   `internal/docs/citations_test.go` lists five files at `dfd94df`. Carried
   with it, by the owner's decision of 2026-12-21: ADR-0007's unpinned
-  citations of `README.md:8` (at its lines 1062 and 1080) named the line its
-  implementation changed at `2111d8d`; the README's status lines added in
-  the candidate rel3 moved that text to line 12. Measured by rel3's code
-  re-review; ADR-0007 is Accepted and not edited.
+  citations of the README's line on "`who` accepts `--module`"
+  (`README.md:8` at `2111d8d`), at its lines 1062 and 1080, named the line its
+  implementation changed; the README's status lines added in the candidate
+  rel3 moved "`who` accepts `--module`" (`README.md:12` at `996b44b`) to line
+  12. Measured by rel3's code re-review; ADR-0007 is Accepted and not edited.
 - **A specification sentence for D53.** *Authority presentation.* The
   refusal of a workspace analysis that needs a write to the workspace's
   checksum file (`DEFECTS.md` D53) has no sentence in the specification.
@@ -825,8 +826,10 @@ actionable items at the end of it, relayed.
   final review, N3:* it said "a `GOFLAGS` value". rel3's semantic re-review
   did not examine whether this fits §9.4's sentence that a value such as a build
   tag "is shown with its bytes unchanged".
-- **No vendor-guard tests for symbolic links and letter case.** *Relayed*,
-  as above. §2.2.1 says the vendor guard compares entries "links not
+- **No vendor-guard tests for symbolic links and letter case.** *Test
+  hardening.* *Relayed*, as above. *Noted 2026-12-22:* it came from rel3's
+  reviews, not from those of rel1 or rel2, and stands here because the owner
+  added it to this list. §2.2.1 says the vendor guard compares entries "links not
   resolved and letter case kept". rel3's code and fixture reviews measured
   that a mutant resolving links and a mutant folding case each pass every
   test in `internal/collect`; `DEFECTS.md` D44 records a by-hand measurement
@@ -888,19 +891,21 @@ not repeated.
 
 *rel3's final review.* The fresh review of rel3's final edits at
 `996b44bc11fe0342c83153e4d2399087efc1056b`, relayed from rel3's final
-report; all its items non-blocking, none repaired before the release. N1 to
+report; N1 to N6 non-blocking, none repaired before the release. N1 to
 N3 are applied in this file on 2026-12-21, in the rel1 and rel2 section and
 in this section's source paragraph. N4 to N6 are relayed summaries, each a
 **follow-up**, not repaired:
 
-- *N4.* Item kinds outside this file's list.
-- *N5.* The `README.md:8` note, under D21's citation backlog
-  above, lacks its "at `<commit>`" pins.
-- *N6.* A shortened quotation of the manual.
+- *N4.* *Record.* Item kinds outside this file's list.
+- *N5.* *Citation.* The note on the README's line 8, under D21's citation
+  backlog above, lacks its "at `<commit>`" pins. *2026-12-22:* pinned there.
+- *N6.* *Record.* A shortened quotation of the manual.
 
 From the same review, outside N1 to N6, and kept apart from the observed
 build-tag substitution above:
 
-- *Inference, unmeasured.* Entries DepMag passes through to the Go command
-  may reach it with U+FFFD in place of a byte that is not valid UTF-8, as a
-  build tag is recorded. Not measured. A **follow-up**, not repaired.
+- *Record.* An inference, unmeasured: entries DepMag passes through to the Go
+  command may reach it with U+FFFD in place of a byte that is not valid UTF-8,
+  as a build tag is recorded. A **follow-up**, not repaired. Whether the
+  review called it non-blocking was not recorded. *Corrected 2026-12-22:* this
+  section's opening extended "non-blocking" to it.

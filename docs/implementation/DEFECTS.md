@@ -1267,6 +1267,17 @@ enforced set. It is not applied, and this entry stays open.
 - The task that implements the promotion establishes the remaining
   requirements and performs the final validation.
 
+**The backlog, counted 2026-12-22.** On the tree of the commit that adds this
+paragraph, the report-only files carry 706 citation problems in 20 files:
+400 in 8 ADRs, 176 in `PILOT-REGISTRATION.md`, 66 in
+`MILESTONE-0011.md`, and 64 in the other 10. By kind they are
+189 of the specification, 317 of code, 172 of records and 28 the scanner
+could not read. The figure is the sum of the "problems" the check prints for
+each file (`go test -count=1 -v -run TestSpecificationCitationsAreTrue
+./internal/docs/`). An earlier count of 171, relayed, is an old snapshot whose
+method was not recorded, so the two are not compared. The backlog is not part
+of the release gate of `v0.2.0`, by the owner's brief of 2026-12-22.
+
 ### D27 — A configuration read error prints an absolute path, and an overlay outside the root prints a blank one
 
 Two paths, filed as one entry on the owner's ruling. Both found by the code
@@ -3232,6 +3243,69 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+### D72 — With `-changed` in `GOFLAGS`, DepMag says it is not inside a Go module
+
+Filed on the owner's brief of 2026-12-22, and not repaired. Measured at
+`4474b0e` on go1.27.1, darwin/arm64, in
+`internal/collect/testdata/twotargets`, with `GOENV=off` and `GOWORK=off`:
+
+| `GOFLAGS` | `depmag surface ./cmd/alpha` |
+|---|---|
+| empty | exit 0, the screen |
+| `-changed`, `--changed` or `-changed=true` | exit 2, nothing on standard output, and `depmag: not inside a Go module or workspace` |
+| `-changed=false` | exit 0, the same screen, and §2.2.1's warning naming `-changed` |
+
+Under `-changed`, `surface --json`, `impact` and `who` end the same way.
+`surface` does on go1.26.3 and go1.26.8 too, and so does a binary built from
+the tag `v0.1.0`.
+
+The message is false: the run is inside a module. DepMag's first Go command is
+`go env -json`, which inherits `GOFLAGS` (`Env`, `internal/gotool/gotool.go`).
+`-changed` is a flag of `go env`: by `go help env` it "prints only those
+settings whose effective value differs from the default value". Measured there
+under `GOFLAGS=-changed`, `go env -json` exits 0 and its object holds neither
+`GOMOD` nor `GOWORK`. DepMag reads the missing `GOMOD` as no module
+(`analysisRoot`, `internal/collect/collect.go`). The run ends before
+`GOFLAGS` is validated and before the warning could be written, so nothing
+names the entry.
+
+ADR-0014's *Implementation notes* record that `-C=/tmp` and `-u` make that
+first command itself fail. This entry is a different case: the command
+succeeds and prints too little.
+
+**Severity:** no wrong result, since the run stops with exit 2. The user is
+told the wrong cause. Removing `-changed` from `GOFLAGS` avoids it.
+
+### D73 — A screen or a warning that cannot be written is lost, and the run exits 0
+
+Filed on the owner's brief of 2026-12-22, and not repaired. Measured at
+`4474b0e` on go1.27.1, darwin/arm64, in
+`internal/collect/testdata/testmodes`, with `GOENV=off` and `GOWORK=off`. A
+descriptor opened for reading only refuses every write:
+
+| Command, with `./app` as the target | Exit | What is lost |
+|---|---|---|
+| `surface`, `impact` or `who --module` of `corp.example/aaa`, with `1</dev/null` | 0 | the whole screen; standard error is empty |
+| the same three with `--json` and `1</dev/null` | 2 | the document, and `depmag: write /dev/stdout: bad file descriptor` says so |
+| the same three, as text and with `--json`, under `GOFLAGS=-test`, with `2</dev/null` | 0 | the warning about `-test`; standard output is that of an empty `GOFLAGS` |
+
+- **The screen.** ADR-0014 recorded the first row at `730d938`: "a text screen
+  whose standard output refuses the write exits 0"
+  (`docs/decisions/ADR-0014-unapplied-goflags-warning.md:#`). The screens are
+  written with `fmt.Fprintf` and its relatives, whose errors
+  `internal/report` does not read, so `cmd/depmag` is told of no failure. A
+  binary built from the tag `v0.1.0` gives the first two rows' exits.
+- **The warning.** `cmd/depmag/main.go` writes §2.2.1's warning with
+  `fmt.Fprintln` and does not read its error. `v0.1.0` has no such warning.
+
+A pipe whose reader has gone is not this defect: a run that writes to one,
+as text or with `--json`, was ended by SIGPIPE, measured on `surface`.
+
+**Severity:** a script that reads only the exit status takes a lost screen for
+a completed one, or misses that an entry was not applied. A run with `--json`
+reports a lost document. What a run should do when it cannot write its
+warning is not decided here.
+
 ## Fixed
 
 ### D71 — A sentence that ends with a target ending in "." runs the target's dots into its full stop
@@ -3311,7 +3385,10 @@ subject-not-found error in its three forms, for the targets `.`, `./...`,
 ".", `./cmd/app` and `./cmd/app ./...`, displayed as `./... ./cmd/app`;
 requires each suggested command to carry the typed arguments, unquoted; and
 requires the sentence that goes on with a comma to write each of the six
-without quotes. Also pinned by
+without quotes. *Added 2026-12-22, later:* two more targets,
+`./cmd/app ./lib/...`, displayed the same way, and `./... ./cmd/app`, also
+displayed as typed, because a build that decided the quoting from the first
+typed pattern passed the six. The measurement below is of the six. Also pinned by
 `TestImpactSuggestsTheTypedMultiPatternTarget`,
 `TestImpactRedirectsAReachableNonExternalModule`,
 `TestImpactRedirectKeepsItsOtherBranches` and cases 10 and 11 of

@@ -87,9 +87,11 @@ const versionPlaceholder = "{{GOVERSION}}"
 // os.Stderr would pass. TestDirectChildOutputReachesItsAssertion checks that
 // such a line is rejected here.
 //
-// The context flags are heuristicCuesContext's. GOFLAGS, GOOS, GOARCH and
-// CGO_ENABLED are removed from the child's environment, as the who baseline
-// clears them. The invoked toolchain's version, which no flag sets, is stored
+// The context flags are heuristicCuesContext's. The test first sets the six
+// variables the who baseline sets (inheritNoGoflags): GOENV to off, and GOWORK,
+// GOFLAGS, GOOS, GOARCH and CGO_ENABLED to empty, and requires the effective
+// GOFLAGS to be empty. The last four are then removed from the child's
+// environment, which keeps the first two. The invoked toolchain's version, which no flag sets, is stored
 // as a placeholder and put back from `go env GOVERSION` under
 // GOTOOLCHAIN=local, the setting every collection runs the Go command under,
 // so the version is compared in place. The recordings predate ADR-0010's
@@ -239,9 +241,10 @@ func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
 	}
 }
 
-// heuristicCuesEnviron is this process's environment without the four
-// variables the who baseline clears. A child given it takes its context from
-// its flags and from the Go command's defaults.
+// heuristicCuesEnviron is this process's environment without GOFLAGS, GOOS,
+// GOARCH and CGO_ENABLED. GOENV and GOWORK stay as the caller set them. A
+// child given it takes its context from its flags and from the Go command's
+// defaults.
 func heuristicCuesEnviron() []string {
 	var env []string
 	for _, kv := range os.Environ() {

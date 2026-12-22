@@ -60,6 +60,10 @@ information named the module version `v0.1.0`, and its screens said
 `produced by DepMag v0.1.0`. No other platform was checked. The evidence is in
 [RELEASE-VERIFICATION-v0.1.0.md](implementation/RELEASE-VERIFICATION-v0.1.0.md).
 
+*Second note of 2026-12-22.* "Unmeasured" above is what ADR-0010 said before
+the tag existed. The check of 2026-12-21 had already read the module version
+`v0.1.0` in the build information of the binary it installed.
+
 ## Supported hosts
 
 DepMag requires a POSIX host: macOS, Linux, or Windows under WSL. Native
@@ -69,6 +73,15 @@ What has been run: continuous integration on Ubuntu with Go 1.26.3, 1.26.8 and
 1.27.1, and development measurements on macOS (darwin/arm64). There is no
 continuous integration on macOS, WSL has not been tested, and no binary built
 by one Go version and run against another has been tested.
+
+*Note of 2026-12-22.* The list above leaves out this release's own
+verification, all on go1.27.1. Before the tag, stage A built the release
+commit from a checkout and ran the first-use example, online and offline, on
+linux/arm64 in a container and on darwin/arm64. After it, stage C did the same
+from the published tag on linux/arm64. The evidence and its gaps are in
+[RELEASE-VERIFICATION-v0.1.0.md](implementation/RELEASE-VERIFICATION-v0.1.0.md).
+WSL is mentioned twice in this section, here above and below, for one fact: it
+was not tested, because no WSL environment was available.
 
 WSL was not verified for v0.1.0. Whether a repository under the Windows
 drive mount (`/mnt/c`) is supported is an open question,

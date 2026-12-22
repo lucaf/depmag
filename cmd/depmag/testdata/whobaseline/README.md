@@ -24,8 +24,8 @@ and run, from a copy of `internal/collect/testdata` at
 - **Build context.** Every invocation carries `--goos=linux --goarch=amd64
   --cgo=0`, the controls `printed_test.go`'s `goos=linux` and `cgo=0`
   contexts already use, so the context fields do not follow the host. No C
-  compiler is needed. The test clears `GOFLAGS`, `GOOS`, `GOARCH` and
-  `CGO_ENABLED`.
+  compiler is needed. The test empties `GOFLAGS`, `GOOS`, `GOARCH`, `GOWORK`
+  and `CGO_ENABLED`, sets `GOENV=off`, and requires an empty `go env GOFLAGS`.
 - **Invoked toolchain version.** §11 requires it in every result. No flag
   sets it, so the one occurrence in each non-empty stdout - the text scope
   line's `analysed with` value and the document's

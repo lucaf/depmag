@@ -105,7 +105,8 @@ guarantee.
 *Inspected.* Internal preservation is a separate commitment, and this policy
 leaves it as it is. ADR-0007's condition D requires "an executable comparison
 that detects an unintended change to default output". It is implemented as
-`TestWhoDefaultOutputMatchesTheBaseline` (`cmd/depmag/whobaseline_test.go:33`).
+`TestWhoDefaultOutputMatchesTheBaseline`
+(`cmd/depmag/whobaseline_test.go:33` at `1fda486`).
 That test compares exit status, stdout and stderr byte for byte, in text and
 in JSON, for condition D's original cases and for two cases ADR-0008's AC7
 added: default output for a complete sole owner with several paths. The
@@ -239,7 +240,7 @@ release; the owner decides. Under
 `--tests=include` and `only`, the layout fails closed: exit 2, no result.
 The entry relays reviews that measured `go test` failing on that layout
 with an import cycle. The defect is the false claim that it is "not a
-user error" (`internal/collect/reported.go:198`). A correction is not
+user error" (`internal/collect/reported.go:198` at `1fda486`). A correction is not
 necessarily a message change. If the guard is relaxed so that the layout
 succeeds, that changes behaviour. Before implementation, the work would
 need to settle:
@@ -1064,7 +1065,7 @@ is unchanged.
 | 2 | V | "Release-identifier check" | Pending; not authorized. Precedes the identifier's confirmation and the final release-preparation commit. *2026-12-21:* done, relayed from the owner, its raw output not available: on 2026-12-19 GitHub showed no `v0.1.0` tag, and the Go module proxy and the checksum database both returned 404 for `github.com/lucaf/depmag@v0.1.0`. |
 | 3 | P | "Producer provenance, not embedded" | Superseded by decision 2: producer identification is required for `v0.1.0`, informational and outside result identity. Workstream 4 is done, *inspected* at `863321f`. The ADR: ADR-0010, accepted in the owner's `e025f2f`. The §8.4 amendment: `e025f2f`, which adds `producer` to §8.4's envelope and §7.6's screen line, "Every result also reports its producer (§8.4), in both formats" (`spec/depmag_spec.md:1826` at `863321f`). The untagged representation: `e025f2f`'s mapping, the stamped version verbatim, "`(devel)` included" (`spec/depmag_spec.md:2235` at `863321f`), with what each local build route stamps measured in ADR-0010 on a macOS host only. The field: `ad60d94` (`internal/report/producer.go`, `cmd/depmag/producer.go`), its tests repaired in `72d0c95`, `faa89cb`, `677d683`, `7f07075` and `25235af`. The reconciliation: `e025f2f` amends ADR-0007's C6 and annotates ADR-0008's S10, S12, AC3 and AC7; `ad60d94` inserts the producer into condition D's expectations before comparing, and the whobaseline captures keep their bytes, only their README changing since `4e0b476`. Moved to row 13: the release notes will not state that outputs do not name their producer; they say what ADR-0010 asks of them, "**The release notes,** later: what `producer` reports, with the limit" (`docs/decisions/ADR-0010-producer-identification.md:2677` at `863321f`), a replaced build's missing version, `go run`'s `(devel)` and the `GOPROXY=off` pseudo-version among it; and the provenance the evidence column asks them to list, whose treatment *Unresolved questions* keeps open. Moved to row 16: stage A's recording of producer provenance. |
 | 4 | P | "Terminal output carries no public guarantee" | Superseded by decision 3's narrower policy: §6.1's exit-code semantics preserved, each screen's documented meaning stable, exact bytes not publicly promised, internal regression checks in force. |
-| 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Its condition "within the tested evidence" is superseded. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. |
+| 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Its condition "within the tested evidence" is superseded. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. *2026-12-22:* for `v0.1.0` it verified Linux and macOS; it was not run on WSL (row 16). |
 | 6 | I | "D51 and D62: a shared cause or not" | Completed: investigation delivered, one cause. |
 | 7 | F or D | "D51 and D62 correction" | Completed: the bounded D51/D62/D65 correction is accepted on `main` and is this release's correction work (decision 8). The residual §9.2 interpretation, the three pattern classifications and the conflict-recovery proposal stay open, outside this row. |
 | 8 | D | "D61" | Superseded as a deferral by decision 7a: investigate, decide, implement (workstream 5). All three are done, *inspected* at `863321f`. Investigated: D61's reproductions in `DEFECTS.md`, `9722dd5` to `d04c0c0`, each changing only that file. Decided: the owner's ruling of 2026-11-24, relayed and recorded under D61 by `e976653`: keep the refusal, implementation-only, with a message that calls the layout neither a user error nor an internal invariant. Implemented: `e976653` replaces the guard's "internal invariant violated (not a user error)" with a message saying that this "is a layout DepMag's reporting cannot represent" (`internal/collect/reported.go:200` at `863321f`), in `reportingView`, and adds `cmd/depmag/sharedpath_test.go`'s four refusal tests and one control; `783a4c5` repairs how a test writes `xtmainq`'s vendored package, and `7129a06` corrects the comment that explains it. Those tests were run on go1.27.1, darwin/arm64, only, as D61 records. No part of this row remains. The ruling accepts that layouts the Go command builds and tests stay refused under `include` and `only`, among them `xtbuild`, `xtws`, `xtmainq` and `xtmainws`, and leaves re-keying for a later ADR; whether row 13's known limitations list those layouts is not decided here. D61 is under *Fixed* in `DEFECTS.md`, moved there on the owner's decision of 2026-11-30. |
@@ -1073,13 +1074,13 @@ is unchanged.
 | 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Required before the tag: workstream 1, now done, *inspected* at `863321f`. ADR-0009 was accepted in the owner's `a82519f`, which also removed §4.6's scaffolding bullet, replaced §4.5 whole, heading included, removed "scaffolding" from §13.1 step 4a, restated principle 9 as "Only the target-owning module, a version resolution, or an explicit user assertion may decide an ownership class." (`spec/depmag_spec.md:3481–3482` at `863321f`), and added ADR-0003's historical note. `spec/depmag_spec.md` contains no "scaffold". The implementation needs no change, by ADR-0009's audit, which read the code at `7b933f7`: "No production change follows, and none is proposed." (`docs/decisions/ADR-0009-no-heuristic-suggestion.md:411` at `863321f`). No part of this row remains. |
 | 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, accepted in the owner's `e6cc524`: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. ADR-0012, accepted in the owner's `1ba25f7`, labels a `...` pattern into an outside workspace member's vendor directory in vendor mode, and refuses one where a vendor directory it lies in holds another member's root. Done, *inspected* at `863321f` (A). The code: `2e92658` and `65db023` for ADR-0011, `d11baf9` and `d710554` for ADR-0012. The fixture test: `TestOutsideTargetsAndTypedPathsFixture` (`cmd/depmag/outsidetarget_test.go:41` at `863321f`), runs 1 to 24 and ADR-0012's cases `vendor01` to `vendor56`. Some subtests skip on a stated host condition: run07, run09, vendor23 and run 13's end-to-end half, which D1 records as skipped "as in every governed session". The registration: `2e92658` registers the three §11 rows ADR-0011's acceptance put on the gap list, and `1ba25f7` registers ADR-0012's two new rows, leaving the gap list empty and `gapBudget = 0` (`internal/docs/matrix_test.go:630` at `863321f`). D1 is under *Fixed* in `DEFECTS.md`. No part of this row remains. |
 | 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. *2026-12-21:* written, `docs/RELEASE-NOTES-v0.1.0.md`, on the owner's decisions of 2026-12-19 to 2026-12-21: what DepMag does; known limitations, led by those that can change results, undermine comparisons or stop a valid Go workflow, with `DEFECTS.md` for the rest; the 0.x policy of decision 1's dated note; what `producer` reports and its limit, as ADR-0010 asks; the provenance to keep, as *Unresolved questions* now records; the instruction to compare the recorded toolchain; D36's limit; and that no requirement is excluded under B, by the owner. Not yet reviewed in a tagged tree. |
-| 14 | F | "README install and first-use section" | Still required. *2026-12-21:* written in `README.md`, route C by the owner's decision: clone and build at the tag, Go 1.26.3 or later from `go.mod`'s `go` directive, and `go install` shown as optional and marked unverified until stage C runs it; a first-use example run with the built binary outside the checkout, offline, from an empty module cache. Stage A has not run it. *2026-12-21:* stage A ran the first-use example on Linux and macOS, and stage C on Linux from the published tag, each with both runs exit 0, offline as well, relayed; `RELEASE-VERIFICATION-v0.1.0.md`. `go install` was checked to install and launch only. *2026-12-22:* its binary has since run the first-use example, online and offline, relayed; see *Note of 2026-12-22*. |
-| 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. *2026-12-21:* written in `README.md` with the confirmed identifier `v0.1.0`. |
+| 14 | F | "README install and first-use section" | Still required. *2026-12-21, before publication:* written in `README.md`, route C by the owner's decision: clone and build at the tag, Go 1.26.3 or later from `go.mod`'s `go` directive, and `go install` shown as optional and marked unverified until stage C runs it; a first-use example run with the built binary outside the checkout, offline, from an empty module cache. Stage A has not run it. *2026-12-21, after publication:* stage A ran the first-use example on Linux and macOS, and stage C on Linux from the published tag, each with both runs exit 0, offline as well, relayed; `RELEASE-VERIFICATION-v0.1.0.md`. `go install` was checked to install and launch only. *2026-12-22:* its binary has since run the first-use example, online and offline, relayed; see *Note of 2026-12-22*. |
+| 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. *2026-12-21:* written in `README.md` with the confirmed identifier `v0.1.0`. *2026-12-22:* so the label the table above quotes as the current state, "Status: early implementation.", has been replaced. |
 | 16 | V | "Prepublication verification (stage A)" | Still required, on the exact final release-preparation SHA, for each selected platform, disclosing remaining gaps. Not authorized. *2026-12-21:* done on `996b44b`, relayed, for Linux and macOS; `RELEASE-VERIFICATION-v0.1.0.md` holds the evidence and its gaps. WSL was not verified: the owner decided on 2026-12-21 to publish `v0.1.0` without it, no WSL environment being available, and may run it later. |
-| 17 | V | "Final-tip verification" | Still required. Current CI does not verify future release commits. *2026-12-21:* done at `996b44b`. `make check`: the acceptance gate ran it unpiped (`ai-governance/scripts/accept.sh:251–252` at `996b44b`) in a fresh detached worktree of `996b44b` with full history, a worktree of this repository and not a separate clone, and accepted the candidate rel3 at that SHA, which it does only if `make check` passes. CI: green at `996b44b` on Go 1.26.3, 1.26.8 and 1.27.1, reported by the owner, relayed. No raw output kept. |
+| 17 | V | "Final-tip verification" | Still required. Current CI does not verify future release commits. *2026-12-21:* done at `996b44b`. `make check`: the acceptance gate ran it unpiped, as `make -C "$VERIFY_WT" check` (`ai-governance/scripts/accept.sh:251–252` at `996b44b`), in a fresh detached worktree of `996b44b` with full history, a worktree of this repository and not a separate clone, and accepted the candidate rel3 at that SHA, which it does only if `make check` passes. CI: green at `996b44b` on Go 1.26.3, 1.26.8 and 1.27.1, reported by the owner, relayed. No raw output kept. *2026-12-22:* that the gate ran and accepted `996b44b` is relayed too; only what the script does was read here. "Current CI does not verify future release commits" was true when written and held until CI ran at `996b44b`. |
 | 18 | P | "Tag and publication (stage B)" | Pending; a separate owner authorization, not granted. *2026-12-21:* done. The tag `v0.1.0` was published with the owner's authorization; stage C checked out the published tag at `996b44b`, relayed; `RELEASE-VERIFICATION-v0.1.0.md`. |
 | 19 | V | "Postpublication verification (stage C)" | Pending; after publication; not authorized. *2026-12-21:* done, relayed, on Linux, from the published tag; `RELEASE-VERIFICATION-v0.1.0.md`, with the `go install` check's limit. *2026-12-22:* a follow-up check went further; see *Note of 2026-12-22*. |
-| 20 | O | "Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker" | Split. Embedded producer identification: superseded, now required (row 3, workstream 4). The rest stay optional and are not release gates: a version command, a verified `go install` path, prebuilt binaries, release automation, macOS CI and the default-selected-path marker. A version command is not required by decision 2. |
+| 20 | O | "Embedded producer identification or a version command; a verified `go install` path; prebuilt binaries; release automation; macOS CI; the default-selected-path marker" | Split. Embedded producer identification: superseded, now required (row 3, workstream 4). The rest stay optional and are not release gates: a version command, a verified `go install` path, prebuilt binaries, release automation, macOS CI and the default-selected-path marker. A version command is not required by decision 2. *2026-12-22:* that the rest stay optional is the reading of the candidate that wrote this row, not an owner decision. For `v0.2.0` the owner's brief of 2026-12-22 keeps `go install` optional. |
 
 Rows 3 and 8 to 12, and the sentences elsewhere in this record that stated
 their status, were updated on 2026-11-30 after a check against `main` at
@@ -1125,7 +1126,9 @@ the table; the others are here, so that no line above them moves.
 Added on the owner's decisions of 2026-12-21, after `v0.1.0` was
 published. The text they annotate is kept as written; rows 14 and 16 to 19
 carry their notes in the table. The evidence is in
-`RELEASE-VERIFICATION-v0.1.0.md`, relayed.
+`RELEASE-VERIFICATION-v0.1.0.md`, relayed. *Corrected 2026-12-22:* except row
+17's, the gate run and CI, which that record does not hold; row 17 says what
+is known of it.
 
 - **Authorizations not granted.** Each future authorization under
   *Installation and first-use verification* was since granted by the owner
@@ -1136,12 +1139,15 @@ carry their notes in the table. The evidence is in
 - **Verification gaps, *Installation*.** "No clean-environment
   verification (stage A) is recorded on any platform" no longer holds:
   stage A is recorded for Linux, on linux/arm64 in a container, and for
-  macOS, on darwin/arm64. *WSL* stays as written: not verified, by the
-  owner's decision of 2026-12-21, and O9 open.
+  macOS, on darwin/arm64. *WSL* stays as written: not verified, because no
+  WSL environment was available, and O9 open. The owner's decision of
+  2026-12-21 was to publish without it.
 - **`go install`.** Checked on 2026-12-21 to install and launch on
   linux/arm64 only. That is not the separate verification plan *Proposal:
-  distribution method* asks before the route is advertised as supported,
-  and row 20's "a verified `go install` path" stays optional.
+  distribution method* asks before the route is advertised as supported.
+  That row 20's "a verified `go install` path" stays optional was the
+  recording candidate's reading, not an owner decision; row 20 has the
+  owner's later one.
 
 ## Note of 2026-12-22
 
@@ -1154,3 +1160,25 @@ The text it annotates is kept as written; rows 14 and 19 point here.
   approved verification plan for the route, which *Proposal: distribution
   method* asks for before it is advertised as supported, so the README still
   calls it optional. Row 20 is unchanged.
+
+## Notes of 2026-12-22, for the release v0.2.0
+
+The text they annotate is kept as written. Rows 5, 14, 15, 17 and 20 carry
+their notes in the table.
+
+- **Lines that no longer hold.** Each was true when written:
+  - under *Installation and first-use verification*, "no clean-environment
+    verification is recorded", and under *Verification gaps*, "No
+    clean-environment verification (stage A) is recorded on any platform":
+    stage A has since been recorded for Linux and macOS;
+  - under *Verification gaps*, "Current CI does not verify future release
+    commits": CI has since run on `v0.1.0`'s commit (row 17).
+- **The identifier `v0.2.0`.** The owner decided that the next release is
+  `v0.2.0`. *Relayed*, from the owner's brief: on 2026-12-22 the owner checked
+  the tags the canonical repository advertises, only `v0.1.0`, and the public
+  Go proxy's version list for `github.com/lucaf/depmag`, only `v0.1.0`; found
+  no `v0.2.0` entry; and confirmed `v0.2.0` on that evidence. The checksum
+  database, which *Proposal: the release-identifier check* also names, was
+  not queried.
+- **`go install` for `v0.2.0`** stays optional, by the same brief. What was
+  observed of the route is for `v0.1.0` only.

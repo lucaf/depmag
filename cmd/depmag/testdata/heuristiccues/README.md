@@ -48,8 +48,10 @@ with each row as written above, printed the same bytes.
 - **Build context.** Every invocation carries `--goos=linux --goarch=amd64
   --cgo=0`, the who baseline's controls (`../whobaseline/README.md`), so the
   context fields do not follow the host. The program ran on darwin/arm64 and
-  analysed for linux/amd64. No C compiler is needed. The test removes
-  `GOFLAGS`, `GOOS`, `GOARCH` and `CGO_ENABLED` from the child's environment.
+  analysed for linux/amd64. No C compiler is needed. The test sets `GOENV` to
+  `off` and `GOWORK` to empty, removes `GOFLAGS`, `GOOS`, `GOARCH` and
+  `CGO_ENABLED` from the child's environment, and fails unless the effective
+  `GOFLAGS` is empty.
 - **Invoked toolchain version.** No flag sets it, so the one occurrence in
   each stdout, the text scope line's `analysed with` value or the document's
   `effective_context.toolchain`, is stored as `{{GOVERSION}}`. The test puts
