@@ -2716,3 +2716,26 @@ lines of two files were edited: lines 47 and 50 of
 dated section, which is now the provenance of those lines; the note above
 gives the provenance of the lines it names, and the capture remains the
 provenance of every other line. The declared insertion is unchanged.
+
+## Note — `go install` under the default `GOPROXY`, observed on 2026-12-22
+
+Added by the commit that applies the owner's patch for the release `v0.2.0`.
+This record calls the route `go install …@v0.1.0` from the public module proxy
+unmeasured: in the route table of the *Offline build audit*, in the paragraph
+on the owned proxy that ends "stays unmeasured", in *Unmeasured routes*, and in
+the last row of P-B's table. That was so when it was accepted. `v0.1.0` has since
+been installed under the default `GOPROXY`. What was observed on 2026-12-22 is
+relayed here, as `docs/implementation/RELEASE-VERIFICATION-v0.1.0.md`,
+*Follow-up, 2026-12-22*, records it:
+
+- `go install github.com/lucaf/depmag/cmd/depmag@v0.1.0`, on linux/arm64 with
+  go1.27.1, under the default `GOPROXY`: install exit 0;
+- `go version -m` of the installed binary: `github.com/lucaf/depmag v0.1.0`,
+  with the module hash `h1:+SlTx7MXas51PQedcEpGbs8turnzzs7RXI+f1vdjnJU=`;
+- the screens say "produced by DepMag v0.1.0".
+
+The record does not give the value of `GOPROXY`, or say whether the proxy or
+the `direct` fallback served the module. It does not cover any other platform,
+or the missing-dependency case with the installed binary. It does not cover
+`go run …@v0.1.0` from the public proxy either, which stays unmeasured. No
+decision of this record changes.

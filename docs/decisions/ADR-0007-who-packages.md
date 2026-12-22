@@ -1260,3 +1260,18 @@ and 50 of `10.text.stdout` and line 40 of `11.text.stdout`. They were edited
 on this decision, as `cmd/depmag/testdata/whobaseline/README.md` records. So
 the statement above that every expected file other than case 14's is as
 captured no longer holds of these two; it holds of the rest.
+
+## Note — C6 and condition D's comparison since ADR-0011
+
+Added by the commit that applies the owner's patch for the release `v0.2.0`.
+C6 excepts the producer identification from "byte-identical to `3c0f22a`'s",
+and the two exceptions above add the `local` wording and a target ending in
+".". Since ADR-0011 every document also carries `target_locations`, directly
+after `target`, so a default document differs from `3c0f22a`'s in that field
+too. ADR-0011 decides the field and does not name C6.
+
+Condition D's comparison follows it. Beside the producer insertion, the test
+inserts `"target_locations": [],` into each expected document. The expected
+files were not edited for it. `cmd/depmag/testdata/whobaseline/README.md`,
+*The target_locations insertion (2026-11-27, ADR-0011)*, gives the rule. No
+screen of the baseline changes with it.

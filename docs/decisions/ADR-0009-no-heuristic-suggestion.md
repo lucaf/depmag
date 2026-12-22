@@ -1154,3 +1154,14 @@ excepted too: lines 47 and 50 of `10.text.stdout` and line 40 of
 target ending in "." in double quotes where a sentence ends with it. The
 baseline's README states which lines changed. No `heuristiccues` file was
 edited on D71.
+
+## Note — the recorded outputs' comparisons since ADR-0011
+
+Added by the commit that applies the owner's patch for the release `v0.2.0`.
+The first note above ends "the comparison is otherwise as described". Since
+ADR-0011 the comparison also inserts `"target_locations": [],` into each
+expected document, directly after its `target` member, beside the producer
+insertion. The expected files were not edited for it.
+`cmd/depmag/testdata/whobaseline/README.md`, *The target_locations insertion
+(2026-11-27, ADR-0011)*, gives the rule. The comparison of the three
+`heuristiccues` documents, A2, B2 and C2, makes the same insertion.
