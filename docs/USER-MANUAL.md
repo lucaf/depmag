@@ -1,12 +1,10 @@
 # DepMag user manual
 
-This manual explains how to use DepMag and how to read what it prints. It
-describes the current code, which differs from the released `v0.1.0` in two
-ways. `v0.1.0` does not write the
-[warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries).
-And where a sentence ends with a target that itself ends in ".", such as
-`./...`, the current code writes the target in double quotes and `v0.1.0` does
-not.
+For DepMag v0.2.0. This manual explains how to use DepMag and how to read what
+it prints. `v0.1.0` differs in two ways: it does not write the
+[warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries),
+and where a sentence ends with a target that itself ends in ".", such as
+`./...`, it does not write the target in double quotes.
 **It is not normative.** The rules are in the specification,
 `spec/depmag_spec.md`, and in the Accepted ADRs under `docs/decisions/`. Each
 explanation below names the section (§) it comes from, so you can check the
@@ -15,16 +13,15 @@ specification is right.
 
 The exact bytes of the output are not a public promise: spacing and wording
 can change between 0.x releases. The exit codes and the documented meaning of
-each screen stay stable (see the [release notes](RELEASE-NOTES-v0.1.0.md)).
+each screen stay stable (see the [release notes](RELEASE-NOTES-v0.2.0.md)).
 
 > **Before you start: check your `GOFLAGS`.** DepMag reads `GOFLAGS` and
 > handles some entries itself. Any entry left over after its validation and
 > its defined handling is **dropped**, so a successful report can describe a
 > different build from the one your `GOFLAGS` would give. A
-> `depmag: warning:` line on standard error then names what was not applied, or
-> counts a flag whose name it does not print;
-> `v0.1.0` itself drops it without notice. Ten entries are refused outright.
-> See [Limitations](#limitations).
+> `depmag: warning:` line on standard error then names each flag that was not
+> applied, and counts those whose names it does not print. Ten entries are
+> refused outright. See [Limitations](#limitations).
 
 ## Contents
 
@@ -153,7 +150,9 @@ default that the flag overrides.
 | `2` | DepMag could not analyse, or the configuration is wrong. The reason is on standard error, and nothing is on standard output. |
 
 There is no failure code: DepMag gives no verdicts, so a large or worrying
-result still exits 0 (§6.1).
+result still exits 0 (§6.1). A screen that could not be written also exits 0,
+which is a defect: see
+[Two defects you can meet](#two-defects-you-can-meet).
 
 ### Offline by default
 
@@ -804,11 +803,22 @@ build links: on go1.27.1, `go list -race` adds `runtime/race` to the
 such route for `gccgo`: `-compiler` is refused and DepMag analyses the `gc`
 build.
 
-### An invalid byte in a `GOFLAGS` value
+### An invalid byte in a `GOFLAGS` build tag
 
 DepMag reads `GOFLAGS` through `go env -json`, which prints a byte that is not
 valid UTF-8 as U+FFFD. A tag holding such a byte is recorded with U+FFFD in
 its place.
+
+### Two defects you can meet
+
+- **`-changed` in `GOFLAGS`** makes DepMag exit 2 with
+  `not inside a Go module or workspace`, even inside one. Remove `-changed`
+  from `GOFLAGS` for the DepMag run (DEFECTS.md D72).
+- **Output that cannot be written.** When standard output refuses the write, a
+  run that prints a screen loses it and still exits 0; with `--json` the run
+  exits 2 and says so. When standard error refuses it, the `GOFLAGS` warning
+  is lost and the run exits 0. When you save a screen to a file, check that
+  the file is complete (DEFECTS.md D73).
 
 ### A report describes one build
 
@@ -831,16 +841,17 @@ mismatch, and it is yours to apply: compare the `analysed with` line, or
 
 ### Windows under WSL
 
-WSL was not verified for v0.1.0. Whether a repository under the Windows
-drive mount (`/mnt/c`) is supported is an open question,
+WSL had not been tested when v0.2.0 was prepared. Whether a repository under
+the Windows drive mount (`/mnt/c`) is supported is an open question,
 [PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9, so keep your
 repositories on WSL's own Linux filesystem.
 
 ## Where the examples come from
 
 Every example in this manual but the last two rows' was printed on 2026-12-21
-by a DepMag binary built from commit `dfd94df888630610e254b6efcf8d2c3db34671be` of this
-repository with `go build -o depmag ./cmd/depmag`, on go1.27.1, darwin/arm64.
+by a DepMag binary built from commit
+`dfd94df888630610e254b6efcf8d2c3db34671be` of this repository with
+`go build -o depmag ./cmd/depmag`, on go1.27.1, darwin/arm64.
 Each ran with `GOFLAGS` empty, `GOWORK` unset, and `GOMODCACHE` an empty
 folder; the fixtures are vendored, so no download was needed.
 

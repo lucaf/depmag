@@ -42,19 +42,21 @@ which 3 would be lost and 0 are shared.
 
 Measured on 2026-12-22 with DepMag `v0.1.0`, installed with `go install`, on
 go1.27.1, linux/arm64. The answer holds for that fzf revision and build
-context; another platform or setting can give a different one. The commands
-above analyse for your own platform by default; `--goos` and `--goarch` choose
-another.
-DepMag runs offline by default, which is why `go mod download` comes first. The
+context; another platform or setting can give a different one. Without `--goos`
+and `--goarch`, the commands above analyse for the `GOOS` and `GOARCH` your Go
+environment gives: your own platform, unless either is set in the environment
+or with `go env -w`. DepMag runs offline by default, which is why
+`go mod download` comes first. The
 [verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md#follow-up-2026-12-22-go-install-on-linux)
 has the details. To try DepMag yourself, see
 [Install and first use](#install-and-first-use).
 
 ## Status
 
-> **Status: 0.x.** `v0.1.0`, the first public release, is published;
-> interfaces may change before 1.0.0; see the [release notes](docs/RELEASE-NOTES-v0.1.0.md)
-> for known limitations.
+> **Status: 0.x.** `v0.2.0` is the second public release, after `v0.1.0`.
+> Interfaces may change before 1.0.0. See the
+> [release notes](docs/RELEASE-NOTES-v0.2.0.md) for what changed and for known
+> limitations.
 >
 > Target-scoped graph collection, ownership
 > configuration discovery, module classification, and the `surface`, `impact`
@@ -103,8 +105,9 @@ has the details. To try DepMag yourself, see
   part of its output means, and DepMag's limitations, with examples.
 - [Architecture](docs/ARCHITECTURE.md): how one analysis flows through the
   packages, and how the output is structured.
-- [Release notes for v0.1.0](docs/RELEASE-NOTES-v0.1.0.md): what this release
-  does, its known limitations and its compatibility policy.
+- [Release notes for v0.2.0](docs/RELEASE-NOTES-v0.2.0.md): what changed since
+  v0.1.0, the known limitations and the compatibility policy. The
+  [notes for v0.1.0](docs/RELEASE-NOTES-v0.1.0.md) are kept.
 
 ## Install and first use
 
@@ -115,34 +118,36 @@ from a checkout of the release tag:
 ```sh
 git clone https://github.com/lucaf/depmag
 cd depmag
-git checkout v0.1.0
+git checkout v0.2.0
 go build -o depmag ./cmd/depmag
 ```
 
-WSL was not verified for v0.1.0. Whether a repository under the Windows
-drive mount (`/mnt/c`) is supported is an open question,
+WSL had not been tested when v0.2.0 was prepared. Whether a repository under
+the Windows drive mount (`/mnt/c`) is supported is an open question,
 [PENDING-DECISIONS.md](docs/decisions/PENDING-DECISIONS.md) O9, so keep
 your repositories on WSL's own Linux filesystem.
 
 Put the `depmag` binary on your `PATH`. Optionally,
-`go install github.com/lucaf/depmag/cmd/depmag@v0.1.0` builds it from the
-module proxy instead. That route has been checked on linux/arm64 only. On
-2026-12-22 the binary it installed ran the first-use example below and
-analysed fzf (above), each with the network connected and again with it
-disconnected; fzf's modules had been downloaded beforehand. The
+`go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` builds it from the
+module proxy instead. That route had not been checked for v0.2.0 when it was
+prepared. For v0.1.0 it was checked on linux/arm64 only, with the default
+`GOPROXY`: on 2026-12-22 the binary it installed ran the first-use example
+below and analysed fzf (above), each with the network connected and again with
+it disconnected; fzf's modules had been downloaded beforehand. The
 [verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md)
-says what was run.
+says what was run, and contains no result for a missing dependency with an
+installed binary.
 
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its
 > defined handling is **dropped**, `-e` for example. A successful report can
-> then describe a different build from the one your `GOFLAGS` would give.
-> `v0.1.0` drops it without notice; a build of the current code writes one
-> warning on standard error naming what it did not apply, or counting a flag
-> whose name it does not print, and leaves the report itself unchanged. DepMag refuses ten entries outright: `-race`, `-msan`,
-> `-asan`, `-compiler`, `-cover`, `-coverpkg`, `-covermode`, `-buildmode`,
-> `-ldflags` and `-linkshared`. The [user manual](docs/USER-MANUAL.md#limitations)
-> explains both.
+> then describe a different build from the one your `GOFLAGS` would give. A
+> run that exits 0 writes one warning on standard error that names each flag it
+> did not apply, and counts those whose names it does not print; the report
+> itself is unchanged. `v0.1.0` writes no warning. DepMag refuses ten entries
+> outright: `-race`, `-msan`, `-asan`, `-compiler`, `-cover`, `-coverpkg`,
+> `-covermode`, `-buildmode`, `-ldflags` and `-linkshared`. The
+> [user manual](docs/USER-MANUAL.md#limitations) explains both.
 
 A first run, in a new folder outside the DepMag checkout. It needs no network
 and starts from an empty module cache:
@@ -407,9 +412,9 @@ text has not changed since `7b40d43`:
 - The pilot did not compute §14.5's `aggregate / target` statistic. Its
   repository aggregate is the packages of the repository's registered
   in-scope modules under its fixed effective context, with the command's
-  package coverage verified before the result is used (§14.5). `surface` has taken a
-  multi-pattern target since D17's `surface` half was repaired; no aggregate
-  run is recorded here.
+  package coverage verified before the result is used (§14.5). `surface` has
+  taken a multi-pattern target since D17's `surface` half was repaired; no
+  aggregate run is recorded here.
 - Owner sets, which §14.4 requires for each direct root, are not recorded.
   The per-root files have no column for them.
 - Configuration discovery was not exercised. The two configured repositories
@@ -445,7 +450,7 @@ internal/                    collection, classification, reachability, reports
 spec/depmag_spec.md          normative specification
 docs/USER-MANUAL.md          the user manual
 docs/ARCHITECTURE.md         how the code is laid out
-docs/RELEASE-NOTES-v0.1.0.md release notes
+docs/RELEASE-NOTES-v0.2.0.md release notes; those of v0.1.0 are beside it
 docs/decisions/              decision records; open questions
 docs/implementation/         milestone, defect, pilot and corpus records
 scripts/clone-pilot.sh       clone the pilot repositories at their pinned commits

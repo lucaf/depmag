@@ -1,9 +1,9 @@
 # DepMag architecture
 
-How the code of DepMag is laid out, and how one analysis moves through it. It
-follows the current code: `v0.1.0` has neither the `GOFLAGS` warning described
-below nor its two files, `cmd/depmag/goflags.go` and
-`internal/buildctx/unapplied.go`. **This document is not normative.** It names packages and files so you can
+How the code of DepMag v0.2.0 is laid out, and how one analysis moves through
+it. `v0.1.0` has neither the `GOFLAGS` warning described below nor its two
+files, `cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`.
+**This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section
 that states it. Where the code and this document disagree, read the code;
@@ -111,8 +111,10 @@ Each step, with the file it lives in:
    then `-mod` at its resolved value and the `-modfile` and `-overlay` that
    were recorded; every other entry is dropped. The build tags go on each
    `go list` command line instead (`ListArgs`, DEFECTS.md D57).
-   `UnappliedEntries` (`buildctx/unapplied.go`) lists the dropped entries, and `-pgo`, which every load
-   overrides, for the warning below.
+   For the warning below, `UnappliedEntries` (`buildctx/unapplied.go`) reads
+   the dropped entries, and `-pgo`, which every load overrides, and returns
+   the distinct flag names that may be printed and the number of distinct
+   names that may not.
 5. **Overlay guards** (`collect/collect.go`). An `-overlay` that would move
    the module or workspace the Go command finds (`overlayMovesDiscovery`),
    that touches the analysis root's `vendor` folder (`overlayTouchesVendor`),
@@ -169,12 +171,12 @@ prints it on standard error and exits 2 with nothing on standard output
 (§6.1). `impact` on a subject that is not a direct root, and an ambiguous
 `who` subject, are such errors too (§6.3, §6.4).
 
-A run that exits 0 writes to standard error only the warning of §2.2.1, one
-line naming the inherited `GOFLAGS` entries DepMag dropped or overrode, or
-counting those whose names it may not print, and nothing where there are none
-(ADR-0014). `cmd/depmag` writes it after the
-renderer has succeeded, from `Result.UnappliedGoflags`; no screen or document
-carries it.
+A run that exits 0 writes to standard error only the warning of §2.2.1, and
+nothing where no inherited `GOFLAGS` entry was dropped or overridden. It is
+one line, which names each distinct flag of those entries once and gives the
+number of distinct names it may not print (ADR-0014). `cmd/depmag` writes it
+after the renderer has returned no error, from `Result.UnappliedGoflags`; no
+screen or document carries it.
 
 ## The structure of the output
 
