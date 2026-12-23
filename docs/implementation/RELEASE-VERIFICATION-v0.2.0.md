@@ -17,7 +17,8 @@ heading or paragraph that introduces it:
   checks that produced it.
 - **Measured for this record**, on 2026-12-23: the author ran the command named,
   in a worktree of this repository or on the files listed.
-- **Relayed by the advisor**, who ran none of it.
+- **Relayed by the advisor**, who ran none of it, except one reading of a ref
+  that *Final-tip checks* names.
 - **The owner's decision.** There is one here, on WSL.
 - **Source not recorded.**
 
@@ -28,7 +29,7 @@ local path, and tabs are shown as single spaces.
 
 | Stage | linux/arm64 | darwin/arm64 | WSL |
 |---|---|---|---|
-| A, the commit, before the tag | Run; every step as expected | Run; every step as expected | Not run |
+| A, the commit, before the tag | Run; every step as expected | Run; every step as expected, except that the network being disabled for the offline step is not shown (*Gaps*) | Not run |
 | C, the published tag | Run; every step as expected | Not run | Not run |
 
 "As expected" is this record's summary of the tables below, against the steps
@@ -48,7 +49,8 @@ local path, and tabs are shown as single spaces.
   (relayed by the advisor). The owner stated no decision about other platforms.
 - **`go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` is not verified.**
   Neither `stageA.sh` nor `stageC.sh` runs it (measured for this record, by
-  searching both). What was observed of that route is for `v0.1.0`.
+  searching both). What was observed of that route is for `v0.1.0`
+  (`FIRST-RELEASE-SCOPE.md:1189-1190` at `3f0065e`).
 - **The checksum database was not queried** when the identifier `v0.2.0` was
   checked (`FIRST-RELEASE-SCOPE.md:1186-1188` at `3f0065e`, itself relayed
   there).
@@ -56,27 +58,42 @@ local path, and tabs are shown as single spaces.
   CI green"; the advisor saw no CI page (relayed by the advisor). When that was,
   relative to the tag, is not recorded.
 - **No `make check` result for `3f0065e` was reported or seen** (relayed by the
-  advisor). This is separate from CI. What exists is for other trees; see
-  *Final-tip checks*.
+  advisor). This is separate from CI. What exists is for other commits or trees;
+  see *Final-tip checks*.
+- **The final-tip step is not shown to have been met before the tag.**
+  `FIRST-RELEASE-SCOPE.md:970-971` at `3f0065e` puts "final-tip `make check` and
+  CI" before tag publication. By the two gaps above, this record has no
+  `make check` result for that commit, and only a relayed statement about CI,
+  whose time relative to the tag is not recorded. It has no record of a waiver.
 - **How the bundle was made is not recorded.** Stage A cloned from
   `main.bundle`. What it holds was measured; see *Transcripts and scripts*.
 - **An earlier macOS attempt stopped partway and is not counted.** The SHA-256
   of its binary differs from the counted run's; the cause was not investigated.
   See *Earlier macOS attempt*.
-- **What disconnected the network on macOS is not shown.** That Wi-Fi was off
-  during the offline phase: source not recorded. The transcript shows a DNS
-  resolution timeout and `curl exit 28`, and nothing about any interface.
+- **That the network was disabled for the macOS offline phase is not shown.**
+  The transcript shows a DNS resolution timeout and `curl exit 28` in one probe
+  (`stageA-macos-2.log:182-183`), and nothing about any interface. That Wi-Fi was
+  off: source not recorded.
+- **On macOS the scripts preset DepMag's own offline settings**, in both phases:
+  `GOPROXY=off GONOPROXY=none GOSUMDB=off` (`macos-online.sh:4`,
+  `macos-offline.sh:4`) and `GOTOOLCHAIN=local` (`stageA.sh:15`). DepMag applies
+  the same four itself (`internal/gotool/gotool.go:57-62` at `3f0065e`, measured
+  for this record). So, by inference, the macOS missing-dependency result does
+  not show that DepMag's own setting stopped the lookup. On Linux `GOPROXY` had
+  its default value. The macOS online phase also has no network probe
+  (`stageA.sh:47-52` probes offline only): "online" is the script's name for it.
 - **Coverage is narrow** (read from `stageA.sh:21-67` and `stageC.sh:21-73`).
   The scripts run the binary with no arguments and as `surface` only, never as
   `impact` or `who`, and only on the README's example and one fixture. The Go
-  version is 1.27.1 in every transcript, not the minimum 1.26.3, and no
-  transcript is from an amd64 machine.
+  version is 1.27.1 in every transcript, not the minimum 1.26.3
+  (`README.md:114-115` at `3f0065e`), and no transcript is from an amd64
+  machine.
 
 ## Transcripts and scripts
 
 | File | What it is |
 |---|---|
-| `stageA.sh`, `run-linux.sh`, `macos-online.sh`, `macos-offline.sh` | The scripts behind the stage A logs. |
+| `stageA.sh`, `run-linux.sh`, `macos-online.sh`, `macos-offline.sh` | The scripts behind `stageA-linux.log` and `stageA-macos-2.log`. |
 | `stageA-linux.log` | Stage A, linux/arm64. |
 | `stageA-macos-2.log` | Stage A, darwin/arm64: the counted run. |
 | `stageA-macos.log` | The earlier macOS attempt, not counted. |
@@ -148,7 +165,11 @@ environment that kept `PATH` (`macos-online.sh:3-5`, `macos-offline.sh:3-5`).
 `stageA-macos.log`, not the counted run (relayed by the advisor). By the same
 relay, the owner typed it into an interactive shell. It starts at
 `Wed Dec 23 01:10:53 2026` and ends at `Wed Dec 23 01:45:56 2026`, with no time
-zone printed (`stageA-macos.log:1`, `:189`).
+zone printed (`stageA-macos.log:1`, `:189`). The file was last modified at
+2026-12-23 00:45:56 UTC (measured for this record, with `stat`), so those times
+are inferred to be UTC+1: the attempt began at about 00:10:53 UTC, before the
+counted run, and its shell was closed after the counted run's offline phase had
+begun.
 
 It shows these steps completed: the environment (`:14-26`), with GOPROXY
 `https://proxy.golang.org,direct` (`:24`) where the counted run had `off`; HEAD
@@ -156,10 +177,12 @@ It shows these steps completed: the environment (`:14-26`), with GOPROXY
 `build exit 0` (`:37`); the same `mod` line (`:44`) and `vcs.modified=false`
 (`:59`); and usage, `exit 2`, twice (`:70`, `:93`).
 
-It then stopped. The remaining steps were being pasted or typed into a file,
-which the shell could not create: `No such file or directory` (`:94-178`). The
-shell was left, with `Command exit status: 1` (`:185-188`). There is no
-first-use, missing-dependency or offline result.
+It then stopped short of the first-use step. What follows in the log is text
+being entered as a script file (`:94-177`): the whole of stage A again from the
+start, partly garbled, and none of it run. The shell could not create the file:
+`bash: […]: No such file or directory` (`:178`). The shell was left, with
+`Command exit status: 1` (`:185-188`). There is no first-use, missing-dependency
+or offline result.
 
 Its binary's SHA-256 is
 `8b121f1089fd648f71feea7f36e9ed74e30a74f3b1cf9dcc163f0a41abf5d75d` (`:39`), not
