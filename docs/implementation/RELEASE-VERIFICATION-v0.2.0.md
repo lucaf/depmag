@@ -5,8 +5,9 @@ The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s
 it leaves open. This record is not normative.
 
 *Commit.* `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. Stage A ran on this
-commit before the tag was made; stage C ran on the published tag, on
-linux/arm64 only.
+commit (`stageA-linux.log:38`, `stageA-macos-2.log:18`) before the tag was made,
+by the tag's date measured under *Stage B*. Stage C ran on the published tag
+(`stageC-linux.log:45-47`), on linux/arm64 only (relayed by the advisor).
 
 *Sources.* Each fact below has one of these sources, named beside it or in the
 heading or paragraph that introduces it:
@@ -45,8 +46,9 @@ local path, and tabs are shown as single spaces.
   record).
 - **Stage C was not run on macOS.** On macOS only the commit was verified, from
   a bundle, and not the published tag. Running stage C on linux/arm64 only was
-  the advisor's recommendation, carried out when the owner launched the session
-  (relayed by the advisor). The owner stated no decision about other platforms.
+  the advisor's recommendation, carried out when the owner launched the session,
+  and the owner stated no decision about other platforms (both relayed by the
+  advisor).
 - **`go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` is not verified.**
   Neither `stageA.sh` nor `stageC.sh` runs it (measured for this record, by
   searching both). What was observed of that route is for `v0.1.0`
@@ -74,14 +76,20 @@ local path, and tabs are shown as single spaces.
   The transcript shows a DNS resolution timeout and `curl exit 28` in one probe
   (`stageA-macos-2.log:182-183`), and nothing about any interface. That Wi-Fi was
   off: source not recorded.
-- **On macOS the scripts preset DepMag's own offline settings**, in both phases:
-  `GOPROXY=off GONOPROXY=none GOSUMDB=off` (`macos-online.sh:4`,
-  `macos-offline.sh:4`) and `GOTOOLCHAIN=local` (`stageA.sh:15`). DepMag applies
-  the same four itself (`internal/gotool/gotool.go:57-62` at `3f0065e`, measured
-  for this record). So, by inference, the macOS missing-dependency result does
-  not show that DepMag's own setting stopped the lookup. On Linux `GOPROXY` had
-  its default value. The macOS online phase also has no network probe
-  (`stageA.sh:47-52` probes offline only): "online" is the script's name for it.
+- **On macOS the environment already had DepMag's own offline settings.** DepMag
+  applies `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`
+  itself (`internal/gotool/gotool.go:57-62` at `3f0065e`, measured for this
+  record). On macOS the scripts set the first three in both phases
+  (`macos-online.sh:4`, `macos-offline.sh:4`); on every platform they set the
+  fourth (`stageA.sh:15`, `stageC.sh:16`), as the scope requires. So, by
+  inference, the macOS missing-dependency result does not show that DepMag's own
+  setting stopped the lookup. On Linux the scripts set none of the first three,
+  and `GOPROXY` was `https://proxy.golang.org,direct` (`stageA-linux.log:21`,
+  `stageC-linux.log:21`).
+- **No online phase probes the network**, on any platform: the scripts probe in
+  the offline phase only (`stageA.sh:47-52`, `stageC.sh:53-58`). In stage A,
+  "online" is the scripts' name for the phase. In stage C the clone from GitHub
+  used the network.
 - **Coverage is narrow** (read from `stageA.sh:21-67` and `stageC.sh:21-73`).
   The scripts run the binary with no arguments and as `surface` only, never as
   `impact` or `who`, and only on the README's example and one fixture. The Go
