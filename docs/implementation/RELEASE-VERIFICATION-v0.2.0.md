@@ -37,15 +37,17 @@ local path, and tabs are shown as single spaces.
 | `go install` at `v0.2.0`, after publication, not a stage | Run; every step as expected | Not run | Not run |
 
 "As expected" is this record's summary of the tables below, against the steps
-`FIRST-RELEASE-SCOPE.md:397-405` at `3f0065e` lists for stage A, and for
-`go install` against those of them that apply without a checkout and a build.
-"Not run" is relayed by the advisor. One detail of those steps is not shown on any platform:
-that `depmag surface -h` writes the flags to standard error. The scripts send
-both streams to one log (`run-linux.sh:8`, `macos-online.sh:5`,
-`run-linux-c.sh:7`, `macos-c-online.sh:5`, `run-goinstall.sh:7`). In two Linux
-logs the flags appear after the exit status, which the scripts print once the
-command has ended (`stageA-linux.log:78-94`, `stageC-linux.log:73-103`). That
-suggests, by inference, that the flags came through the other stream.
+`FIRST-RELEASE-SCOPE.md:397-405` at `3f0065e` lists for stage A. Stage C records
+the same evidence (`FIRST-RELEASE-SCOPE.md:412-414`). For `go install`, the
+comparison leaves out the steps about a checkout and the documented `go build`
+command. "Not run" is relayed by the advisor. One detail of those steps is not
+shown on any platform: that `depmag surface -h` writes the flags to standard
+error. The scripts send both streams to one log (`run-linux.sh:8`,
+`macos-online.sh:5`, `run-linux-c.sh:7`, `macos-c-online.sh:5`,
+`run-goinstall.sh:7`). In two Linux logs the flags appear after the exit status,
+which the scripts print once the command has ended (`stageA-linux.log:78-94`,
+`stageC-linux.log:73-103`). That suggests, by inference, that the flags came
+through the other stream.
 
 ## Gaps
 
@@ -65,13 +67,15 @@ suggests, by inference, that the flags came through the other stream.
   `GOPROXY=off`, a standing instruction of the owner to the advisor, and the
   owner gave no exception for this check (relayed by the advisor).
 - **`go install` is not a supported route.** `FIRST-RELEASE-SCOPE.md:386-388` at
-  `3f0065e` asks for a separate verification plan, approved and completed,
-  before the route is advertised as supported. No such plan exists (relayed by
-  the advisor), and the check recorded here is not one.
-- **Before publication, the checksum database was not queried.** The check of
-  the identifier `v0.2.0` left it out (`FIRST-RELEASE-SCOPE.md:1186-1188` at
-  `3f0065e`, itself relayed there). The lookup under *`go install`, Linux* was
-  made after publication and does not change that.
+  `3f0065e`, written for `v0.1.0`, asks for a separate verification plan,
+  approved and completed, before the route is advertised as supported;
+  `:1160-1163` applies that to the route in general. No such plan exists
+  (relayed by the advisor), and the check recorded here is not one.
+- **The release-identifier check did not query the checksum database.** That
+  check, of `v0.2.0`, was made before publication
+  (`FIRST-RELEASE-SCOPE.md:1182-1188` at `3f0065e`, itself relayed there). The
+  lookup under *`go install`, Linux* was made after publication and does not
+  change that.
 - **Whether the proxy or the `direct` fallback served `go install` is not
   shown.** The log says only `go: downloading github.com/lucaf/depmag v0.2.0`
   (`goinstall-linux.log:49`).
@@ -103,7 +107,7 @@ suggests, by inference, that the flags came through the other stream.
   so: source not recorded.
 - **On macOS the environment already had DepMag's own offline settings.** DepMag
   applies `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`
-  itself (`internal/gotool/gotool.go:57-62` at `3f0065e`, measured for this
+  itself (`internal/gotool/gotool.go:57-72` at `3f0065e`, measured for this
   record). On macOS the scripts set the first three in every phase
   (`macos-online.sh:4`, `macos-offline.sh:4`, `macos-c-online.sh:4`,
   `macos-c-offline.sh:8`); on every platform they set the fourth
