@@ -129,14 +129,15 @@ your repositories on WSL's own Linux filesystem.
 
 Put the `depmag` binary on your `PATH`. Optionally,
 `go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` builds it from the
-module proxy instead. That route had not been checked for v0.2.0 when it was
-prepared. For v0.1.0 it was checked on linux/arm64 only, with the default
-`GOPROXY`: on 2026-12-22 the binary it installed ran the first-use example
-below and analysed fzf (above), each with the network connected and again with
-it disconnected; fzf's modules had been downloaded beforehand. The
-[verification record](docs/implementation/RELEASE-VERIFICATION-v0.1.0.md)
-says what was run, and contains no result for a missing dependency with an
-installed binary.
+module proxy instead. On 2026-12-23, after v0.2.0 was published, that route was
+checked with go1.27.1 and the default `GOPROXY`, on linux/arm64 and on
+linux/amd64 under emulation, not on amd64 hardware. On each, the installed
+binary ran the first-use example below and reported a missing dependency with
+exit status 2, with the network connected and again with it disconnected. The
+route was not checked on any other platform, macOS included. The
+[verification record](docs/implementation/RELEASE-VERIFICATION-v0.2.0.md)
+says what was run. The route stays optional: these checks do not make it a
+supported one.
 
 > **Check your `GOFLAGS` first.** DepMag reads `GOFLAGS` and handles some
 > entries itself, but any entry left over after its validation and its

@@ -1188,3 +1188,35 @@ are pinned at `1fda486`.
   not queried.
 - **`go install` for `v0.2.0`** stays optional, by the same brief. What was
   observed of the route is for `v0.1.0` only.
+
+## Notes of 2026-12-23
+
+Added on the owner's decision of 2026-12-23, after `v0.2.0` was published.
+The text they annotate is kept as written, the table's rows included. What
+was verified for `v0.2.0`, by whom it is reported, and what was not, is in
+`RELEASE-VERIFICATION-v0.2.0.md`; this section only points there.
+
+- **Lines that no longer describe the evidence.** Each held when written:
+  - under *Notes of 2026-12-22, for the release v0.2.0*, "What was observed
+    of the route is for `v0.1.0` only"
+    (`docs/implementation/FIRST-RELEASE-SCOPE.md:1189-1190` at `3f0065e`):
+    `go install` was since checked at `v0.2.0`, on linux/arm64 and on
+    linux/amd64 under emulation;
+  - under *Tested environments*, "Not covered: other Linux architectures, a
+    binary built by one toolchain invoking another", and under *Verification
+    gaps*, "no binary built by one toolchain invoking another": `v0.2.0` was
+    built and run on linux/arm64 and on emulated linux/amd64, and on
+    linux/arm64 a binary built with go1.27.1 analysed with go1.26.3. No
+    other pair of versions was run, and not the reverse direction;
+  - under *Verification gaps*, "Local darwin/arm64 session measurements
+    only": stages A and C have since run on darwin/arm64 for `v0.2.0`. There
+    is still no macOS CI and no other macOS architecture.
+- **Rows 14, 16, 17 and 19** give results for `v0.1.0` only. For `v0.2.0`,
+  see that record: the first-use example (row 14), stage A (row 16), the
+  final-tip `make check` and CI, which the owner confirmed (row 17), and
+  stage C (row 19).
+- **`go install`** stays optional. No verification plan for the route has
+  been approved, relayed, and *Proposal: distribution method* asks for one
+  before the route is advertised as supported. These checks are not that
+  plan.
+- **WSL** is still not verified, and O9 is open.

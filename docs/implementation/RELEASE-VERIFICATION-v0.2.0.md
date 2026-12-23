@@ -22,9 +22,10 @@ heading or paragraph that introduces it:
   checks that produced it.
 - **Measured for this record**, on 2026-12-23: the author ran the command named,
   in a worktree of this repository or on the files listed.
-- **Relayed by the advisor**, who ran none of it, except one reading of a ref
-  that *Final-tip checks* names.
-- **The owner's decision.** There is one here, on WSL.
+- **Relayed by the advisor**, who ran none of it, except the readings of two
+  refs that *Final-tip checks* names.
+- **The owner's decision**, or explicit request. These are listed under *The
+  owner's decisions*, and are relayed by the advisor.
 - **Source not recorded.**
 
 What is inferred says so. In quoted lines, `[…]` marks an omitted host name or
@@ -53,19 +54,39 @@ after the exit status, which the scripts print once the command has ended
 (`stageA-linux.log:78-94`, `stageC-linux.log:73-103`). That suggests, by
 inference, that the flags came through the other stream.
 
+## The owner's decisions
+
+Decisions and explicit requests of the owner, all of 2026-12-23, relayed by the
+advisor:
+
+- to publish `v0.2.0` without verifying it on WSL;
+- after stage C on linux/arm64, to run stage C on darwin/arm64, and to check `go
+  install` and the checksum database;
+- from seven further checks the advisor listed, to run three: emulated
+  linux/amd64, Go 1.26.3, and a go1.27.1 binary analysing with go1.26.3;
+- to rerun `docker manifest inspect` once, after it failed (*Transcripts and
+  scripts*);
+- to let the candidate that adds this record also append a note to
+  `FIRST-RELEASE-SCOPE.md` and correct the `go install` paragraph of
+  `README.md`.
+
 ## Gaps
 
 - **WSL is not verified.** Asked whether to publish `v0.2.0` without verifying
-  it on WSL, the owner answered "si" on 2026-12-23 (the owner's decision). The
+  it on WSL, the owner answered yes on 2026-12-23 (the owner's decision). The
   decision covers `v0.2.0` only. Whether a repository under WSL's Windows-drive
   mount is in scope is still the open question O9
   (`docs/decisions/PENDING-DECISIONS.md:2101` at `3f0065e`, measured for this
   record).
 - **The published tag was verified on linux/arm64, on darwin/arm64 and on
   linux/amd64 under emulation only** (relayed by the advisor), the first two in
-  stage C. Stage C ran on linux/arm64 first, on the advisor's recommendation,
-  and on darwin/arm64 later the same day; the owner stated no decision about
-  other platforms (relayed by the advisor).
+  stage C. Stage C ran on linux/arm64 first, on the advisor's recommendation;
+  the owner had then stated no decision about other platforms (relayed by the
+  advisor). The owner later asked for darwin/arm64 and chose emulated
+  linux/amd64 (*The owner's decisions*).
+- **Four checks the advisor listed were not chosen by the owner, and were not
+  run:** `go install` on macOS, darwin/amd64, Linux with musl (Alpine), and WSL
+  (relayed by the advisor).
 - **linux/amd64 was not verified on amd64 hardware.** It ran under emulation on
   the owner's arm64 Mac; whether QEMU or Rosetta did the emulation was not
   recorded (relayed by the advisor).
@@ -88,17 +109,13 @@ inference, that the flags came through the other stream.
 - **Whether the proxy or the `direct` fallback served `go install` is not
   shown.** The logs say only `go: downloading github.com/lucaf/depmag v0.2.0`
   (`goinstall-linux.log:49`, `extra-amd64.log:102`).
-- **CI on `3f0065e` was not seen.** After pushing `main` the owner wrote "Done.
-  CI green"; the advisor saw no CI page (relayed by the advisor). When that was,
-  relative to the tag, is not recorded.
-- **No `make check` result for `3f0065e` was reported or seen** (relayed by the
-  advisor). This is separate from CI. What exists is for other commits or trees;
-  see *Final-tip checks*.
-- **The final-tip step is not shown to have been met before the tag.**
+- **No output of `make check` or CI on `3f0065e` is held here.** The owner
+  confirmed that both passed; see *Final-tip checks*. The advisor saw no CI page
+  and no `make check` output for that commit (relayed by the advisor).
+- **When `make check` ran on `3f0065e`, relative to the tag, is not recorded.**
   `FIRST-RELEASE-SCOPE.md:970-971` at `3f0065e` puts "final-tip `make check` and
-  CI" before tag publication. By the two gaps above, this record has no `make
-  check` result for that commit, and only a relayed statement about CI, whose
-  time relative to the tag is not recorded. It has no record of a waiver.
+  CI" before tag publication. CI was reported green before the tag; the owner's
+  confirmation of `make check`, as relayed, does not say when it ran.
 - **How the bundle was made is not recorded** (relayed by the advisor). Stage A
   cloned from `main.bundle` (`stageA.sh:4`, `:27`). What it holds was measured;
   see *Transcripts and scripts*.
@@ -116,8 +133,8 @@ inference, that the flags came through the other stream.
   `curl exit 28` in one probe (`stageA-macos-2.log:182-183`,
   `stageC-macos.log:201-202`), and nothing about any interface. That Wi-Fi was
   off, in either: source not recorded.
-- **Who ran the macOS offline phase of stage C is not recorded.** The session
-  asked the owner to turn Wi-Fi off, run `macos-c-offline.sh` in the owner's own
+- **Who ran the macOS offline phase of stage C is not recorded.** Claude asked
+  the owner to turn Wi-Fi off, run `macos-c-offline.sh` in the owner's own
   terminal, and turn Wi-Fi back on (relayed by the advisor). That the owner did
   so: source not recorded.
 - **On macOS the environment already had DepMag's own offline settings.** DepMag
@@ -175,21 +192,22 @@ inference, that the flags came through the other stream.
 | `main.bundle` | The Git bundle stage A cloned from. |
 
 *Relayed by the advisor:* stages A and C, the `go install` check and the checks
-of Go 1.26.3 and linux/amd64 were run on 2026-12-23 (UTC) by one Claude session
-outside this project and without its governance. The owner started it with
-prompts the advisor wrote; the session wrote the scripts from those prompts and
-ran them, except for the macOS offline phase of stage C (*Gaps*). The
+of Go 1.26.3 and linux/amd64 were run on 2026-12-23 (UTC). Claude was used
+outside this project, from the advisor's prompts, to write the scripts and to
+run or coordinate the checks. How many sessions there were is not recorded, and
+neither is who actually ran the macOS offline phase of stage C (*Gaps*). The
 descriptions in the table are relayed too.
 
 *Also relayed by the advisor:* the first attempt at the checks of Go 1.26.3 and
 linux/amd64 stopped at `docker manifest inspect golang:1.27.1`, on an EOF from
 Docker Hub's CDN, and left `extra-manifest.json` empty. On the owner's
-instruction the session reran that one command once, overwriting the empty file,
-and continued. The wrapper then printed "all done", which `run-extra.sh:84-86`
-prints only if both parts pass. `extra.sh` stops at the first unexpected exit
-status among those it checks (`extra.sh:27-29`) and `run-extra.sh` checks the
-disconnect before each offline phase (`run-extra.sh:31-38`). Neither log
-contains a `STOP` line (measured for this record, with `grep`).
+instruction that one command was rerun once, overwriting the empty file, and the
+checks continued. The wrapper then printed "all done", which
+`run-extra.sh:84-86` prints only if both parts pass. `extra.sh` stops at the
+first unexpected exit status among those it checks (`extra.sh:27-29`) and
+`run-extra.sh` checks the disconnect before each offline phase
+(`run-extra.sh:31-38`). Neither log contains a `STOP` line (measured for this
+record, with `grep`).
 
 *The bundle, measured for this record.* `git bundle list-heads` prints one line,
 `3f0065ecb6a03dfe2410f3a3b6750107dbd35132 refs/heads/main`.
@@ -318,17 +336,27 @@ both stage A runs above and before stage C and every later check.
 
 ### Final-tip checks
 
-- **CI.** Relayed by the advisor: after pushing `main` the owner wrote "Done. CI
-  green", and the advisor saw no CI page. Afterwards the advisor read
-  `refs/remotes/origin/main` as `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`.
-- **`make check`.** Relayed by the advisor: no result for `3f0065e` was reported
-  or seen. Separately, relayed from the report of 2026-12-22 by an earlier
-  records candidate, whose tip was `a373acc1bf6816b06cc557fa53f041134efc48d5`:
-  `make check` passed on that tip, and in a clone of it with a further patch
-  applied, called "the owner patch". Nobody checked whether that patched tree
-  equals `3f0065e`'s, so neither result is a result for `3f0065e`. Measured for
-  this record: `a373acc` is the parent of `3f0065e`, and `git diff --stat`
-  between them lists three files, ADR-0007, ADR-0009 and ADR-0010.
+- **CI.** Confirmed by the owner on 2026-12-23, relayed by the advisor: CI is
+  green. The tip of `main` was then `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`,
+  which the advisor read from `refs/heads/main`. The owner had first reported it
+  after pushing `main`, as "Done. CI green"; by the order of the conversation,
+  that was after stage A and before the tag was created (relayed by the
+  advisor). Afterwards the advisor read `refs/remotes/origin/main` as the same
+  commit.
+- **`make check`.** Confirmed by the owner on 2026-12-23, with `main` at that
+  same tip, relayed by the advisor: everything in the repository has passed
+  `make check`.
+- **Earlier `make check` results, on other trees.** Relayed by the advisor, from
+  the report of 2026-12-22 by an earlier records candidate, whose tip was
+  `a373acc1bf6816b06cc557fa53f041134efc48d5`: `make check` passed on that tip,
+  and in a clone of it with a further patch applied, called "the owner patch".
+  Whether that patched tree equals `3f0065e`'s was not checked (relayed by the
+  advisor), so neither is a result for `3f0065e`. Measured for this record:
+  `a373acc` is the parent of `3f0065e`, and `git diff --stat` between them lists
+  three files, ADR-0007, ADR-0009 and ADR-0010.
+- **The candidate that adds this record** has its own `make check`, on its own
+  tip. That is not a check of `3f0065e` either, and is reported with the
+  candidate, not here.
 
 ## Stage C, Linux
 
