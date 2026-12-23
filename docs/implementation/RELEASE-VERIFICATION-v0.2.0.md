@@ -34,7 +34,8 @@ local path, and tabs are shown as single spaces.
 | C, the published tag | Run; every step as expected | Not run | Not run |
 
 "As expected" is this record's summary of the tables below, against the steps
-`FIRST-RELEASE-SCOPE.md` lists for stage A.
+`FIRST-RELEASE-SCOPE.md:397-405` at `3f0065e` lists for stage A. "Not run" is
+relayed by the advisor.
 
 ## Gaps
 
@@ -44,11 +45,12 @@ local path, and tabs are shown as single spaces.
   mount is in scope is still the open question O9
   (`docs/decisions/PENDING-DECISIONS.md:2101` at `3f0065e`, measured for this
   record).
-- **Stage C was not run on macOS.** On macOS only the commit was verified, from
-  a bundle, and not the published tag. Running stage C on linux/arm64 only was
-  the advisor's recommendation, carried out when the owner launched the session,
-  and the owner stated no decision about other platforms (both relayed by the
-  advisor).
+- **Stage C was not run on macOS** (relayed by the advisor). On macOS only the
+  commit was verified, from a bundle (`stageA.sh:27-29`,
+  `stageA-macos-2.log:18`), and not the published tag. Running stage C on
+  linux/arm64 only was the advisor's recommendation, carried out when the owner
+  launched the session, and the owner stated no decision about other platforms
+  (both relayed by the advisor).
 - **`go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` is not verified.**
   Neither `stageA.sh` nor `stageC.sh` runs it (measured for this record, by
   searching both). What was observed of that route is for `v0.1.0`
@@ -64,38 +66,41 @@ local path, and tabs are shown as single spaces.
   see *Final-tip checks*.
 - **The final-tip step is not shown to have been met before the tag.**
   `FIRST-RELEASE-SCOPE.md:970-971` at `3f0065e` puts "final-tip `make check` and
-  CI" before tag publication. By the two gaps above, this record has no
-  `make check` result for that commit, and only a relayed statement about CI,
-  whose time relative to the tag is not recorded. It has no record of a waiver.
-- **How the bundle was made is not recorded.** Stage A cloned from
-  `main.bundle`. What it holds was measured; see *Transcripts and scripts*.
+  CI" before tag publication. By the two gaps above, this record has no `make
+  check` result for that commit, and only a relayed statement about CI, whose
+  time relative to the tag is not recorded. It has no record of a waiver.
+- **How the bundle was made is not recorded** (relayed by the advisor). Stage A
+  cloned from `main.bundle` (`stageA.sh:4`, `:27`). What it holds was measured;
+  see *Transcripts and scripts*.
 - **An earlier macOS attempt stopped partway and is not counted.** The SHA-256
   of its binary differs from the counted run's; the cause was not investigated.
   See *Earlier macOS attempt*.
 - **That the network was disabled for the macOS offline phase is not shown.**
   The transcript shows a DNS resolution timeout and `curl exit 28` in one probe
-  (`stageA-macos-2.log:182-183`), and nothing about any interface. That Wi-Fi was
-  off: source not recorded.
+  (`stageA-macos-2.log:182-183`), and nothing about any interface. That Wi-Fi
+  was off: source not recorded.
 - **On macOS the environment already had DepMag's own offline settings.** DepMag
   applies `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off` and `GOTOOLCHAIN=local`
   itself (`internal/gotool/gotool.go:57-62` at `3f0065e`, measured for this
   record). On macOS the scripts set the first three in both phases
   (`macos-online.sh:4`, `macos-offline.sh:4`); on every platform they set the
-  fourth (`stageA.sh:15`, `stageC.sh:16`), as the scope requires. So, by
-  inference, the macOS missing-dependency result does not show that DepMag's own
-  setting stopped the lookup. On Linux the scripts set none of the first three,
-  and `GOPROXY` was `https://proxy.golang.org,direct` (`stageA-linux.log:21`,
+  fourth (`stageA.sh:15`, `stageC.sh:16`). So, by inference, the macOS
+  missing-dependency result does not show that DepMag's own setting stopped the
+  lookup. On Linux the scripts set none of the first three, and `GOPROXY` was
+  `https://proxy.golang.org,direct` (`stageA-linux.log:21`,
   `stageC-linux.log:21`).
 - **No online phase probes the network**, on any platform: the scripts probe in
   the offline phase only (`stageA.sh:47-52`, `stageC.sh:53-58`). In stage A,
   "online" is the scripts' name for the phase. In stage C the clone from GitHub
-  used the network.
+  succeeded (`stageC.sh:29`, `stageC-linux.log:25-26`), so the network was
+  reachable then, by inference.
 - **Coverage is narrow** (read from `stageA.sh:21-67` and `stageC.sh:21-73`).
   The scripts run the binary with no arguments and as `surface` only, never as
   `impact` or `who`, and only on the README's example and one fixture. The Go
-  version is 1.27.1 in every transcript, not the minimum 1.26.3
-  (`README.md:114-115` at `3f0065e`), and no transcript is from an amd64
-  machine.
+  version is 1.27.1 in every transcript (`stageA-linux.log:17`,
+  `stageA-macos-2.log:8`, `stageA-macos.log:19`, `stageC-linux.log:17`), not the
+  minimum 1.26.3 (`README.md:114-115` at `3f0065e`), and each of those lines
+  says arm64, so none is from an amd64 machine.
 
 ## Transcripts and scripts
 
@@ -250,7 +255,7 @@ both stage A runs above and before stage C.
 
 A new container from `golang:1.27.1` (`run-linux-c.sh:4`), with the image ID
 stage A used (`stageC-linux.log:2`). This is the only platform on which `v0.2.0`
-was verified from the published tag.
+was verified from the published tag (relayed by the advisor).
 
 | Step | Evidence |
 |---|---|
