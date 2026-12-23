@@ -70,7 +70,9 @@ advisor:
 - to let the candidate that adds this record also append a note to
   `FIRST-RELEASE-SCOPE.md` and correct the `go install` paragraph of
   `README.md`;
-- to run `make check` on `3f0065e` on the owner's Mac (*Final-tip checks*).
+- to run `make check` on `3f0065e` on the owner's Mac (*Final-tip checks*);
+- to write everything in this record, `FIRST-RELEASE-SCOPE.md` and `README.md` in
+  English.
 
 ## Gaps
 
@@ -408,7 +410,8 @@ both stage A runs above and before stage C and every later check.
   candidate, not here.
 
 The local run that passed. Everything here is read from the script and the log
-named:
+named. The times this record gives from the two `make check` logs are
+transcribed from them, not quoted:
 
 | Step | Evidence |
 |---|---|
@@ -416,7 +419,7 @@ named:
 | Host and tools | `Darwin 25.5.0 arm64` (`makecheck-3f0065e-2.log:4`); macOS 26.5, build 25F71 (`:5-7`); `go version go1.27.1 darwin/arm64` (`:9`); `git version 2.50.1 (Apple Git-155)` (`:10`); `GNU Make 3.81` (`:11`). `go env`: GOOS `darwin`, GOARCH `arm64`, GOPROXY `off`, GOFLAGS empty, GOTOOLCHAIN `local` (`:13-17`). |
 | Acquisition | `git clone -q https://github.com/lucaf/depmag src`, then `git checkout -q --detach` of the full SHA (`makecheck-2.sh:23`, `:27`): `clone exit 0`, `checkout exit 0` (`makecheck-3f0065e-2.log:19-20`). `HEAD 3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:21`). |
 | Clean tree | `git status --porcelain` printed nothing before or after: `status before: []` (`makecheck-3f0065e-2.log:22`), `status after: []` (`:56`). |
-| Time | `start mer. 23 déc. 2026 13:41:14 UTC` (`makecheck-3f0065e-2.log:24`); `end mer. 23 déc. 2026 13:56:46 UTC` (`:54`). |
+| Time | Start 2026-12-23 13:41:14 UTC (`makecheck-3f0065e-2.log:24`); end 2026-12-23 13:56:46 UTC (`:54`). |
 | Checks before the tests | `ok  check-fmt`, `ok  check-vet`, `ok  check-yaml` (`makecheck-3f0065e-2.log:25-27`); `OK  governance scripts` (`:39`). |
 | Result | `ok  check-test` (`makecheck-3f0065e-2.log:52`), `OK  make check` (`:53`), `make check exit 0` (`:55`). |
 
@@ -444,17 +447,17 @@ ok   github.com/lucaf/depmag/internal/scopecheck 34.362s
 ```
 
 *The first attempt.* `makecheck-3f0065e.log` has the same HEAD (`:21`), started
-at `mer. 23 déc. 2026 13:24:30 UTC` (`:24`), and ends with `FAIL check-test`
-(`:1417`) and `make check exit 2` (`:1421`). The two scripts differ in two lines
-(measured for this record, with `diff`): the log's name (`makecheck.sh:4`,
+at 2026-12-23 13:24:30 UTC (`:24`), and ends with `FAIL check-test` (`:1417`)
+and `make check exit 2` (`:1421`). The two scripts differ in two lines (measured
+for this record, with `diff`): the log's name (`makecheck.sh:4`,
 `makecheck-2.sh:4`), and `GOWORK=off`, which only the first sets
 (`makecheck.sh:11`, `makecheck-2.sh:11`). `GOWORK=off` turns Go workspaces off.
 The first log reports 150 failed tests, not counting subtests
 (`makecheck-3f0065e.log:40-1406`). Each one, and each failed subtest, uses a
 fixture with a `go.work` file: one kept under `internal/collect/testdata`, a
-copy of one, or one the test writes itself (measured for this record, by matching
-each failure to its fixture in the log or in the test's source at `3f0065e`).
-That `GOWORK=off` caused the failures is an inference.
+copy of one, or one the test writes itself (measured for this record, by
+matching each failure to its fixture in the log or in the test's source at
+`3f0065e`). That `GOWORK=off` caused the failures is an inference.
 
 ## Stage C, Linux
 
