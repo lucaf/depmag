@@ -39,7 +39,9 @@ func setGoEnv(t *testing.T, goflags, goenv, gowork, effective string) {
 // command's effective GOFLAGS is exactly want.
 func requireGoflags(t *testing.T, want string) {
 	t.Helper()
-	cmd := exec.Command("go", "env", "GOFLAGS")
+	// -changed=false, so that an inherited -changed does not make it print the
+	// variable's name too.
+	cmd := exec.Command("go", "env", "-changed=false", "GOFLAGS")
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
 	out, err := cmd.Output()
 	if err != nil {

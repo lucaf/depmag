@@ -3279,6 +3279,28 @@ succeeds and prints too little.
 **Severity:** no wrong result, since the run stops with exit 2. The user is
 told the wrong cause. Removing `-changed` from `GOFLAGS` avoids it.
 
+*Note added 2026-12-23, on `candidate/d72-d73`.* Repaired there, and left open
+here for the owner to close. Where `go env -json` answers without `GOMOD`,
+which a full answer always holds, DepMag asks again with `-changed=false` on
+the command line, which the Go command applies after `GOFLAGS` (`envJSON`,
+`internal/gotool/env.go`, called by `Env`). `-changed` is then an entry
+DepMag does not know, which §2.2.1 drops and warns of, and an entry §2.2.1
+refuses beside it gets its own diagnostic. The flag is not passed on every
+run: a Go command that does not know it would refuse it, and §9 establishes
+no minimum version of the invoked toolchain.
+`TestAnInheritedChangedFlagIsDroppedAndWarnedOf` and
+`TestAnInheritedChangedFlagHidesNoRefusal`
+(`cmd/depmag/changedflag_test.go`) hold it. twotargets and workspace have no
+direct root, so `impact` exits 2 there with an empty `GOFLAGS` too; under
+`-changed` it now does so in the same bytes, and `impact` runs that exit 0
+are tested on testmodes and localboundary. Built binaries, with and without
+the repair, were compared on go1.26.3, go1.26.8 and go1.27.1, darwin/arm64:
+`-changed=false`, `-C=/tmp`, `-u`, `-w`, `-race` and `-test` give the same
+exit and the same bytes as before.
+
+`docs/USER-MANUAL.md` still lists this under what does not work, and
+`docs/RELEASE-NOTES-v0.2.0.md` describes v0.2.0, of which it stays true.
+
 ### D73 — A screen or a warning that cannot be written is lost, and the run exits 0
 
 Filed on the owner's brief of 2026-12-22, and not repaired. Measured at

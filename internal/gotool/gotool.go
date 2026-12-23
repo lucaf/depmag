@@ -305,7 +305,7 @@ type GoEnv struct {
 // `go env -w`. Reading it from the process environment alone would miss those,
 // and they affect `go list` just the same.
 func (r *Runner) Env() (GoEnv, error) {
-	out, err := r.run("env", "-json")
+	out, err := r.envJSON()
 	if err != nil {
 		return GoEnv{}, err
 	}
