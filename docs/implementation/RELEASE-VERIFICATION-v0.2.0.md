@@ -1,15 +1,17 @@
 # Release verification: v0.2.0
 
-The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s
-*Installation and first-use verification*, for the release `v0.2.0`, a check of
-`go install` and the checksum database made after publication, and what they
-leave open. This record is not normative.
+The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s *Installation
+and first-use verification*, for the release `v0.2.0`; checks made after
+publication, of `go install` and the checksum database, of Go 1.26.3 and of
+emulated linux/amd64; and what they leave open. This record is not normative.
 
-*Commit.* `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. Stage A ran on this
-commit (`stageA-linux.log:38`, `stageA-macos-2.log:18`) before the tag was made,
-by the tag's date measured under *Stage B*. Stage C ran on the published tag
+*Commit.* `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. Stage A ran on this commit
+(`stageA-linux.log:38`, `stageA-macos-2.log:18`) before the tag was made, by the
+tag's date measured under *Stage B*. Stage C ran on the published tag
 (`stageC-linux.log:45-47`, `stageC-macos.log:35-37`), on linux/arm64 and
-darwin/arm64 only (relayed by the advisor).
+darwin/arm64 only (relayed by the advisor). Later checks also built the
+published tag, on linux/arm64 with two Go versions (`extra-go1263.log:76-78`,
+`:154-156`) and on linux/amd64 under emulation (`extra-amd64.log:74-76`).
 
 *Sources.* Each fact below has one of these sources, named beside it or in the
 heading or paragraph that introduces it:
@@ -30,24 +32,26 @@ local path, and tabs are shown as single spaces.
 
 ## Result
 
-| Stage | linux/arm64 | darwin/arm64 | WSL |
-|---|---|---|---|
-| A, the commit, before the tag | Run; every step as expected | Run; every step as expected, except that the network being disabled for the offline step is not shown (*Gaps*) | Not run |
-| C, the published tag | Run; every step as expected | Run; every step as expected, with the same exception | Not run |
-| `go install` at `v0.2.0`, after publication, not a stage | Run; every step as expected | Not run | Not run |
+| What | linux/arm64 | darwin/arm64 | linux/amd64, emulated | WSL |
+|---|---|---|---|---|
+| Stage A: the commit, before the tag | Run; every step as expected | Run; every step as expected, except that the network being disabled for the offline step is not shown (*Gaps*) | Not run | Not run |
+| Stage C: the published tag, go1.27.1 | Run; every step as expected | Run; every step as expected, with the same exception | Not run as a stage; see the next row | Not run |
+| Later check: the published tag, built and run | Run with go1.26.3, and with a go1.27.1 binary on go1.26.3; every step as expected | Not run | Run with go1.27.1; every step as expected | Not run |
+| Later check: `go install` at `v0.2.0` | Run with go1.27.1; every step as expected | Not run | Run with go1.27.1; every step as expected | Not run |
 
 "As expected" is this record's summary of the tables below, against the steps
 `FIRST-RELEASE-SCOPE.md:397-405` at `3f0065e` lists for stage A. Stage C records
-the same evidence (`FIRST-RELEASE-SCOPE.md:412-414`). For `go install`, the
-comparison leaves out the steps about a checkout and the documented `go build`
-command. "Not run" is relayed by the advisor. One detail of those steps is not
-shown on any platform: that `depmag surface -h` writes the flags to standard
-error. The scripts send both streams to one log (`run-linux.sh:8`,
+the same evidence (`FIRST-RELEASE-SCOPE.md:412-414` at `3f0065e`). The later
+checks are not stages; they are compared with the same list. For `go install`,
+the comparison leaves out the steps about a checkout and the documented `go
+build` command. "Not run" is relayed by the advisor. One detail of those steps
+is not shown on any platform: that `depmag surface -h` writes the flags to
+standard error. The scripts send both streams to one log (`run-linux.sh:8`,
 `macos-online.sh:5`, `run-linux-c.sh:7`, `macos-c-online.sh:5`,
-`run-goinstall.sh:7`). In two Linux logs the flags appear after the exit status,
-which the scripts print once the command has ended (`stageA-linux.log:78-94`,
-`stageC-linux.log:73-103`). That suggests, by inference, that the flags came
-through the other stream.
+`run-goinstall.sh:7`, `run-extra.sh:29`). In two Linux logs the flags appear
+after the exit status, which the scripts print once the command has ended
+(`stageA-linux.log:78-94`, `stageC-linux.log:73-103`). That suggests, by
+inference, that the flags came through the other stream.
 
 ## Gaps
 
@@ -57,28 +61,33 @@ through the other stream.
   mount is in scope is still the open question O9
   (`docs/decisions/PENDING-DECISIONS.md:2101` at `3f0065e`, measured for this
   record).
-- **Stage C was run on linux/arm64 and darwin/arm64 only** (relayed by the
-  advisor). It ran on linux/arm64 first, on the advisor's recommendation, and on
-  darwin/arm64 later the same day; the owner stated no decision about other
-  platforms (relayed by the advisor).
-- **`go install` at `v0.2.0` was checked on linux/arm64 only** (relayed by the
-  advisor). It is not verified on any other platform, darwin/arm64 included. It
-  was not run on macOS because Go commands on the owner's Mac run with
-  `GOPROXY=off`, a standing instruction of the owner to the advisor, and the
-  owner gave no exception for this check (relayed by the advisor).
+- **The published tag was verified on linux/arm64, on darwin/arm64 and on
+  linux/amd64 under emulation only** (relayed by the advisor), the first two in
+  stage C. Stage C ran on linux/arm64 first, on the advisor's recommendation,
+  and on darwin/arm64 later the same day; the owner stated no decision about
+  other platforms (relayed by the advisor).
+- **linux/amd64 was not verified on amd64 hardware.** It ran under emulation on
+  the owner's arm64 Mac; whether QEMU or Rosetta did the emulation was not
+  recorded (relayed by the advisor).
+- **`go install` at `v0.2.0` was checked on linux/arm64 and on emulated
+  linux/amd64 only** (relayed by the advisor). It is not verified anywhere else,
+  darwin included. It was not run on macOS because Go commands on the owner's
+  Mac run with `GOPROXY=off`, a standing instruction of the owner to the
+  advisor, and the owner gave no exception for this check (relayed by the
+  advisor).
 - **`go install` is not a supported route.** `FIRST-RELEASE-SCOPE.md:386-388` at
   `3f0065e`, written for `v0.1.0`, asks for a separate verification plan,
   approved and completed, before the route is advertised as supported;
   `:1160-1163` applies that to the route in general. No such plan exists
-  (relayed by the advisor), and the check recorded here is not one.
+  (relayed by the advisor), and the checks recorded here are not one.
 - **The release-identifier check did not query the checksum database.** That
   check, of `v0.2.0`, was made before publication
   (`FIRST-RELEASE-SCOPE.md:1182-1188` at `3f0065e`, itself relayed there). The
   lookup under *`go install`, Linux* was made after publication and does not
   change that.
 - **Whether the proxy or the `direct` fallback served `go install` is not
-  shown.** The log says only `go: downloading github.com/lucaf/depmag v0.2.0`
-  (`goinstall-linux.log:49`).
+  shown.** The logs say only `go: downloading github.com/lucaf/depmag v0.2.0`
+  (`goinstall-linux.log:49`, `extra-amd64.log:102`).
 - **CI on `3f0065e` was not seen.** After pushing `main` the owner wrote "Done.
   CI green"; the advisor saw no CI page (relayed by the advisor). When that was,
   relative to the tag, is not recorded.
@@ -96,6 +105,12 @@ through the other stream.
 - **An earlier macOS attempt stopped partway and is not counted.** The SHA-256
   of its binary differs from the counted run's; the cause was not investigated.
   See *Earlier macOS attempt*.
+- **Two go1.27.1 builds of the tag on linux/arm64 differ.** The SHA-256 in
+  `extra-go1263.log:83` is not the one in `stageC-linux.log:52`, although the
+  commit (`extra-go1263.log:76`, `stageC-linux.log:45`), the image ID
+  (`extra-go1263.log:30`, `stageC-linux.log:2`) and the toolchain
+  (`extra-go1263.log:47`, `stageC-linux.log:17`) are the same. The cause was not
+  investigated.
 - **That the network was disabled for the macOS offline phases is not shown**,
   in stage A or in stage C. Each transcript shows a DNS resolution timeout and
   `curl exit 28` in one probe (`stageA-macos-2.log:182-183`,
@@ -111,27 +126,33 @@ through the other stream.
   record). On macOS the scripts set the first three in every phase
   (`macos-online.sh:4`, `macos-offline.sh:4`, `macos-c-online.sh:4`,
   `macos-c-offline.sh:8`); on every platform they set the fourth
-  (`stageA.sh:15`, `stageC.sh:16`, `stageC-macos.sh:16`, `goinstall.sh:15`). So,
-  by inference, the macOS missing-dependency results do not show that DepMag's
-  own setting stopped the lookup. On Linux the scripts set none of the first
-  three where the binary runs (measured for this record, by searching every
-  script), and `GOPROXY` was `https://proxy.golang.org,direct`
-  (`stageA-linux.log:21`, `stageC-linux.log:21`, `goinstall-linux.log:21`).
-- **No online phase of stage A or C probes the network.** The stage scripts
-  probe in the offline phase only (`stageA.sh:47-52`, `stageC.sh:53-58`,
-  `stageC-macos.sh:53-58`). In stage A, "online" is the scripts' name for the
-  phase. In stage C the clones from GitHub succeeded (`stageC.sh:29`,
-  `stageC-linux.log:25-26`; `stageC-macos.sh:29`, `stageC-macos.log:16-35`), so
-  the network was reachable then, by inference.
+  (`stageA.sh:15`, `stageC.sh:16`, `stageC-macos.sh:16`, `goinstall.sh:15`,
+  `extra.sh:19`). So, by inference, the macOS missing-dependency results do not
+  show that DepMag's own setting stopped the lookup. On Linux the scripts set
+  none of the first three where the binary runs (measured for this record, by
+  searching every script), and `GOPROXY` was `https://proxy.golang.org,direct`
+  (`stageA-linux.log:21`, `stageC-linux.log:21`, `goinstall-linux.log:21`,
+  `extra-go1263.log:51`, `:130`, `extra-amd64.log:49`).
+- **No online phase of stage A or C, or of the Go 1.26.3 and linux/amd64 checks,
+  probes the network.** Their scripts probe in the offline phase only
+  (`stageA.sh:47-52`, `stageC.sh:53-58`, `stageC-macos.sh:53-58`,
+  `extra.sh:120-121`, `:136-137`). In stage A, "online" is the scripts' name for
+  the phase. In the others the clones from GitHub succeeded (`stageC.sh:29`,
+  `stageC-linux.log:25-26`; `stageC-macos.sh:29`, `stageC-macos.log:16-35`;
+  `extra.sh:39`, `extra-go1263.log:56-76`, `:135-154`, `extra-amd64.log:54-74`),
+  so the network was reachable then, by inference.
 - **Coverage is narrow** (read from `stageA.sh:21-67`, `stageC.sh:21-73`,
-  `stageC-macos.sh:21-73` and `goinstall.sh:22-76`). The scripts run the binary
-  with no arguments and as `surface` only, never as `impact` or `who`, and only
-  on the README's example and one fixture. The Go version is 1.27.1 in every
-  transcript (`stageA-linux.log:17`, `stageA-macos-2.log:8`,
-  `stageA-macos.log:19`, `stageC-linux.log:17`, `stageC-macos.log:8`,
-  `goinstall-linux.log:17`), not the minimum 1.26.3 (`README.md:114-115` at
-  `3f0065e`), and each of those lines says arm64, so none is from an amd64
-  machine.
+  `stageC-macos.sh:21-73`, `goinstall.sh:22-76` and `extra.sh:59-139`). The
+  scripts run the binary with no arguments and as `surface` only, never as
+  `impact` or `who`, and only on the README's example and one fixture. Two Go
+  versions were used: 1.27.1 everywhere (`stageA-linux.log:17`,
+  `stageA-macos-2.log:8`, `stageA-macos.log:19`, `stageC-linux.log:17`,
+  `stageC-macos.log:8`, `goinstall-linux.log:17`, `extra-go1263.log:47`,
+  `extra-amd64.log:45`), and 1.26.3 on linux/arm64 only
+  (`extra-go1263.log:126`).
+- **One mixed pair of Go versions was run, in one direction:** a binary built
+  with go1.27.1, analysing with go1.26.3, on linux/arm64. The reverse direction
+  and every other pair were not run (relayed by the advisor).
 
 ## Transcripts and scripts
 
@@ -147,13 +168,28 @@ through the other stream.
 | `stageC-macos.log` | Stage C, darwin/arm64. |
 | `goinstall.sh`, `run-goinstall.sh` | The scripts behind `goinstall-linux.log`. |
 | `goinstall-linux.log` | `go install` and the checksum database, linux/arm64. |
+| `extra.sh`, `run-extra.sh` | The scripts behind the next two logs. |
+| `extra-go1263.log` | The Go 1.26.3 and mixed-version checks, linux/arm64. |
+| `extra-amd64.log` | The published tag and `go install`, linux/amd64 under emulation. |
+| `extra-manifest.json` | The manifest list of `golang:1.27.1`, from `docker manifest inspect`. |
 | `main.bundle` | The Git bundle stage A cloned from. |
 
-*Relayed by the advisor:* stages A and C and the `go install` check were run on
-2026-12-23 (UTC) by one Claude session outside this project and without its
-governance. The owner started it with prompts the advisor wrote; the session
-wrote the scripts from those prompts and ran them, except for the macOS offline
-phase of stage C (*Gaps*). The descriptions in the table are relayed too.
+*Relayed by the advisor:* stages A and C, the `go install` check and the checks
+of Go 1.26.3 and linux/amd64 were run on 2026-12-23 (UTC) by one Claude session
+outside this project and without its governance. The owner started it with
+prompts the advisor wrote; the session wrote the scripts from those prompts and
+ran them, except for the macOS offline phase of stage C (*Gaps*). The
+descriptions in the table are relayed too.
+
+*Also relayed by the advisor:* the first attempt at the checks of Go 1.26.3 and
+linux/amd64 stopped at `docker manifest inspect golang:1.27.1`, on an EOF from
+Docker Hub's CDN, and left `extra-manifest.json` empty. On the owner's
+instruction the session reran that one command once, overwriting the empty file,
+and continued. The wrapper then printed "all done", which `run-extra.sh:84-86`
+prints only if both parts pass. `extra.sh` stops at the first unexpected exit
+status (`extra.sh:27-29`) and `run-extra.sh` checks the disconnect before each
+offline phase (`run-extra.sh:31-38`). Neither log contains a `STOP` line
+(measured for this record, with `grep`).
 
 *The bundle, measured for this record.* `git bundle list-heads` prints one line,
 `3f0065ecb6a03dfe2410f3a3b6750107dbd35132 refs/heads/main`.
@@ -165,16 +201,21 @@ A cloned it is not shown.
 
 - The commands each log prints as run (`stageA-linux.log:96-105`,
   `stageA-macos-2.log:76-85`, `stageC-linux.log:105-114`,
-  `stageC-macos.log:95-104`, `goinstall-linux.log:118-127`) are byte-identical to
+  `stageC-macos.log:95-104`, `goinstall-linux.log:118-127`,
+  `extra-go1263.log:265-274`, `extra-amd64.log:184-193`) are byte-identical to
   `README.md:156-163` followed by `README.md:180-181`.
-- In all five of those logs, online and offline, the run 1 lines cited below are
-  byte-identical to `README.md:171-174`, and the run 2 lines to
+- In all seven of those logs, online and offline, the run 1 lines cited below
+  are byte-identical to `README.md:171-174`, and the run 2 lines to
   `README.md:187-188`.
 - In each log, everything printed from `-- run 1` to the missing dependency's
   exit status is byte-identical online and offline: `stageA-linux.log:107-197`
   and `208-298`; `stageA-macos-2.log:87-177` and `185-275`;
   `stageC-linux.log:116-206` and `217-307`; `stageC-macos.log:106-196` and
-  `204-294`; `goinstall-linux.log:129-219` and `230-320`.
+  `204-294`; `goinstall-linux.log:129-219` and `230-320`;
+  `extra-go1263.log:276-366` and `471-561`, and `369-459` and `564-654`;
+  `extra-amd64.log:288-378` and `483-573`. The exception is the built binary in
+  `extra-amd64.log`, `195-285` and `390-480`: the same lines, with `exit 2` in
+  another place (see *linux/amd64, emulated*).
 
 ## Stage A, Linux
 
@@ -273,7 +314,7 @@ except where a line says otherwise.
 `tag`; `git rev-parse 'v0.2.0^{commit}'` prints
 `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. The tag object's own date, read with
 `git for-each-ref` and converted to UTC, is 2026-12-23 09:15:09, which is after
-both stage A runs above and before both stage C runs and the `go install` check.
+both stage A runs above and before stage C and every later check.
 
 ### Final-tip checks
 
@@ -329,9 +370,10 @@ Not run. See *Gaps*.
 
 ## `go install`, Linux
 
-A check made after publication, on linux/arm64 only. It is not part of stage C,
-and does not make the route a supported one (*Gaps*). A new container from
-`golang:1.27.1` (`run-goinstall.sh:4`), with the image ID stage A used
+A check made after publication, on linux/arm64. For emulated linux/amd64 see the
+section below. It is not part of stage C, and does not make the route a
+supported one (*Gaps*). A new container from `golang:1.27.1`
+(`run-goinstall.sh:4`), with the image ID stage A used
 (`goinstall-linux.log:2`).
 
 | Step | Evidence |
@@ -376,19 +418,93 @@ The direct download from GitHub (`goinstall-linux.log:75-82`):
 the direct download and in the installed binary's build information
 (`goinstall-linux.log:37`, `:75`, `:55`), and the `go.mod` hash is the same in
 the first two (`:38`, `:76`) (measured for this record, by comparing those
-lines). The direct download names `refs/tags/v0.2.0` and commit `3f0065e`. So, by
-inference, the module content that the checksum database records and the binary
-reports is the content of the published tag. The executable's SHA-256 is a hash
-of the binary, a different thing from the module hash, and is not expected to
-equal it.
+lines). The direct download names `refs/tags/v0.2.0` and commit `3f0065e`. So,
+by inference, the module content that the checksum database records and the
+binary reports is the content of the published tag. The executable's SHA-256 is
+a hash of the binary, a different thing from the module hash, and is not
+expected to equal it.
+
+## Go 1.26.3, Linux
+
+A check made after publication, on linux/arm64. Go 1.26.3 is the version of the
+`go` directive (`go.mod:3` at `3f0065e`, measured for this record). In a
+`golang:1.27.1` container the tag was built with go1.27.1; in a `golang:1.26.3`
+container it was built with go1.26.3, and the go1.27.1 binary was copied in
+(`run-extra.sh:50-66`). In the second container both binaries ran the same
+cases, analysing with that container's go1.26.3.
+
+| Step | Evidence |
+|---|---|
+| Images | `golang:1.27.1`: image ID `sha256:162be5298a40ed317005c8339c6de4d10d3eef336d66dc8e9259b03ab9d3a6d2`, linux/arm64 (`extra-go1263.log:30`), the one stage A used. `golang:1.26.3`, pulled for this check (`:2-28`): image ID `sha256:2d6c80227255c3112a4d08e67ba98e58efd3846daf15d9d7d4c389565d881b1a`, linux/arm64 (`:29`). |
+| Time | go1.27.1 build `Wed Dec 23 10:51:49 UTC 2026` (`extra-go1263.log:34`); online phase `Wed Dec 23 10:52:42 UTC 2026` (`:113`); offline phase `Wed Dec 23 10:53:12 UTC 2026` (`:466`). |
+| Environment, go1.27.1 container | `Debian GNU/Linux 13 (trixie)`, `DEBIAN_VERSION_FULL=13.7` (`extra-go1263.log:37`, `:42`); aarch64 (`:36`); `go version go1.27.1 linux/arm64` (`:47`); `git version 2.47.3` (`:48`). `go env`: GOOS `linux`, GOARCH `arm64`, GOPROXY `https://proxy.golang.org,direct`, GOSUMDB `sum.golang.org`, GOFLAGS empty, GOTOOLCHAIN `local` (`:49-54`). |
+| Environment, go1.26.3 container | `Debian GNU/Linux 13 (trixie)` (`extra-go1263.log:116`), but `DEBIAN_VERSION_FULL=13.5` (`:121`), where every `golang:1.27.1` container reports 13.7 (`:42`, `stageA-linux.log:12`, `stageC-linux.log:12`, `goinstall-linux.log:12`, `extra-amd64.log:40`); aarch64 (`extra-go1263.log:115`); `go version go1.26.3 linux/arm64` (`:126`); `git version 2.47.3` (`:127`). `go env`: the same values (`:128-133`). In both containers, new `HOME`, `GOPATH`, `GOBIN`, `GOMODCACHE` and `GOCACHE`, and `GOENV=off` (`extra.sh:12-19`). |
+| Acquisition | `git clone https://github.com/lucaf/depmag`, then `git checkout v0.2.0` (`extra.sh:39-41`), in each container. HEAD `3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`extra-go1263.log:76`, `:154`); `git rev-parse v0.2.0`: `932b5f81dc0c2eb959c17e1a6aedbfe3c113daac` (`:77`, `:155`); `git cat-file -t v0.2.0`: `tag` (`:78`, `:156`). |
+| Build | `go build -o depmag ./cmd/depmag` (`extra.sh:52`): `build exit 0` with go1.27.1 (`extra-go1263.log:82`) and with go1.26.3 (`:160`). |
+| Provenance, go1.27.1 build | `git status --porcelain`, before the build, printed nothing: `status exit 0` (`extra-go1263.log:79-80`). SHA-256 `8d5b19f49c42e7595ac7db82e0d30d3eca2938147952dd75116377069ca644a4` (`:83`), not stage C's (*Gaps*). `go version`: `depmag: go1.27.1` (`:84`). `go version -m`: `mod github.com/lucaf/depmag v0.2.0` (`:87`), `vcs.revision=3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:100`), `vcs.modified=false` (`:102`). |
+| Provenance, go1.26.3 build | `git status --porcelain`, before the build, printed nothing: `status exit 0` (`extra-go1263.log:157-158`). SHA-256 `f7725a73b6d0a089f19a8f424c77c6222b8afd0a9c78bc2f13185bdb60b85566` (`:161`). `go version`: `depmag: go1.26.3` (`:162`). `go version -m`: `mod github.com/lucaf/depmag v0.2.0` (`:165`), `vcs.revision=3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:177`), `vcs.modified=false` (`:179`). |
+| Copy of the go1.27.1 binary | `copy exit 0` (`extra-go1263.log:108`). The SHA-256 is that of the go1.27.1 build in both containers (`:109-110`), and again before the runs (`:181`). There `go version -m` reports `go1.27.1` (`:182`), the same `mod` (`:184`), revision (`:197`) and `vcs.modified=false` (`:199`). |
+| Invocation outside the checkout | go1.26.3 build: usage, `exit 2` (`extra-go1263.log:201-209`); the flags, `exit 2` (`:210-231`). go1.27.1 build: usage, `exit 2` (`:233-241`); the flags, `exit 2` (`:242-263`). |
+| First use, go1.26.3 build | Run 1: `exit 0` (`extra-go1263.log:309`), with the README's lines (`:301-304`). Run 2: `exit 0` (`:358`), with the README's row (`:335-336`). |
+| First use, go1.27.1 build | Run 1: `exit 0` (`extra-go1263.log:402`), with the README's lines (`:394-397`). Run 2: `exit 0` (`:451`), with the README's row (`:428-429`). |
+| Missing dependency | The same case as stage A (`extra.sh:84-91`): `exit 2` with the go1.26.3 build (`extra-go1263.log:366`) and with the go1.27.1 build (`:459`). |
+| Offline | `disconnect exit 0` (`extra-go1263.log:463`); `docker inspect` of the container's networks: `{}` (`:464`). Probe: `curl: (6) Could not resolve host: proxy.golang.org`, `curl exit 6` (`:468-469`). go1.26.3 build: run 1 `exit 0` (`:504`), with `:496-499`; run 2 `exit 0` (`:553`), with `:530-531`; missing dependency `exit 2` (`:561`). go1.27.1 build: run 1 `exit 0` (`:597`), with `:589-592`; run 2 `exit 0` (`:646`), with `:623-624`; missing dependency `exit 2` (`:654`). |
+| Screens | All eight say `produced by DepMag v0.2.0, revision 3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`extra-go1263.log:278`, `:312`, `:371`, `:405`, `:473`, `:507`, `:566`, `:600`) and `go 1.24, analysed with go1.26.3` (`:285`, `:319`, `:378`, `:412`, `:480`, `:514`, `:573`, `:607`). |
+
+Online, the two binaries printed the same bytes from `-- run 1` to the missing
+dependency's exit status (`extra-go1263.log:276-366` and `369-459`, measured for
+this record, with `cmp`). Only this direction and this pair of versions were run
+(*Gaps*).
+
+## linux/amd64, emulated
+
+A check made after publication, of the published tag and of `go install`, in a
+linux/amd64 container under emulation on the owner's arm64 Mac, not on amd64
+hardware (relayed by the advisor).
+
+| Step | Evidence |
+|---|---|
+| Image | `golang@sha256:8b6d507b46291cf17022e79e4edcc7fefb0ee1cd66ad40088a55e429552d6f05` (`extra-amd64.log:2`), the linux/amd64 entry of `extra-manifest.json:8-11`. The local image is linux/amd64 (`extra-amd64.log:28`). |
+| Time | Online phase `Wed Dec 23 10:54:32 UTC 2026` (`extra-amd64.log:32`); offline phase `Wed Dec 23 10:57:04 UTC 2026` (`:385`). |
+| Environment | `Debian GNU/Linux 13 (trixie)`, `DEBIAN_VERSION_FULL=13.7` (`extra-amd64.log:35`, `:40`); x86_64 (`:34`); `go version go1.27.1 linux/amd64` (`:45`); `git version 2.47.3` (`:46`). `go env`: GOOS `linux`, GOARCH `amd64`, GOPROXY `https://proxy.golang.org,direct`, GOSUMDB `sum.golang.org`, GOFLAGS empty, GOTOOLCHAIN `local` (`:47-52`). The script unsets GOPROXY and GOSUMDB, so these are the defaults (`extra.sh:19-21`). New `HOME`, `GOPATH`, `GOBIN`, `GOMODCACHE` and `GOCACHE`, and `GOENV=off` (`extra.sh:12-19`). |
+| Acquisition | `git clone https://github.com/lucaf/depmag`, then `git checkout v0.2.0` (`extra.sh:39-41`). HEAD `3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`extra-amd64.log:74`); `git rev-parse v0.2.0`: `932b5f81dc0c2eb959c17e1a6aedbfe3c113daac` (`:75`); `git cat-file -t v0.2.0`: `tag` (`:76`). |
+| Build | `go build -o depmag ./cmd/depmag` (`extra.sh:52`): `build exit 0` (`extra-amd64.log:80`). |
+| Provenance, built | `git status --porcelain`, before the build, printed nothing: `status exit 0` (`extra-amd64.log:77-78`). SHA-256 `a1b54e9290a66169e7f02107dc17e198ed623cf34498010cba0db808051a9811` (`:81`). `go version`: `depmag: go1.27.1` (`:82`). `go version -m`: `mod github.com/lucaf/depmag v0.2.0` (`:85`), `vcs.revision=3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:98`), `vcs.modified=false` (`:100`). |
+| Install | `go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` (`extra.sh:6`, `:127`): `install exit 0` (`extra-amd64.log:103`). |
+| Provenance, installed | SHA-256 of the executable `25ca6fab8b2f0f1e436774e1e597af425dca51bfd8fbb181c6551f7b186980bc` (`extra-amd64.log:104`). `go version -m`: `[…]: go1.27.1` (`:105`), `mod github.com/lucaf/depmag v0.2.0 h1:NfSZ8wqhG6koznbk3BujFW1i0pWu45H/i1mtcthMXPI=` (`:107`), the module hash of `goinstall-linux.log:37`, and no `vcs` line (`:105-118`). |
+| Invocation outside the checkout | Built: usage, `exit 2` (`extra-amd64.log:120-128`); the flags, `exit 2` (`:129-150`). Installed: usage, `exit 2` (`:152-160`); the flags, `exit 2` (`:161-182`). |
+| First use, built | Run 1: `exit 0` (`extra-amd64.log:228`), with the README's lines (`:220-223`). Run 2: `exit 0` (`:277`), with the README's row (`:254-255`). |
+| First use, installed | Run 1: `exit 0` (`extra-amd64.log:321`), with the README's lines (`:313-316`). Run 2: `exit 0` (`:370`), with the README's row (`:347-348`). |
+| Missing dependency | The same case as stage A (`extra.sh:84-91`): `exit 2`, built (`extra-amd64.log:285`) and installed (`:378`). |
+| Offline | `disconnect exit 0` (`extra-amd64.log:382`); `docker inspect` of the container's networks: `{}` (`:383`). Probe: `curl: (6) Could not resolve host: proxy.golang.org`, `curl exit 6` (`:387-388`). Built: run 1 `exit 0` (`:423`), with `:415-418`; run 2 `exit 0` (`:472`), with `:449-450`; missing dependency `exit 2` (`:475`). Installed: run 1 `exit 0` (`:516`), with `:508-511`; run 2 `exit 0` (`:565`), with `:542-543`; missing dependency `exit 2` (`:573`). |
+| Screens | Built, all four: `produced by DepMag v0.2.0, revision 3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`extra-amd64.log:197`, `:231`, `:392`, `:426`). Installed, all four: `produced by DepMag v0.2.0`, with no revision (`:290`, `:324`, `:485`, `:519`). |
+
+*The order of the lines at `extra-amd64.log:475`.* In the built binary's offline
+missing-dependency case, `exit 2` is printed before the diagnostic
+(`:476-480`), not after it as in the other missing-dependency cases. The text of
+the lines is the same as in the other runs (measured for this record, with
+`cmp`), and the script required exit status 2 (`extra.sh:90-91`). The cause was
+not measured. The advisor's inference, relayed, is that standard output and
+standard error travel separately through `docker exec` and can interleave, as at
+`stageA-linux.log:64` and `:78`.
+
+## The release notes
+
+`docs/RELEASE-NOTES-v0.2.0.md`, read at `3f0065e`, describes what had been run
+when the notes were written (`:88`). In that frame it says that `go install` was
+not verified for `v0.2.0` (`:70-71`), and that no binary built by one Go version
+and run against another had been tested (`:94-95`). The `go install` runs and
+the mixed-version run recorded here came later and extend that evidence; they do
+not contradict those statements.
 
 ## Missing dependency
 
 The placeholder `go.sum` has two lines, for `example.com/absent/pkg v1.4.2` and
 `example.com/absent/pkg v1.4.2/go.mod` (`stageA.sh:65-66`, `stageC.sh:71-72`,
-`stageC-macos.sh:71-72`, `goinstall.sh:74-75`), each with the hash `h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`
-(`stageA-linux.log:191`, `stageA-macos-2.log:171`, `stageC-linux.log:200`,
-`stageC-macos.log:190`, `goinstall-linux.log:213`).
+`stageC-macos.sh:71-72`, `goinstall.sh:74-75`, `extra.sh:88-89`), each with the
+hash `h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=` (`stageA-linux.log:191`,
+`stageA-macos-2.log:171`, `stageC-linux.log:200`, `stageC-macos.log:190`,
+`goinstall-linux.log:213`, `extra-go1263.log:360`, `extra-amd64.log:279`).
 
 The diagnostic, from `stageA-linux.log:192-196`:
 
@@ -401,6 +517,9 @@ re-run with --allow-download to fetch it
 ```
 
 The same five lines are at `stageA-macos-2.log:172-176`,
-`stageC-linux.log:201-205`, `stageC-macos.log:191-195` and
-`goinstall-linux.log:214-218` (measured for this record, with `cmp`), and offline
-in each log, by the comparison under *Transcripts and scripts*.
+`stageC-linux.log:201-205`, `stageC-macos.log:191-195`,
+`goinstall-linux.log:214-218`, `extra-go1263.log:361-365` and `:454-458`, and
+`extra-amd64.log:280-284` and `:373-377`; and offline at
+`extra-go1263.log:556-560` and `:649-653`, and `extra-amd64.log:476-480` and
+`:568-572` (measured for this record, with `cmp`). Offline in the other logs,
+they are the same by the comparison under *Transcripts and scripts*.
