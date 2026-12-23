@@ -35,7 +35,10 @@ local path, and tabs are shown as single spaces.
 
 "As expected" is this record's summary of the tables below, against the steps
 `FIRST-RELEASE-SCOPE.md:397-405` at `3f0065e` lists for stage A. "Not run" is
-relayed by the advisor.
+relayed by the advisor. One detail of those steps is not shown on any platform:
+that `depmag surface -h` writes the flags to standard error. The scripts send
+both streams to one log (`run-linux.sh:8`, `macos-online.sh:5`,
+`run-linux-c.sh:7`).
 
 ## Gaps
 
@@ -86,7 +89,8 @@ relayed by the advisor.
   (`macos-online.sh:4`, `macos-offline.sh:4`); on every platform they set the
   fourth (`stageA.sh:15`, `stageC.sh:16`). So, by inference, the macOS
   missing-dependency result does not show that DepMag's own setting stopped the
-  lookup. On Linux the scripts set none of the first three, and `GOPROXY` was
+  lookup. On Linux the scripts set none of the first three (measured for this
+  record, by searching all six), and `GOPROXY` was
   `https://proxy.golang.org,direct` (`stageA-linux.log:21`,
   `stageC-linux.log:21`).
 - **No online phase probes the network**, on any platform: the scripts probe in
