@@ -3,7 +3,7 @@
 The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s *Installation
 and first-use verification*, for the release `v0.2.0`; checks made after
 publication, of `go install` and the checksum database, of Go 1.26.3, of
-emulated linux/amd64, and `make check` on the released commit; and what they
+emulated linux/amd64, and of `make check` on the released commit; and what they
 leave open. This record is not normative.
 
 *Commit.* `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. Stage A ran on this commit
@@ -218,7 +218,8 @@ of Go 1.26.3 and linux/amd64 were run on 2026-12-23 (UTC). Claude was used
 outside this project, from the advisor's prompts, to write the scripts and to
 run or coordinate the checks. How many sessions there were is not recorded, and
 neither is who actually ran the macOS offline phase of stage C (*Gaps*). The
-descriptions in the table are relayed too.
+descriptions in the table are relayed too, except the two `make check` exit
+statuses, which are read from the logs (*Final-tip checks*).
 
 *Also relayed by the advisor:* the first attempt at the checks of Go 1.26.3 and
 linux/amd64 stopped at `docker manifest inspect golang:1.27.1`, on an EOF from

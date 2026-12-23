@@ -1221,10 +1221,12 @@ A on darwin/arm64, is taken from row 16 and from
 - **Rows 14, 16, 17 and 19** give results for `v0.1.0` only. For `v0.2.0`,
   `RELEASE-VERIFICATION-v0.2.0.md` has the first-use example (row 14), stage
   A (row 16), what is known of the final-tip checks (row 17), and stage C
-  (row 19). For row 17, on `3f0065e`: the owner reported CI green before the
-  tag (relayed); that `make check` passed there, in CI, is inferred from
-  that report and the workflow; `make check` also passed in a local run made
-  after the tag; and the available evidence contains no acceptance-gate run.
+  (row 19). For row 17: the owner reported CI green before the tag
+  (relayed). That this CI run was on `3f0065e`, and that `make check`
+  therefore passed on it, is inferred from that report, the reflog of `main`
+  and the workflow. `make check` also passed on `3f0065e` in a local run
+  made after the tag, at the second attempt. The available evidence contains
+  no acceptance-gate run for `3f0065e`.
 - **`go install`** stays optional. *Proposal: distribution method* asks for
   an approved verification plan before the route is advertised as supported.
   No such plan exists (relayed), and the checks of the route named above are
