@@ -377,10 +377,10 @@ says otherwise. **The ten runs** are `surface`; `impact` and `who --module` of
 --module` of `example.com/tm`, which is not third-party; each as text and with
 `--json`.
 
-**The 27 further screens** have the parts that the ten do not print, such as
+**The 28 further screens** have the parts that the ten do not print, such as
 configuration, findings, local modules and the test-only projection. All are
-text. `GOWORK` is `off` for testmodes in the ten, and unset for these; the two
-that need it have the flag named beside `-test` in `GOFLAGS`:
+text. `GOWORK` is `off` for testmodes in the ten, and unset for these; those
+that need one have the flag named beside `-test` in `GOFLAGS`:
 
 | Fixture | Runs |
 |---|---|
@@ -402,21 +402,20 @@ that need it have the flag named beside `-test` in `GOFLAGS`:
 | `twotargets` | `surface ./cmd/alpha`, `-modfile=` a copy of its `go.mod` made outside the tree, with the line `toolchain go1.26.0` added |
 | `mixedlocal` | `who ./cmd/app example.com/ml/tools` |
 | `onlylocal/app` | `impact --tests=only ./lib corp.example/t` |
+| `testmodes` | `who --tests=include --module ./app corp.example/aaa`, `-overlay=` a file made outside the tree that adds to the standard library's `testing` a file importing `corp.example/aaa` |
 | a copy of `testmodes` made by the test, with eleven packages under `many/` that import `corp.example/aaa` | `impact ./many/... corp.example/aaa` |
 
 The toolchain line must differ from the running toolchain and be no newer; the
 oldest that CI runs is go1.26.3.
 
-*Measured* by coverage, `internal/report` has 169 blocks of code that call
-`Fprint*`, `para`, `table` or a `Write` method, or flush. The ten and the 27
-reach 146. Of the other 23, 13 write to memory, 7 are in `Summary` and
-`classCounts`, which only tests reach, and 3 write to a screen. *Inferred*
-from reading `d18b1d0`, no run on a supported host reaches those:
-`scope.go:91` needs two absolute paths with no relative path between them,
-which only Windows has; `impact.go:250` needs a direct root whose own reach
-holds no external module; `who.go:115` needs a path that no direct root
-controls and that crosses no `local` boundary. The first implementation note
-covers them.
+*Measured* by coverage, `internal/report` has 168 blocks of code that call
+`Fprint*`, `para`, `table` or `Write`. The ten and the 28 reach 146. Of the
+other 22, 13 write to memory, 7 are in `Summary` and `classCounts`, which only
+tests reach, and 2 write to a screen. *Inferred* from reading `d18b1d0`, no
+run reaches those: `scope.go:91` needs two absolute paths with no relative
+path between them, which no supported host has, and `impact.go:250` needs a
+direct root whose own reach holds no external module, though the root itself
+is external.
 
 R1 to R6 go through `run()` with a writer that takes the first *n* bytes it is
 given and refuses what crosses them. **The full result** is standard output of
@@ -431,12 +430,12 @@ error the write gave, and has no line that begins `depmag: warning:`.
 | Case | Setup | Expected | At `d18b1d0` |
 |---|---|---|---|
 | R1, a refused write | the ten runs, standard output takes 0 bytes, `GOFLAGS` empty and `-test` | exit 2; standard output empty; the failure message | text fails, `--json` passes |
-| R2, a partial write | the ten, `-test`; standard output takes 1 byte, half, and all but the last byte, where a document still parses; the 27 further screens, the same; and the ten where it takes every byte of each write and still reports an error | exit 2; the failure message; where it took a part, standard output exactly that beginning; where it took every byte with an error, exactly the first write | text fails, `--json` passes |
+| R2, a partial write | the ten, `-test`; standard output takes 1 byte, half, and all but the last byte, where a document still parses; the 28 further screens, the same; and the ten where it takes every byte of each write and still reports an error | exit 2; the failure message; where it took a part, standard output exactly that beginning; where it took every byte with an error, exactly the first write | text fails, `--json` passes |
 | R3, the nearest counterexample of R1 and R2 | the ten, `-test`; standard output takes exactly the length of the full result, and refuses any further write, an empty one included | exit 0; the full result; exactly the warning | passes |
-| R4, a write fails and later ones would succeed | the ten and the 27 further screens, `-test`; standard output takes nothing, and in a second run half, of the *k*-th write it is given, fails it, and takes every other write whole; for each *k* from 1 until a run makes fewer writes | exit 2; exactly what was taken up to the failure, which begins the full result; the failure message. Where no write failed: exit 0 and the full result | text fails, `--json` passes |
+| R4, a write fails and later ones would succeed | the ten and the 28 further screens, `-test`; standard output takes nothing, and in a second run half, of the *k*-th write it is given, fails it, and takes every other write whole; for each *k* from 1 until a run makes fewer writes | exit 2; exactly what was taken up to the failure, which begins the full result; the failure message. Where no write failed: exit 0 and the full result | text fails, `--json` passes |
 | R5, a lost warning, the counterexample of R1 and R2 on the other stream | the ten, `-test`; standard error takes 0 bytes and 20, and each again recovering afterwards | exit 0; the full result; standard error exactly the first 0 or 20 bytes of the warning | passes |
 | R6, a lost error message | the ten, standard output takes 0 bytes and standard error 0, and 5; and `surface ./nosuch` with standard error taking 0 | exit 2; standard output empty; standard error at most those bytes | the text runs of the ten fail |
-| R7, the built program (Unix) | the ten, `-test`, unless said: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone; (d) standard output such a pipe, and a Unix stream socket whose peer has gone; (e) standard output as in (a) and standard error as in (c), and with standard error as in (c) twelve other runs that exit 2: no command, an unknown one, `-json` in place of one, `who` with both `--module` and `--package`, `surface` with no target, with `-h`, with an unknown flag, and with a flag after the target, `impact` with no subject, `surface ./nosuch`, and `impact` and `who` of `corp.example/tdep`; (f) standard output a file with room for 1 byte, half, all but the last byte, and exactly the full result; (g) standard output `/dev/null` open for writing, the counterexample of (a); (h) standard output closed at the start | (a) exit 2 and the failure message; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty; (e) exit 2; (f) as R2 for the first three and as R3 for the last; (g), (h) exit 0 and exactly the warning | (a) and (f) fail as text; (c) and (e) fail; (b), (d), (g), (h) pass |
+| R7, the built program (Unix) | the ten, `-test`, unless said: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone, and a Unix stream socket whose peer has gone; (d) standard output such a pipe, and a Unix stream socket whose peer has gone; (e) standard output as in (a) and standard error the pipe of (c), and with that standard error twelve other runs that exit 2: no command, an unknown one, `-json` in place of one, `who` with both `--module` and `--package`, `surface` with no target, with `-h`, with an unknown flag, and with a flag after the target, `impact` with no subject, `surface ./nosuch`, and `impact` and `who` of `corp.example/tdep`; (f) standard output a file with room for 1 byte, half, all but the last byte, and exactly the full result; (g) standard output `/dev/null` open for writing, the counterexample of (a); (h) standard output closed at the start | (a) exit 2 and the failure message; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty; (e) exit 2; (f) as R2 for the first three and as R3 for the last; (g), (h) exit 0 and exactly the warning | (a) and (f) fail as text; (c) and (e) fail; (b), (d), (g), (h) pass |
 
 For (f), the test binary runs itself again, lowers its own `RLIMIT_FSIZE` to a
 round size far above what the Go commands DepMag starts write, and becomes
@@ -447,12 +446,14 @@ writes once needs three runs for each command. R7 needs a build tag: it uses
 Unix descriptors and signals, and §15.1 supports no other host. With such an
 implementation R1 to R7 took about 100 seconds of test time on the author's
 machine, other work running beside them. One that writes piece by piece needs
-two runs for each write, and took about 20 minutes.
+two runs for each write, and took about 20 minutes. Added to the 12
+minutes that `cmd/depmag` takes today, that is more than the 30 minutes
+`make check` allows a package, so such an implementation needs R4 split or cut.
 
 W5's write arm (`cmd/depmag/goflagswarning_test.go`) gains its three text
 runs.
 
-**Evidence.** *Measured* by the author on 2026-12-23, go1.27.1 darwin/arm64;
+**Evidence.** *Measured* by the author on 2026-12-23 and 24, go1.27.1 darwin/arm64;
 neither the prototypes nor the tests are part of this candidate. R1 to R7 were
 written as Go tests. Five builds of the Decision pass all of them: one renders
 the result in memory and writes it once, one passes each write through and
@@ -466,12 +467,12 @@ implementation below was built and fails the cases named.
 | repairs `surface` only | R1, R2, R4, R6, R7(a, e, f) |
 | exits 2 only where nothing was written | R2, R4, R7(f) |
 | accepts a result short of its last byte | R2, R7(f) |
-| reads only the last write's error | R4 |
-| goes on writing after a failed write | R4 |
+| reads only the last write's error | R2, R4 |
+| goes on writing after a failed write | R2, R4 |
 | reads no error of the writes in `scope` and `buildContext` | R4 |
 | reads no error of the writes in `assertions`, `findings`, `configuration`, `localBucket`, `emptyTable` and `projectionNote` | R2, R4 |
 | reads no error of the writes in 28 blocks: those the first twelve further screens do not reach | R2, R4 |
-| reads no error of the writes in the eight blocks that only `twotargets`, the last three further screens or no run reach | R4 |
+| reads no error of the writes at `impact.go:101`, `:221` and `:250`, `scope.go:51` and `:91`, and `who.go:115`, `:266` and `:304` | R4 |
 | reads the count of bytes and not the error | R2 |
 | writes on after a write that took every byte and gave an error | R2 |
 | tries the rest of the result a second time | R4 |
@@ -497,6 +498,7 @@ implementation below was built and fails the cases named.
 | ignores SIGPIPE everywhere but for `-json` as the command and `--module` with `--package` | R7(e) |
 | ignores SIGPIPE from the start | R7(d) |
 | raises SIGPIPE for a pipe and not for a socket | R7(d) |
+| ignores SIGPIPE only where standard error is a pipe | R7(c) |
 
 ## Implementation notes
 
@@ -513,7 +515,8 @@ implementation below was built and fails the cases named.
 
 The direction does not settle these. Each has this draft's proposal. Another
 choice in points 1 to 7 changes the hashed text, which is then redrafted and
-reviewed again; the points name where.
+reviewed again; the points name where. In points 1 and 2 a pipe stands for
+anything that gives `EPIPE`, a stream socket included.
 
 1. **The warning's pipe has no reader** (items 2 and 5). Proposed: exit 0, as
    the direction reads literally. The other choice leaves today's SIGPIPE,
