@@ -61,8 +61,11 @@ and with `--json`. Each row holds for all three commands.
   (`epipecheck`, `os/file_unix.go`, read in go1.27.1). A shell shows that as
   status 141, although the result was written in full. The parent having set
   SIGPIPE to ignored did not change it.
-- A run that exits 2 for another reason, a target that matches nothing, still
-  exits 2 where its error message is refused.
+- **A lost error message can too.** A run that exits 2 for another reason, a
+  target that matches nothing, still exits 2 where standard error refuses its
+  message (`2</dev/null`), but is ended by SIGPIPE where standard error is a
+  pipe whose reader has gone. So are an unknown command, `impact` on a
+  subject that is not reachable, and the `--json` runs of the first row.
 
 `--json` encodes the whole document and then makes one write
 (`writeDocument`, `internal/report/document.go`). The screens are written
@@ -81,34 +84,40 @@ today:  exit 0, report.txt ends in the middle of the screen, nothing says so
 
 ## Decision
 
-Items 1 and 2 are the owner's direction of 2026-12-23, *relayed* in this
-candidate's brief. They are not an acceptance of this record. Items 3 to 5 are
-this draft's, and *Points for the owner* lists them.
+The owner's direction of 2026-12-23, *relayed* in this candidate's brief, is:
+
+- a result that cannot be written in full exits 2, as text and with `--json`,
+  also where the write fails after part of it was written;
+- a warning that cannot be written does not change the exit status of a run
+  whose result was written in full: the run exits 0, the result stays valid,
+  and the warning is lost. Delivery of the warning is best-effort.
+
+It is not an acceptance of this record. What the items below add to it is this
+draft's, and *Points for the owner* lists each addition.
 
 1. **A result that cannot be written in full exits 2**, as text and with
-   `--json`, also where the write fails after part of the result was written.
-   Standard error then holds an error message that gives the failure, and no
-   warning.
+   `--json`, also where the write fails after part of it was written. Standard
+   error then holds an error message that gives the failure, and no warning.
+   The record does not fix the message's words.
 2. **A warning that cannot be written does not change the exit code** of a
    run whose result was written in full. The run exits 0, the result stays
-   valid, and the warning is lost, whole or in part. Its delivery is
-   best-effort: DepMag tries once and reports the loss nowhere.
-3. **What was written before the failure is not a result.** It is neither a
-   screen nor a document, even where it parses as JSON. DepMag writes nothing
-   more to standard output after a write to it has failed, so what is there is
-   a beginning of the result and never one with a hole.
-4. **A pipe whose reader has gone.** On standard error it is one more way to
-   lose the warning, so the run exits 0. On standard output the run is ended
-   by SIGPIPE, as today, on systems that have that signal; D73 says of this
-   case that it "is not this defect". ADR-0008 already holds that
-   "Termination by an external signal is not an ordinary DepMag exit status."
-   (`docs/decisions/ADR-0008-who-all-paths.md:470`).
-5. **Unchanged.** A run that exits 2 for any reason still exits 2 where its
-   error message is itself lost. A standard output that accepts and discards
-   what it is given, `/dev/null` or one closed at the start, takes the result.
-   "Written in full" means that standard output accepted every byte without
-   reporting an error. A failure the system reports only later, after the last
-   write, is not detected.
+   valid, and the warning is lost, whole or in part. DepMag tries once and
+   reports the loss nowhere.
+3. **What was written before the failure is not a result**, neither a screen
+   nor a document, even where it parses as JSON. DepMag writes nothing more to
+   standard output after a write to it has failed, so what is there is a
+   beginning of what it would have written and never one with a hole.
+4. **An error message that cannot be written does not change the exit code**
+   either: a run that exits 2 for any reason still does.
+5. **A pipe whose reader has gone.** On standard error it is one more way to
+   lose what is written there, so items 2 and 4 hold: the run exits 0 or 2,
+   where today SIGPIPE ends it. On standard output SIGPIPE ends the run, as
+   today, on systems that have that signal; D73 says of this case that it "is
+   not this defect".
+6. **"Written in full"** means that standard output accepted every byte without
+   reporting an error. `/dev/null`, or a standard output closed at the start,
+   accepts and discards the result, and the run exits 0 as today. A failure
+   the system reports only later, after the last write, is not detected.
 
 ## Alternatives considered
 
@@ -119,9 +128,11 @@ printed more than its error message, against `spec/depmag_spec.md:2760`; with
 A caller would throw away a correct result because of a warning about it.
 
 ### Write the warning before the result
-A lost warning could then exit 2 with nothing on standard output, and no rule
-broken. The case that breaks is the other one: the warning is written, and
-then the result fails. That run exits 2 and has written a warning, against "a
+A lost warning could then exit 2 with nothing on standard output, which keeps
+`spec/depmag_spec.md:2760`. But an entry DepMag dropped would then cost the
+user the result, against "Standard output is the same as without those
+entries" (`:265`). And another case breaks: the warning is written, and then
+the result fails. That run exits 2 and has written a warning, against "a
 run that exits 2 writes no warning" (`spec/depmag_spec.md:267`), and its
 standard error is no longer that of the run without the dropped entry, which
 ADR-0014's W5 requires. No order of the two writes avoids both cases.
@@ -158,11 +169,13 @@ reads the exit code takes a truncated screen for a complete one.
   standard error.
 - A run that exits 2 can leave bytes on standard output. A caller must read
   the exit code before the output, JSON included.
-- `2` covers one more cause. Only the error message tells them apart.
+- `2` covers one more cause. Only the error message tells them apart, and
+  where standard error does not take it, nothing does.
 
 ### Compatibility / migration
 A text run whose output is cut or refused exits 2 instead of 0. With
-`--json` nothing changes but the lost warning on a broken pipe. Where both
+`--json` that is so already. In both formats, a run whose standard error is a
+pipe with no reader exits 0 or 2 instead of being ended by SIGPIPE. Where both
 streams work, no byte changes.
 
 ## Specification impact
@@ -198,18 +211,19 @@ the code block.
 
 > `0  analysis completed, and its result written in full`
 >
-> `2  analysis or configuration error, or a result not written in full`
+> `2  analysis or configuration error, or a result that could not be written in full`
 >
 > DepMag issues no verdicts, so it has no failure exit code.
 >
 > A result is written in full when standard output accepted every byte of it
-> without reporting an error. Where it did not, the run exits 2, as text and
-> with `--json`, also where part of the result was already written: standard
-> error gives the failure, DepMag writes nothing more to standard output, and
-> what standard output took is not a result. A pipe on standard output whose
-> reader has gone ends the run by SIGPIPE instead, on a system that has that
-> signal, and then there is no exit code. §2.2.1's warning is no part of the
-> result, and failing to write it does not change the exit code.
+> without reporting an error. Where it did not, the run has no result and exits
+> 2, as text and with `--json`, also where part was already written: standard
+> error gives the failure, and DepMag writes nothing more to standard output.
+> A pipe on standard output whose reader has gone ends the run by SIGPIPE
+> instead, on a system that has that signal, and then there is no exit code.
+> Failing to write to standard error, a pipe whose reader has gone included,
+> does not change the exit code: a run that exits 2 does so also where its
+> error message is lost, and §2.2.1's warning is no part of the result.
 
 **S2. §2.2.1, the warning, lines 238 and 266-267.** Two replacements; the rest
 of the rule is unchanged.
@@ -250,17 +264,17 @@ not."
 error, which is all it prints (§9)."
 
 *Proposed*: "an error message is what a run that exits 2 writes to standard
-error, which is all it prints (§9), except where it exits 2 because standard
-output did not take its result in full (§6.1). What standard output took is
-then a beginning of that result, is neither a result nor an error message, and
-shows no path that a result does not show."
+error, which is all it prints (§9), except where it exits 2 because its result
+could not be written in full (§6.1). What standard output took is then the
+beginning of what it would have printed, is neither a result nor an error
+message, and shows none of the paths that a result never shows."
 
 <!-- END ADR-0015 PROPOSED TEXT -->
 
 S1, S2 and S3 add lines, so unpinned citations of the specification below
 line 238 move. *Measured* by applying S1 to S4, wrapped at 78 columns, to a
 scratch clone of `d18b1d0`: `TestSpecificationCitationsAreTrue`
-(`internal/docs`) then reports 264 problems in the five enforced records. The
+(`internal/docs`) then reports 265 problems in the five enforced records; the count depends on the wrapping. The
 acceptance patch updates them.
 
 ## Existing promises this touches
@@ -273,10 +287,10 @@ acceptance patch updates them.
 | A run that exits 0 writes the warning | `spec/depmag_spec.md:238` | S2 |
 | A run that exits 2 writes no document | `spec/depmag_spec.md:2352-2353` | S3 |
 | Its error message is all that a run that exits 2 prints | `spec/depmag_spec.md:2760` | S4 |
-| "E7's requirement applies to every exit of 2" | `docs/decisions/ADR-0008-who-all-paths.md:466`, D9 | A1 |
-| An error message "is all that a run exiting 2 prints" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:247`, D1, and `:1485-1486` | A2 |
+| "an exit of 2 is an analysis error", and "E7's requirement applies to every exit of 2" | `docs/decisions/ADR-0008-who-all-paths.md:452-453` and `:466`, D9 | A1 |
+| An error message "is all that a run exiting 2 prints" | `docs/decisions/ADR-0011-machine-local-paths-in-output.md:247`, D1; N1, `:968`; and `:1485-1486` | A2 |
 | "A run that exits 0 writes one warning" | `docs/decisions/ADR-0014-unapplied-goflags-warning.md:67`, decision 1 | A3 |
-| "a text screen whose standard output refuses the write exits 0, which this record does not change" | `docs/decisions/ADR-0014-unapplied-goflags-warning.md:426-427` | A3 |
+| "a text screen whose standard output refuses the write exits 0, which this record does not change" | `docs/decisions/ADR-0014-unapplied-goflags-warning.md:426-428` | A3 |
 
 Each amendment is a section appended to its record, so no line of it moves.
 Each record's status line, line 3 of all three, gains at its end, in place:
@@ -286,7 +300,8 @@ Each record's status line, line 3 of all three, gains at its end, in place:
 
 > ## Amended by ADR-0015
 >
-> D9 says that E7's requirement, that a run that exits 2 writes no document,
+> D9 says that "an exit of 2 is an analysis error". It is also the exit of a
+> run whose result could not be written in full (§6.1). D9 also says that E7's requirement, that a run that exits 2 writes no document,
 > applies to every exit of 2. Where the run exits 2 because standard output
 > did not take the document in full, standard output can hold a beginning of
 > it, which is not a document (§8.4). The rest of D9 is unchanged:
@@ -299,8 +314,8 @@ Each record's status line, line 3 of all three, gains at its end, in place:
 > D1, N1 and the section above say that an error message is all that a run
 > that exits 2 prints. A run that exits 2 because standard output did not
 > take its result in full can also have written a beginning of that result.
-> That is neither a result nor an error message, and it shows no path that a
-> result does not show. What a result and an error message may show is
+> That is neither a result nor an error message, and it shows none of the paths
+> that a result never shows. What a result and an error message may show is
 > unchanged.
 
 **A3, appended to ADR-0014:**
@@ -322,7 +337,8 @@ Each record's status line, line 3 of all three, gains at its end, in place:
 | A run that fails §3.4's assertion "writes no document" | `spec/depmag_spec.md:2479` | The assertion precedes the write |
 | "Standard output is the same as without those entries" | `spec/depmag_spec.md:265` | A failed write depends on standard output, not on `GOFLAGS` |
 | Every result carries its target and context | `spec/depmag_spec.md:1981-1984`, `:3684` | What was written before a failure is not a result |
-| "A run that exits 2 has no result and, with `--json`, writes no document" | `docs/decisions/ADR-0010-producer-identification.md:1365-1366` | S3 keeps both |
+| "A run that exits 2 has no result and, with `--json`, writes no document" | `docs/decisions/ADR-0010-producer-identification.md:1365-1366` | S1 says the first of a run whose result could not be written in full, S3 the second |
+| "Termination by an external signal is not an ordinary DepMag exit status." | `docs/decisions/ADR-0008-who-all-paths.md:470` | S1 gives a run ended by SIGPIPE no exit code. That bullet speaks of a termination the program cannot catch; this one it could, and item 5 chooses not to on standard output |
 | ADR-0013's order rule, which quotes ADR-0008 and ADR-0010 | `docs/decisions/ADR-0013-outside-target-naming.md:2825-2831` | Its check still runs before any write |
 | "Write the warning in `cmd/depmag` only after the renderer has succeeded" | `docs/decisions/ADR-0014-unapplied-goflags-warning.md:484` | S2 states it as a rule |
 | §2.2.1's warning names `-pgo` in "a run that exits 0" | `docs/decisions/ADR-0006-package-loads-without-pgo.md:237` | It says what the warning says, which is unchanged; whether it arrives is S2's |
@@ -350,48 +366,65 @@ which is not third-party; each as text and with `--json`.
 R1 to R6 go through `run()` with a writer that takes the first *n* bytes it is
 given and refuses what crosses them. **The full result** is standard output of
 the same run with both streams working. R7 runs the built program, because
-R1 to R6 do not see what `main` does with its descriptors.
+R1 to R6 do not see what `main` does with its descriptors. Each case asserts
+that the effective `GOFLAGS` is the one it sets, `-test` included: otherwise
+"no warning" could hold for want of anything to warn about.
+
+**The failure line** is a standard error of exactly one line that begins
+`depmag: `, does not begin `depmag: warning:`, and holds the error the write
+gave.
 
 | Case | Setup | Expected | At `d18b1d0` |
 |---|---|---|---|
-| R1, a refused write | the ten runs, standard output takes 0 bytes, `GOFLAGS` empty and `-test` | exit 2; standard output empty; standard error exactly one line, `depmag: ` and the writer's error | text fails, `--json` passes |
-| R2, a partial write | the ten, `-test`; standard output takes 1 byte, half, and all but the last byte, where a document still parses | exit 2; standard output exactly that beginning; standard error as in R1 | text fails, `--json` passes |
+| R1, a refused write | the ten runs, standard output takes 0 bytes, `GOFLAGS` empty and `-test` | exit 2; standard output empty; the failure line | text fails, `--json` passes |
+| R2, a partial write | the ten, `-test`; standard output takes 1 byte, half, and all but the last byte, where a document still parses | exit 2; standard output exactly that beginning; the failure line | text fails, `--json` passes |
 | R3, the nearest counterexample of R1 and R2 | the ten, `-test`; standard output takes exactly the length of the full result, and refuses any further write, an empty one included | exit 0; the full result; exactly the warning | passes |
-| R4, a write fails and later ones would succeed | the ten, `-test`; standard output takes 0 bytes, and half, then recovers | as R1 and R2: exit 2, and nothing after the failure | text fails, `--json` passes |
+| R4, a write fails and later ones would succeed | the ten, `-test`; standard output recovers after failing once at byte *n*: as text at each multiple of 90 below the full length, with `--json`, which is one write, at 0 and past half | exit 2; exactly the first *n* bytes; the failure line | text fails, `--json` passes |
 | R5, a lost warning, the counterexample of R1 and R2 on the other stream | the ten, `-test`; standard error takes 0 bytes and 20, and each again recovering afterwards | exit 0; the full result; standard error exactly the first 0 or 20 bytes of the warning | passes |
-| R6, a lost error message | the ten, both streams take 0 bytes; and `surface ./nosuch` with standard error taking 0 | exit 2, both streams empty | the text runs fail |
-| R7, the built program (Unix) | the ten, `-test`: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone; (d) standard output such a pipe | (a) exit 2 and one line beginning `depmag: write `; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty | (a) fails as text, (c) fails |
+| R6, a lost error message | the ten, both streams take 0 bytes; and `surface ./nosuch` with standard error taking 0 | exit 2, both streams empty | the text runs of the ten fail |
+| R7, the built program (Unix) | the ten, `-test`, unless said: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone; (d) standard output such a pipe; (e) standard output as in (a) and standard error as in (c), and with standard error as in (c) `surface ./nosuch`, an unknown command and `impact` of `corp.example/tdep`; (f) standard output a file with room for 1 byte, half, all but the last byte, and exactly the full result; (g) standard output `/dev/null` open for writing, the counterexample of (a) | (a) exit 2 and the failure line; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty; (e) exit 2; (f) as R2 for the first three and as R3 for the last; (g) exit 0 and exactly the warning | (a) and (f) fail as text; (c) and (e) fail; (b), (d), (g) pass |
+
+For (f), the test binary runs itself again, lowers its own `RLIMIT_FSIZE` to a
+round size far above what the Go commands DepMag starts write, and becomes
+depmag; the file is a sparse one that ends *n* bytes below that size.
+
+R4's step can miss a hole narrower than itself. The first implementation note
+leaves no place for one.
 
 W5's write arm (`cmd/depmag/goflagswarning_test.go`) gains its three text
-runs. A test that a run with `/dev/null` as standard output exits 0 is not
-required: no write fails there.
+runs.
 
 **Evidence.** *Measured* by the author on 2026-12-23, go1.27.1 darwin/arm64;
 neither the prototypes nor the tests are part of this candidate. R1 to R7 were
-written as Go tests. Two prototypes of the Decision pass all of them: one
+written as Go tests. Three builds of the Decision pass all of them: one
 renders the result in memory and writes it once, one passes each write through
-and stops at the first error. Each wrong implementation below was built and
+and stops at the first error, and one words the error message otherwise. Each wrong implementation below was built and
 fails the cases named.
 
 | Wrong implementation | Fails |
 |---|---|
-| `d18b1d0`, unchanged | R1, R2, R4, R6, R7(a), R7(c) |
-| repairs `surface` only | R1, R2, R4, R6, R7(a) |
-| exits 2 only where nothing was written | R2, R4 |
-| accepts a result short of its last byte | R2 |
+| `d18b1d0`, unchanged | R1, R2, R4, R6, R7(a, c, e, f) |
+| repairs `surface` only | R1, R2, R4, R6, R7(a, e, f) |
+| exits 2 only where nothing was written | R2, R4, R7(f) |
+| accepts a result short of its last byte | R2, R7(f) |
 | reads only the last write's error | R4 |
 | goes on writing after a failed write | R4 |
+| reads no error of the writes in `scope` and `buildContext` | R4 |
+| tries the rest of the result a second time | R4 |
 | writes once more after the full result | R3 |
-| exits 2 without saying why | R1, R2, R4, R7(a) |
-| exits 2 and warns too | R1, R2, R4, R7(a) |
-| writes the warning before the result | R1, R2, R4, R7(a), R7(d) |
-| exits 2 for a lost warning | R5, R7(b), R7(c) |
+| exits 2 without saying why | R1, R2, R4, R7(a, f) |
+| exits 2 and warns too | R1, R2, R4, R7(a, f) |
+| writes the warning before the result | R1, R2, R4, R7(a, d, f) |
+| exits 2 for a lost warning | R5, R7(b, c) |
 | exits 2 for a warning written in part | R5 |
 | tries the warning a second time | R5 |
-| exits 0 where the result and its error message are both lost | R6 |
-| exits 0 where another error message is lost | R6 |
-| `main` buffers standard output and drops the error of the last flush | R7(a), R7(d) |
-| leaves SIGPIPE to end a run whose warning has no reader | R7(c) |
+| exits 0 where the result and its error message are both lost | R6, R7(e) |
+| exits 0 where another error message is lost | R6, R7(e) |
+| `main` buffers standard output and drops the error of the last flush | R7(a, d, e, f) |
+| `main` reports a failed write only where nothing was taken | R7(f) |
+| `main` makes the write itself and does not read its count | R7(f) |
+| leaves SIGPIPE to end a run whose standard error has no reader | R7(c, e) |
+| ignores SIGPIPE for the warning only | R7(e) |
 | ignores SIGPIPE from the start | R7(d) |
 
 ## Implementation notes
@@ -399,27 +432,44 @@ fails the cases named.
 - Render the whole result before the first write and write it once, as
   `writeDocument` does. A screen then cannot be left with a hole, and one
   error is all there is to read.
-- For R7(c), SIGPIPE is ignored after the result is written and before the
-  warning is: earlier, and R7(d) changes.
+- For R7(c) and (e), ignore SIGPIPE before the first write to standard error,
+  whatever is written there. Nothing goes to standard output after it, so
+  R7(d) is unchanged; ignoring it from the start changes R7(d).
 
 ## Points for the owner
 
 The direction does not settle these. Each has this draft's proposal.
 
-1. **The warning's pipe has no reader.** Proposed: exit 0, as item 2 reads
-   literally. The other choice leaves today's SIGPIPE; S2 then loses "a pipe
-   whose reader has gone included" and says that such a pipe ends the run by
-   SIGPIPE, and R7(c) expects that. A user of that choice gets status 141 for
-   a complete result.
-2. **The result's pipe has no reader.** Proposed: SIGPIPE, as D73 scopes it.
-   Item 1 read literally would say exit 2 with an error message; S1 then loses
-   its sentence on SIGPIPE, S1 and S3 need no other change, and R7(d) expects
-   exit 2. `depmag … | head` would then print an error where it is silent now.
-3. **An error message that is lost.** Proposed: exit 2, as today (R6).
-4. **A failure reported only after the last write**, as some network file
-   systems do on close. Proposed: not detected. Detecting it means closing or
-   syncing standard output, which was not measured.
-5. **§11.** Proposed: no row, as the owner chose for ADR-0014's warning.
+1. **The warning's pipe has no reader** (items 2 and 5). Proposed: exit 0, as
+   the direction reads literally. The other choice leaves today's SIGPIPE,
+   status 141 in a shell for a complete result; S1 and S2 then lose "a pipe
+   whose reader has gone included", S1's sentence on SIGPIPE covers both
+   streams, and R7(c) expects the signal.
+2. **The error message's pipe has no reader, or refuses it** (items 4 and 5).
+   Proposed: exit 2 in both cases. It is today's exit where the message is
+   refused, and a change where the pipe has no reader. The other choice leaves
+   SIGPIPE there, and R7(e) expects it. Choosing differently here and in point
+   1 is possible; the same pipe then ends one run and not the other.
+3. **The result's pipe has no reader** (item 5). Proposed: SIGPIPE, as D73
+   scopes it. The direction read literally would say exit 2 with an error
+   message; S1 then loses its sentence on SIGPIPE, and R7(d) expects exit 2.
+   `depmag … | head` could then print an error where it is silent now.
+4. **Nothing more is written after a failed write** (item 3). Proposed: yes.
+   The other choice tries the rest again and exits 0 if standard output then
+   takes it; S1 loses "and DepMag writes nothing more to standard output", and
+   R4 changes. That the bytes already written are not a result, even where
+   they parse as JSON, follows from exit 2 and §9.4's definition of a result.
+5. **The error message** (item 1). Proposed: required, with words left open.
+   `--json` prints `depmag: write /dev/stdout: …` today. Words that say the
+   output is incomplete would serve a user who finds a partial file.
+6. **One try, and no report of a lost warning; a warning written in part
+   counts as lost** (item 2, S2). Proposed: so. S2 also makes a rule of
+   ADR-0014's implementation note that the warning follows the result.
+7. **A failure reported only after the last write** (item 6), as some network
+   file systems do on close. Proposed: not detected. Detecting it means
+   closing or syncing standard output, which was not measured.
+8. **§11.** Proposed: no row, as the owner chose for ADR-0014's warning.
+9. **The status lines** of ADR-0008, ADR-0011 and ADR-0014, as given above.
 
 ## Acceptance
 
