@@ -103,14 +103,14 @@ inference, that the flags came through the other stream.
   cloned from `main.bundle` (`stageA.sh:4`, `:27`). What it holds was measured;
   see *Transcripts and scripts*.
 - **An earlier macOS attempt stopped partway and is not counted.** The SHA-256
-  of its binary differs from the counted run's; the cause was not investigated.
-  See *Earlier macOS attempt*.
+  of its binary differs from the counted run's; the cause was not investigated
+  (relayed by the advisor). See *Earlier macOS attempt*.
 - **Two go1.27.1 builds of the tag on linux/arm64 differ.** The SHA-256 in
   `extra-go1263.log:83` is not the one in `stageC-linux.log:52`, although the
   commit (`extra-go1263.log:76`, `stageC-linux.log:45`), the image ID
   (`extra-go1263.log:30`, `stageC-linux.log:2`) and the toolchain
   (`extra-go1263.log:47`, `stageC-linux.log:17`) are the same. The cause was not
-  investigated.
+  investigated (relayed by the advisor).
 - **That the network was disabled for the macOS offline phases is not shown**,
   in stage A or in stage C. Each transcript shows a DNS resolution timeout and
   `curl exit 28` in one probe (`stageA-macos-2.log:182-183`,
@@ -145,7 +145,7 @@ inference, that the flags came through the other stream.
   `stageC-macos.sh:21-73`, `goinstall.sh:22-76` and `extra.sh:59-139`). The
   scripts run the binary with no arguments and as `surface` only, never as
   `impact` or `who`, and only on the README's example and one fixture. Two Go
-  versions were used: 1.27.1 everywhere (`stageA-linux.log:17`,
+  versions were used: 1.27.1 on every platform run (`stageA-linux.log:17`,
   `stageA-macos-2.log:8`, `stageA-macos.log:19`, `stageC-linux.log:17`,
   `stageC-macos.log:8`, `goinstall-linux.log:17`, `extra-go1263.log:47`,
   `extra-amd64.log:45`), and 1.26.3 on linux/arm64 only
@@ -187,9 +187,9 @@ Docker Hub's CDN, and left `extra-manifest.json` empty. On the owner's
 instruction the session reran that one command once, overwriting the empty file,
 and continued. The wrapper then printed "all done", which `run-extra.sh:84-86`
 prints only if both parts pass. `extra.sh` stops at the first unexpected exit
-status (`extra.sh:27-29`) and `run-extra.sh` checks the disconnect before each
-offline phase (`run-extra.sh:31-38`). Neither log contains a `STOP` line
-(measured for this record, with `grep`).
+status among those it checks (`extra.sh:27-29`) and `run-extra.sh` checks the
+disconnect before each offline phase (`run-extra.sh:31-38`). Neither log
+contains a `STOP` line (measured for this record, with `grep`).
 
 *The bundle, measured for this record.* `git bundle list-heads` prints one line,
 `3f0065ecb6a03dfe2410f3a3b6750107dbd35132 refs/heads/main`.
@@ -278,7 +278,7 @@ or offline result.
 
 Its binary's SHA-256 is
 `8b121f1089fd648f71feea7f36e9ed74e30a74f3b1cf9dcc163f0a41abf5d75d` (`:39`), not
-the counted run's. The cause was not investigated.
+the counted run's. The cause was not investigated (relayed by the advisor).
 
 ## Stage A, WSL
 
@@ -322,13 +322,13 @@ both stage A runs above and before stage C and every later check.
   green", and the advisor saw no CI page. Afterwards the advisor read
   `refs/remotes/origin/main` as `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`.
 - **`make check`.** Relayed by the advisor: no result for `3f0065e` was reported
-  or seen. Separately, relayed from the records candidate's report of
-  2026-12-22: `make check` passed on that candidate's tip
-  `a373acc1bf6816b06cc557fa53f041134efc48d5`, and in a clone of `a373acc` with
-  the owner patch applied. Nobody checked whether that patched tree equals
-  `3f0065e`'s, so neither result is a result for `3f0065e`. Measured for this
-  record: `a373acc` is the parent of `3f0065e`, and `git diff --stat` between
-  them lists three files, ADR-0007, ADR-0009 and ADR-0010.
+  or seen. Separately, relayed from the report of 2026-12-22 by an earlier
+  records candidate, whose tip was `a373acc1bf6816b06cc557fa53f041134efc48d5`:
+  `make check` passed on that tip, and in a clone of it with a further patch
+  applied, called "the owner patch". Nobody checked whether that patched tree
+  equals `3f0065e`'s, so neither result is a result for `3f0065e`. Measured for
+  this record: `a373acc` is the parent of `3f0065e`, and `git diff --stat`
+  between them lists three files, ADR-0007, ADR-0009 and ADR-0010.
 
 ## Stage C, Linux
 
@@ -370,9 +370,9 @@ Not run. See *Gaps*.
 
 ## `go install`, Linux
 
-A check made after publication, on linux/arm64. For emulated linux/amd64 see the
-section below. It is not part of stage C, and does not make the route a
-supported one (*Gaps*). A new container from `golang:1.27.1`
+A check made after publication, on linux/arm64. For emulated linux/amd64 see
+*linux/amd64, emulated*. It is not part of stage C, and does not make the route
+a supported one (*Gaps*). A new container from `golang:1.27.1`
 (`run-goinstall.sh:4`), with the image ID stage A used
 (`goinstall-linux.log:2`).
 
@@ -471,7 +471,7 @@ hardware (relayed by the advisor).
 | Build | `go build -o depmag ./cmd/depmag` (`extra.sh:52`): `build exit 0` (`extra-amd64.log:80`). |
 | Provenance, built | `git status --porcelain`, before the build, printed nothing: `status exit 0` (`extra-amd64.log:77-78`). SHA-256 `a1b54e9290a66169e7f02107dc17e198ed623cf34498010cba0db808051a9811` (`:81`). `go version`: `depmag: go1.27.1` (`:82`). `go version -m`: `mod github.com/lucaf/depmag v0.2.0` (`:85`), `vcs.revision=3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:98`), `vcs.modified=false` (`:100`). |
 | Install | `go install github.com/lucaf/depmag/cmd/depmag@v0.2.0` (`extra.sh:6`, `:127`): `install exit 0` (`extra-amd64.log:103`). |
-| Provenance, installed | SHA-256 of the executable `25ca6fab8b2f0f1e436774e1e597af425dca51bfd8fbb181c6551f7b186980bc` (`extra-amd64.log:104`). `go version -m`: `[…]: go1.27.1` (`:105`), `mod github.com/lucaf/depmag v0.2.0 h1:NfSZ8wqhG6koznbk3BujFW1i0pWu45H/i1mtcthMXPI=` (`:107`), the module hash of `goinstall-linux.log:37`, and no `vcs` line (`:105-118`). |
+| Provenance, installed | SHA-256 of the executable `25ca6fab8b2f0f1e436774e1e597af425dca51bfd8fbb181c6551f7b186980bc` (`extra-amd64.log:104`). `go version -m`: `[…]: go1.27.1` (`:105`), `mod github.com/lucaf/depmag v0.2.0 h1:NfSZ8wqhG6koznbk3BujFW1i0pWu45H/i1mtcthMXPI=` (`:107`), the module hash of `goinstall-linux.log:37`, and no `vcs` line (`extra-amd64.log:105-118`). |
 | Invocation outside the checkout | Built: usage, `exit 2` (`extra-amd64.log:120-128`); the flags, `exit 2` (`:129-150`). Installed: usage, `exit 2` (`:152-160`); the flags, `exit 2` (`:161-182`). |
 | First use, built | Run 1: `exit 0` (`extra-amd64.log:228`), with the README's lines (`:220-223`). Run 2: `exit 0` (`:277`), with the README's row (`:254-255`). |
 | First use, installed | Run 1: `exit 0` (`extra-amd64.log:321`), with the README's lines (`:313-316`). Run 2: `exit 0` (`:370`), with the README's row (`:347-348`). |
@@ -480,22 +480,22 @@ hardware (relayed by the advisor).
 | Screens | Built, all four: `produced by DepMag v0.2.0, revision 3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`extra-amd64.log:197`, `:231`, `:392`, `:426`). Installed, all four: `produced by DepMag v0.2.0`, with no revision (`:290`, `:324`, `:485`, `:519`). |
 
 *The order of the lines at `extra-amd64.log:475`.* In the built binary's offline
-missing-dependency case, `exit 2` is printed before the diagnostic
-(`:476-480`), not after it as in the other missing-dependency cases. The text of
-the lines is the same as in the other runs (measured for this record, with
-`cmp`), and the script required exit status 2 (`extra.sh:90-91`). The cause was
-not measured. The advisor's inference, relayed, is that standard output and
-standard error travel separately through `docker exec` and can interleave, as at
-`stageA-linux.log:64` and `:78`.
+missing-dependency case, `exit 2` is printed before the diagnostic (`:476-480`),
+not after it as in the other missing-dependency cases. The text of the lines is
+the same as in the other runs (measured for this record, with `cmp`), and the
+script required exit status 2 (`extra.sh:90-91`). The cause was not measured
+(relayed by the advisor). The advisor's inference, also relayed, is that
+standard output and standard error travel separately through `docker exec` and
+can interleave, as at `stageA-linux.log:64` and `:78`.
 
 ## The release notes
 
 `docs/RELEASE-NOTES-v0.2.0.md`, read at `3f0065e`, describes what had been run
 when the notes were written (`:88`). In that frame it says that `go install` was
 not verified for `v0.2.0` (`:70-71`), and that no binary built by one Go version
-and run against another had been tested (`:94-95`). The `go install` runs and
-the mixed-version run recorded here came later and extend that evidence; they do
-not contradict those statements.
+and run against another had been tested as part of verifying a release
+(`:94-95`). The `go install` runs and the mixed-version run recorded here came
+later and extend that evidence; they do not contradict those statements.
 
 ## Missing dependency
 
