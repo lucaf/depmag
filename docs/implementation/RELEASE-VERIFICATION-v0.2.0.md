@@ -2,8 +2,9 @@
 
 The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s *Installation
 and first-use verification*, for the release `v0.2.0`; checks made after
-publication, of `go install` and the checksum database, of Go 1.26.3 and of
-emulated linux/amd64; and what they leave open. This record is not normative.
+publication, of `go install` and the checksum database, of Go 1.26.3, of
+emulated linux/amd64, and `make check` on the released commit; and what they
+leave open. This record is not normative.
 
 *Commit.* `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`. Stage A ran on this commit
 (`stageA-linux.log:38`, `stageA-macos-2.log:18`) before the tag was made, by the
@@ -22,8 +23,8 @@ heading or paragraph that introduces it:
   checks that produced it.
 - **Measured for this record**, on 2026-12-23: the author ran the command named,
   in a worktree of this repository or on the files listed.
-- **Relayed by the advisor**, who ran none of it, except the readings of two
-  refs that *Final-tip checks* names.
+- **Relayed by the advisor**, who ran none of it, except the reading of one ref
+  that *Final-tip checks* names.
 - **The owner's decision**, or explicit request. These are listed under *The
   owner's decisions*, and are relayed by the advisor.
 - **Source not recorded.**
@@ -68,7 +69,8 @@ advisor:
   scripts*);
 - to let the candidate that adds this record also append a note to
   `FIRST-RELEASE-SCOPE.md` and correct the `go install` paragraph of
-  `README.md`.
+  `README.md`;
+- to run `make check` on `3f0065e` on the owner's Mac (*Final-tip checks*).
 
 ## Gaps
 
@@ -109,13 +111,31 @@ advisor:
 - **Whether the proxy or the `direct` fallback served `go install` is not
   shown.** The logs say only `go: downloading github.com/lucaf/depmag v0.2.0`
   (`goinstall-linux.log:49`, `extra-amd64.log:102`).
-- **No output of `make check` or CI on `3f0065e` is held here.** The owner
-  confirmed that both passed; see *Final-tip checks*. The advisor saw no CI page
-  and no `make check` output for that commit (relayed by the advisor).
-- **When `make check` ran on `3f0065e`, relative to the tag, is not recorded.**
+- **No output of CI on `3f0065e` is held here.** The owner reported CI green;
+  the advisor saw no CI page (relayed by the advisor). See *Final-tip checks*.
+- **No `make check` result on `3f0065e` from before the tag is held here.**
   `FIRST-RELEASE-SCOPE.md:970-971` at `3f0065e` puts "final-tip `make check` and
-  CI" before tag publication. CI was reported green before the tag; the owner's
-  confirmation of `make check`, as relayed, does not say when it ran.
+  CI" before tag publication. For the time before the tag there is only an
+  inference, from the owner's report of CI, the reflog and the workflow, that
+  `make check` passed in CI. The available evidence contains no acceptance-gate
+  run for `3f0065e`.
+- **The local `make check` on `3f0065e` ran after the tag.** It started at
+  13:41:14 UTC (`makecheck-3f0065e-2.log:24`) and the tag is dated 09:15:09 UTC
+  on the same day (*Stage B*). So it is not the final-tip `make check` that
+  `FIRST-RELEASE-SCOPE.md:970-971` places before the tag.
+- **Whether any test was skipped in that run is not shown.** `make check` runs
+  `go test` without `-v` (`Makefile:141` at `3f0065e`, measured for this
+  record), which does not print skipped tests. Some tests can skip themselves,
+  for example where a symbolic link cannot be made
+  (`cmd/depmag/dotsroute_test.go:217` at `3f0065e`, measured for this record).
+- **That run's environment is neither the acceptance gate's nor CI's.** It used
+  an emptied environment and a fresh clone, on darwin/arm64 with go1.27.1 only
+  (`makecheck-2.sh:8-13`, `:23`; `makecheck-3f0065e-2.log:9`). The gate runs
+  `make check` in a detached worktree of the main checkout and empties no
+  environment (`ai-governance/scripts/accept.sh:251-252` at `3f0065e`); CI runs
+  it on `ubuntu-latest` with three Go versions
+  (`.github/workflows/check.yml:23`, `:31-34` at `3f0065e`) (both measured for
+  this record).
 - **How the bundle was made is not recorded** (relayed by the advisor). Stage A
   cloned from `main.bundle` (`stageA.sh:4`, `:27`). What it holds was measured;
   see *Transcripts and scripts*.
@@ -189,6 +209,8 @@ advisor:
 | `extra-go1263.log` | The Go 1.26.3 and mixed-version checks, linux/arm64. |
 | `extra-amd64.log` | The published tag and `go install`, linux/amd64 under emulation. |
 | `extra-manifest.json` | The manifest list of `golang:1.27.1`, from `docker manifest inspect`. |
+| `makecheck.sh`, `makecheck-3f0065e.log` | The first attempt at `make check` on `3f0065e`, and its log: `make check exit 2`. |
+| `makecheck-2.sh`, `makecheck-3f0065e-2.log` | The second attempt, and its log: `make check exit 0`. |
 | `main.bundle` | The Git bundle stage A cloned from. |
 
 *Relayed by the advisor:* stages A and C, the `go install` check and the checks
@@ -208,6 +230,12 @@ first unexpected exit status among those it checks (`extra.sh:27-29`) and
 `run-extra.sh` checks the disconnect before each offline phase
 (`run-extra.sh:31-38`). Neither log contains a `STOP` line (measured for this
 record, with `grep`).
+
+*Relayed by the advisor:* at the owner's request, `make check` was run on
+`3f0065e` on 2026-12-23, after publication, on the owner's Mac, by Claude used
+outside this project, from the advisor's prompt. The advisor's script for the
+first attempt set `GOWORK=off`. What the two attempts show is under *Final-tip
+checks*.
 
 *The bundle, measured for this record.* `git bundle list-heads` prints one line,
 `3f0065ecb6a03dfe2410f3a3b6750107dbd35132 refs/heads/main`.
@@ -336,16 +364,36 @@ both stage A runs above and before stage C and every later check.
 
 ### Final-tip checks
 
-- **CI.** Confirmed by the owner on 2026-12-23, relayed by the advisor: CI is
-  green. The tip of `main` was then `3f0065ecb6a03dfe2410f3a3b6750107dbd35132`,
-  which the advisor read from `refs/heads/main`. The owner had first reported it
-  after pushing `main`, as "Done. CI green"; by the order of the conversation,
-  that was after stage A and before the tag was created (relayed by the
-  advisor). Afterwards the advisor read `refs/remotes/origin/main` as the same
-  commit.
-- **`make check`.** Confirmed by the owner on 2026-12-23, with `main` at that
-  same tip, relayed by the advisor: everything in the repository has passed
-  `make check`.
+- **What the owner confirmed.** On 2026-12-23, relayed by the advisor: that
+  everything in the repository had passed the check, and that CI was green. The
+  owner named neither the command nor the commit, so this is not recorded as a
+  confirmation of `make check` on `3f0065e`.
+- **CI, as reported.** The owner reported "Done. CI green" after pushing `main`;
+  by the order of the conversation, that was after stage A and before the tag
+  was created. Afterwards the advisor read `refs/remotes/origin/main` as
+  `3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (all relayed by the advisor).
+- **What CI runs.** Measured for this record, at `3f0065e`: `.github/workflows`
+  holds one file, `check.yml`. It runs on every push to `main` and on pull
+  requests (`check.yml:13-16`), and its one job runs `make check` (`:45`) on
+  `ubuntu-latest` (`:23`), once each with Go 1.26.3, 1.26.8 and 1.27.1
+  (`:31-34`).
+- **How `main` reached `3f0065e`.** Measured for this record, from the local
+  reflog of `main`: the newest entry is `3f0065e`, with the subject `commit:
+  Append the v0.2.0 notes to ADR-0007, ADR-0009, ADR-0010`, so it entered as a
+  direct commit and `main` has not moved since. The entry before it is `merge
+  a373acc1bf6816b06cc557fa53f041134efc48d5: Fast-forward`. The reflog shows only
+  how `main` moved. The acceptance gate runs `make check` before its merge
+  (`ai-governance/scripts/accept.sh:251-263` at `3f0065e`), so a run that did
+  not move `main` would leave no entry. The available evidence contains no
+  acceptance-gate run for `3f0065e`.
+- **`make check` in CI, inferred.** Since `main` has not moved from `3f0065e`,
+  the CI run the owner reported was on `3f0065e`; since CI runs `make check`,
+  `make check` passed in CI on `3f0065e` before the tag. This is an inference
+  from the owner's report, the reflog and the workflow. No CI output was seen.
+- **`make check` locally, after publication.** It passed on `3f0065e`, on the
+  second attempt, on the owner's Mac (the table below). Who ran it is relayed
+  (*Transcripts and scripts*). It ran after the tag, so it is not a pre-tag
+  check (*Gaps*).
 - **Earlier `make check` results, on other trees.** Relayed by the advisor, from
   the report of 2026-12-22 by an earlier records candidate, whose tip was
   `a373acc1bf6816b06cc557fa53f041134efc48d5`: `make check` passed on that tip,
@@ -357,6 +405,55 @@ both stage A runs above and before stage C and every later check.
 - **The candidate that adds this record** has its own `make check`, on its own
   tip. That is not a check of `3f0065e` either, and is reported with the
   candidate, not here.
+
+The local run that passed. Everything here is read from the script and the log
+named:
+
+| Step | Evidence |
+|---|---|
+| Environment | Emptied with `env -i`, keeping `PATH` (`makecheck-2.sh:9`). New `HOME`, `GOPATH`, `GOMODCACHE`, `GOCACHE` and `TMPDIR` (`:7-10`); `GOENV=off`, `GOFLAGS` empty, `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`, `GOTOOLCHAIN=local` (`:11-12`). |
+| Host and tools | `Darwin 25.5.0 arm64` (`makecheck-3f0065e-2.log:4`); macOS 26.5, build 25F71 (`:5-7`); `go version go1.27.1 darwin/arm64` (`:9`); `git version 2.50.1 (Apple Git-155)` (`:10`); `GNU Make 3.81` (`:11`). `go env`: GOOS `darwin`, GOARCH `arm64`, GOPROXY `off`, GOFLAGS empty, GOTOOLCHAIN `local` (`:13-17`). |
+| Acquisition | `git clone -q https://github.com/lucaf/depmag src`, then `git checkout -q --detach` of the full SHA (`makecheck-2.sh:23`, `:27`): `clone exit 0`, `checkout exit 0` (`makecheck-3f0065e-2.log:19-20`). `HEAD 3f0065ecb6a03dfe2410f3a3b6750107dbd35132` (`:21`). |
+| Clean tree | `git status --porcelain` printed nothing before or after: `status before: []` (`makecheck-3f0065e-2.log:22`), `status after: []` (`:56`). |
+| Time | `start mer. 23 déc. 2026 13:41:14 UTC` (`makecheck-3f0065e-2.log:24`); `end mer. 23 déc. 2026 13:56:46 UTC` (`:54`). |
+| Checks before the tests | `ok  check-fmt`, `ok  check-vet`, `ok  check-yaml` (`makecheck-3f0065e-2.log:25-27`); `OK  governance scripts` (`:39`). |
+| Result | `ok  check-test` (`makecheck-3f0065e-2.log:52`), `OK  make check` (`:53`), `make check exit 0` (`:55`). |
+
+`makecheck-3f0065e-2.log:38` reads
+`accepted candidate/probe at 2641b57229df19b67976d2b2ebeeaca08ef93258`. That
+commit and branch belong to a throwaway repository that the governance tests
+make; the line is not an acceptance of `3f0065e` (measured for this record, from
+`ai-governance/scripts/test.sh` at `3f0065e`).
+
+The package lines (`makecheck-3f0065e-2.log:40-51`):
+
+```text
+ok   github.com/lucaf/depmag/cmd/depmag 838.241s
+ok   github.com/lucaf/depmag/internal/buildctx 1.622s
+ok   github.com/lucaf/depmag/internal/collect 379.949s
+ok   github.com/lucaf/depmag/internal/corpusownership 32.255s
+ok   github.com/lucaf/depmag/internal/corpusreport 89.917s
+ok   github.com/lucaf/depmag/internal/docs 118.825s
+ok   github.com/lucaf/depmag/internal/gotool 4.653s
+?    github.com/lucaf/depmag/internal/model [no test files]
+ok   github.com/lucaf/depmag/internal/ownership 1.796s
+ok   github.com/lucaf/depmag/internal/reach 12.005s
+ok   github.com/lucaf/depmag/internal/report 138.757s
+ok   github.com/lucaf/depmag/internal/scopecheck 34.362s
+```
+
+*The first attempt.* `makecheck-3f0065e.log` has the same HEAD (`:21`), started
+at `mer. 23 déc. 2026 13:24:30 UTC` (`:24`), and ends with `FAIL check-test`
+(`:1417`) and `make check exit 2` (`:1421`). The two scripts differ in two lines
+(measured for this record, with `diff`): the log's name (`makecheck.sh:4`,
+`makecheck-2.sh:4`), and `GOWORK=off`, which only the first sets
+(`makecheck.sh:11`, `makecheck-2.sh:11`). `GOWORK=off` turns Go workspaces off.
+The first log reports 150 failed tests, not counting subtests
+(`makecheck-3f0065e.log:40-1406`). Each one, and each failed subtest, uses a
+fixture with a `go.work` file: one kept under `internal/collect/testdata`, a
+copy of one, or one the test writes itself (measured for this record, by matching
+each failure to its fixture in the log or in the test's source at `3f0065e`).
+That `GOWORK=off` caused the failures is an inference.
 
 ## Stage C, Linux
 

@@ -1194,8 +1194,10 @@ are pinned at `1fda486`.
 Added on the owner's decision of 2026-12-23, after `v0.2.0` was published.
 The text they annotate is kept as written, the table's rows included.
 `RELEASE-VERIFICATION-v0.2.0.md` holds what was verified for `v0.2.0`, the
-source of each fact, and what was not verified. The results named below are
-taken from it.
+source of each fact, and what was not verified. Every result for `v0.2.0`
+named below is taken from it. The one result for `v0.1.0` named below, stage
+A on darwin/arm64, is taken from row 16 and from
+`RELEASE-VERIFICATION-v0.1.0.md`, which row 16 names.
 
 - **Lines that no longer describe the evidence.** Each held when written:
   - under *Notes of 2026-12-22, for the release v0.2.0*, "What was observed
@@ -1218,8 +1220,11 @@ taken from it.
     macOS architecture.
 - **Rows 14, 16, 17 and 19** give results for `v0.1.0` only. For `v0.2.0`,
   `RELEASE-VERIFICATION-v0.2.0.md` has the first-use example (row 14), stage
-  A (row 16), the final-tip `make check` and CI, which the owner confirmed
-  (row 17), and stage C (row 19).
+  A (row 16), what is known of the final-tip checks (row 17), and stage C
+  (row 19). For row 17, on `3f0065e`: the owner reported CI green before the
+  tag (relayed); that `make check` passed there, in CI, is inferred from
+  that report and the workflow; `make check` also passed in a local run made
+  after the tag; and the available evidence contains no acceptance-gate run.
 - **`go install`** stays optional. *Proposal: distribution method* asks for
   an approved verification plan before the route is advertised as supported.
   No such plan exists (relayed), and the checks of the route named above are
