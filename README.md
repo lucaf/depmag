@@ -132,8 +132,9 @@ Put the `depmag` binary on your `PATH`. Optionally,
 module proxy instead. On 2026-12-23, after v0.2.0 was published, that route was
 checked with go1.27.1 and the default `GOPROXY`, on linux/arm64 and on
 linux/amd64 under emulation, not on amd64 hardware. On each, the installed
-binary ran the first-use example below and reported a missing dependency with
-exit status 2, with the network connected and again with it disconnected. The
+binary ran the first-use example below, and both runs exited 0. On a separate
+project, whose dependency was not in the module cache, it exited 2 and said so.
+Each was run with the network connected and again with it disconnected. The
 route was not checked on any other platform, macOS included. The
 [verification record](docs/implementation/RELEASE-VERIFICATION-v0.2.0.md)
 says what was run. The route stays optional: these checks do not make it a
