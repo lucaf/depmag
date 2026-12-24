@@ -3243,67 +3243,11 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
-### D72 — With `-changed` in `GOFLAGS`, DepMag says it is not inside a Go module
-
-Filed on the owner's brief of 2026-12-22, and not repaired. Measured at
-`4474b0e` on go1.27.1, darwin/arm64, in
-`internal/collect/testdata/twotargets`, with `GOENV=off` and `GOWORK=off`:
-
-| `GOFLAGS` | `depmag surface ./cmd/alpha` |
-|---|---|
-| empty | exit 0, the screen |
-| `-changed`, `--changed` or `-changed=true` | exit 2, nothing on standard output, and `depmag: not inside a Go module or workspace` |
-| `-changed=false` | exit 0, the same screen, and §2.2.1's warning naming `-changed` |
-
-Under `-changed`, `surface --json`, `impact` and `who` end the same way, and
-so does `surface` with the entry in a `GOENV` file, and in the workspace of
-`internal/collect/testdata/workspace`.
-`surface` does on go1.26.3 and go1.26.8 too, and so does a binary built from
-the tag `v0.1.0`.
-
-The message is false: the run is inside a module. DepMag's first Go command is
-`go env -json`, which inherits `GOFLAGS` (`Env`, `internal/gotool/gotool.go`).
-`-changed` is a flag of `go env`: by `go help env` it "prints only those
-settings whose effective value differs from the default value". Measured there
-under `GOFLAGS=-changed`, `go env -json` exits 0 and its object holds neither
-`GOMOD` nor `GOWORK`. DepMag reads the missing `GOMOD` as no module
-(`analysisRoot`, `internal/collect/collect.go`). The run ends before
-`GOFLAGS` is validated and before the warning could be written, so nothing
-names the entry. `-changed -race` and `-changed notaflag` print the same false
-message, in place of the diagnostic §2.2.1 requires for the second entry.
-
-ADR-0014's *Implementation notes* record that `-C=/tmp` and `-u` make that
-first command itself fail. This entry is a different case: the command
-succeeds and prints too little.
-
-**Severity:** no wrong result, since the run stops with exit 2. The user is
-told the wrong cause. Removing `-changed` from `GOFLAGS` avoids it.
-
-*Note added 2026-12-23, on `candidate/d72-d73`.* Repaired there, and left open
-here for the owner to close. Where `go env -json` answers without `GOMOD`,
-which a full answer always holds, DepMag asks again with `-changed=false` on
-the command line, which the Go command applies after `GOFLAGS` (`envJSON`,
-`internal/gotool/env.go`, called by `Env`). `-changed` is then an entry
-DepMag does not know, which §2.2.1 drops and warns of, and an entry §2.2.1
-refuses beside it gets its own diagnostic. The flag is not passed on every
-run: a Go command that does not know it would refuse it, and §9 establishes
-no minimum version of the invoked toolchain.
-`TestAnInheritedChangedFlagIsDroppedAndWarnedOf` and
-`TestAnInheritedChangedFlagHidesNoRefusal`
-(`cmd/depmag/changedflag_test.go`) hold it. twotargets and workspace have no
-direct root, so `impact` exits 2 there with an empty `GOFLAGS` too; under
-`-changed` it now does so in the same bytes, and `impact` runs that exit 0
-are tested on testmodes and localboundary. Built binaries, with and without
-the repair, were compared on go1.26.3, go1.26.8 and go1.27.1, darwin/arm64:
-`-changed=false`, `-C=/tmp`, `-u`, `-w`, `-race` and `-test` give the same
-exit and the same bytes as before.
-
-`docs/USER-MANUAL.md` still lists this under what does not work, and
-`docs/RELEASE-NOTES-v0.2.0.md` describes v0.2.0, of which it stays true.
+## Fixed
 
 ### D73 — A screen or a warning that cannot be written is lost, and the run exits 0
 
-Filed on the owner's brief of 2026-12-22, and not repaired. Measured at
+Filed on the owner's brief of 2026-12-22. Measured at
 `4474b0e` on go1.27.1, darwin/arm64, in
 `internal/collect/testdata/testmodes`, with `GOENV=off` and `GOWORK=off`. A
 descriptor opened for reading only refuses every write:
@@ -3337,9 +3281,93 @@ was not measured.
 a completed one. A lost warning is the only sign §2.2.1 gives that an entry
 was not applied, and nothing reports its loss: "a run that exits 0 writes one
 warning to standard error" does not hold of such a run. What a run should do
-when it cannot write its warning is not decided here.
+when it cannot write its warning was not decided when this was filed.
 
-## Fixed
+**Decided by ADR-0015,** accepted at `4fcccd8`: a result that standard output
+does not take in full exits 2, as text and with `--json`, and a warning that
+standard error does not take changes no exit code (§6.1, §2.2.1).
+
+**Fixed by `648974e`** (`648974e6d0f3f8a3a7b7978aed28e442dea74782`), and moved here from *Open* on the
+owner's decision of 2026-12-24:
+
+- **the screen:** each screen is built in memory and written once, as a
+  document is, and the error of that write reaches `cmd/depmag`
+  (`writeResult`, `internal/report/report.go`). The functions that write a
+  screen take a `*bytes.Buffer`, whose writes cannot fail;
+- **a stream with no reader:** SIGPIPE is ignored from the first write to
+  standard error (`errorStream`, `cmd/depmag/main.go`), so a warning or an
+  error message with no reader no longer ends the run. A result with no
+  reader still ends it by SIGPIPE.
+
+**What stays, by design:** a warning that standard error does not take, whole
+or in part, is lost, and the run exits 0 and reports the loss nowhere. It is a
+limitation and not a defect, and `docs/USER-MANUAL.md` states it.
+
+Pinned by ADR-0015's R1 to R6 (`cmd/depmag/unwritten_test.go`), R7 on the
+built program (`cmd/depmag/unwritten_unix_test.go`) and the write arm of
+`TestARunThatExits2GetsNoWarning` (`cmd/depmag/goflagswarning_test.go`).
+`TestNoGoCommandInheritsAnIgnoredSIGPIPE` holds that every Go command starts
+before SIGPIPE is ignored. Measured on go1.27.1, darwin/arm64: at `4fcccd8`
+the text runs of R1, R2, R4, R6 and R7(a) and (f) fail, and R7(c) and (e) in
+both formats. Not measured: Linux, and a disk that is really full.
+
+### D72 — With `-changed` in `GOFLAGS`, DepMag says it is not inside a Go module
+
+Filed on the owner's brief of 2026-12-22. Measured at
+`4474b0e` on go1.27.1, darwin/arm64, in
+`internal/collect/testdata/twotargets`, with `GOENV=off` and `GOWORK=off`:
+
+| `GOFLAGS` | `depmag surface ./cmd/alpha` |
+|---|---|
+| empty | exit 0, the screen |
+| `-changed`, `--changed` or `-changed=true` | exit 2, nothing on standard output, and `depmag: not inside a Go module or workspace` |
+| `-changed=false` | exit 0, the same screen, and §2.2.1's warning naming `-changed` |
+
+Under `-changed`, `surface --json`, `impact` and `who` end the same way, and
+so does `surface` with the entry in a `GOENV` file, and in the workspace of
+`internal/collect/testdata/workspace`.
+`surface` does on go1.26.3 and go1.26.8 too, and so does a binary built from
+the tag `v0.1.0`.
+
+The message is false: the run is inside a module. DepMag's first Go command is
+`go env -json`, which inherits `GOFLAGS` (`Env`, `internal/gotool/gotool.go`).
+`-changed` is a flag of `go env`: by `go help env` it "prints only those
+settings whose effective value differs from the default value". Measured there
+under `GOFLAGS=-changed`, `go env -json` exits 0 and its object holds neither
+`GOMOD` nor `GOWORK`. DepMag reads the missing `GOMOD` as no module
+(`analysisRoot`, `internal/collect/collect.go`). The run ends before
+`GOFLAGS` is validated and before the warning could be written, so nothing
+names the entry. `-changed -race` and `-changed notaflag` print the same false
+message, in place of the diagnostic §2.2.1 requires for the second entry.
+
+ADR-0014's *Implementation notes* record that `-C=/tmp` and `-u` make that
+first command itself fail. This entry is a different case: the command
+succeeds and prints too little.
+
+**Severity:** no wrong result, since the run stops with exit 2. The user is
+told the wrong cause. Removing `-changed` from `GOFLAGS` avoids it.
+
+**Fixed by `b923606`** (`b92360676457ae2005017e463bdfac21a2359b84`), and moved
+here from *Open* on the owner's decision of 2026-12-24. Where `go env -json` answers without `GOMOD`,
+which a full answer always holds, DepMag asks again with `-changed=false` on
+the command line, which the Go command applies after `GOFLAGS` (`envJSON`,
+`internal/gotool/env.go`, called by `Env`). `-changed` is then an entry
+DepMag does not know, which §2.2.1 drops and warns of, and an entry §2.2.1
+refuses beside it gets its own diagnostic. The flag is not passed on every
+run: a Go command that does not know it would refuse it, and §9 establishes
+no minimum version of the invoked toolchain.
+`TestAnInheritedChangedFlagIsDroppedAndWarnedOf` and
+`TestAnInheritedChangedFlagHidesNoRefusal`
+(`cmd/depmag/changedflag_test.go`) hold it. twotargets and workspace have no
+direct root, so `impact` exits 2 there with an empty `GOFLAGS` too; under
+`-changed` it now does so in the same bytes, and `impact` runs that exit 0
+are tested on testmodes and localboundary. Built binaries, with and without
+the repair, were compared on go1.26.3, go1.26.8 and go1.27.1, darwin/arm64:
+`-changed=false`, `-C=/tmp`, `-u`, `-w`, `-race` and `-test` give the same
+exit and the same bytes as before.
+
+`docs/USER-MANUAL.md` no longer lists this under what does not work.
+`docs/RELEASE-NOTES-v0.2.0.md` describes v0.2.0, of which it stays true.
 
 ### D71 — A sentence that ends with a target ending in "." runs the target's dots into its full stop
 
