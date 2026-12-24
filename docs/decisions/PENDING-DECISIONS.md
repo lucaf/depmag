@@ -1818,7 +1818,7 @@ printed wording, all written by this candidate at `8d5506a`:
 `cmd/depmag/printed_test.go`'s ambiguous-name test. At `6e4dcf1` each asserts
 only the half that does not take a side — "This subject is not third-party code,
 so that question is not about it." — so no test now pins a reading. The screen
-and the comments are recorded, not changed. *Corrected, 2026-12-21: see* O7, 2026-12-21 *at the end of this file.*
+and the comments are recorded, not changed. *Corrected, 2026-12-21: see the section* O7, 2026-12-21 *below.*
 
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this

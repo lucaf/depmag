@@ -347,3 +347,16 @@ only: the B8 comment claimed every first-party edge in the file stays within
 one module, which `versioned`'s `cmd/v -> corp.example/auth` and
 `classified`'s `cmd/app -> sibling` both contradict — the same two edges
 follow-up 4 names. No assertion, and no fixture expectation, changed.
+
+## Note, 2026-12-24
+
+Records only. The text above stays as recorded. The paragraph beginning "The
+non-emptiness check is a guard, not a validation" gives as the reason for
+returning an error rather than panicking that a Go trace prints a path "§9.4
+forbids and D1 already tracks". That reason does not hold today: §9.4 says
+that an error message may show such a path, and D1, which concerns the
+`target` field, is under *Fixed* in `DEFECTS.md`. The comment on the guard in
+`internal/collect/collect.go` no longer gives it, since `080f24a`
+(`080f24a26ebc7a352ed1d4657447e91b4bc67e1a`). It now says that `cmd/depmag`
+prints a returned error as a diagnostic and exits 2, and that a panic, which
+nothing there recovers, would end the run in a goroutine trace.

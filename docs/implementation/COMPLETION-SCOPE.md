@@ -241,16 +241,64 @@ classification or baseline above.
   records. Its row says "Partly done" and that §9.4 leaves a pattern outside
   the analysis root unsettled. §9.4 now states how such a pattern is
   recorded, by ADR-0011 as ADR-0012 and ADR-0013 amend it.
-- ***Coverage limits*** says that the table above lists open defects. The six
-  entries D1, D17, D18, D51, D63 and D64 are no longer among them.
+- **D14.** Under *Fixed*, on the owner's decision of 2026-12-19: §4.6 is
+  amended, and the output is unchanged. Its row says that the repair is an
+  owner's choice; the choice has been made.
+- **D19.** Under *Fixed*, on the owner's decisions of 2026-12-19, by `4b864fa`
+  and the commit that recorded it: `who` no longer calls a `local` subject
+  "not third-party code". Its row says "Filed, not fixed".
+- **D23.** Under *Fixed*, on the owner's decision of 2026-12-19, by `4b864fa`
+  and the commit that recorded it: §7.2 and the `surface` screen now name
+  `AFF`. Its row says that §7.2 does not.
+- **D29.** Under *Fixed*, on the owner's decisions of 2026-12-19, by
+  `a1217cc`, `35a4beb` and the commit that recorded it. An explicit
+  configuration outside the analysis root is named by the digest of its bytes
+  once they are read, and before that by the file name typed. Its row says
+  that the locator hashes the path.
+- **D37.** Moved to *Fixed* on the owner's decision of 2026-11-30, by the
+  owner's specification commits `47610fe` and `0393107`. Its row says that one
+  row and two observations remain; the entry records them as disposed of.
+- **D44.** Under *Fixed*, fixed narrowly on the owner's rulings of 2026-12-20:
+  an `-overlay` that replaces or deletes the `-modfile` in effect is refused,
+  and so is one with an entry at or below the analysis root's `vendor`
+  directory. The entry records a part as remaining, "documented, not
+  repaired": the digest covers the overlay's JSON alone, as §2.2.2 now says.
+- **D55.** Moved to *Fixed* on the owner's decision of 2026-11-30, by the
+  owner's specification commit `84af988`: §2.2.2 assigns the warning to
+  whoever holds two results. Its row says that the warning waits on §15; the
+  entry says that it no longer does.
+- **D61.** Moved to *Fixed* on the owner's decision of 2026-11-30, by
+  `e976653` and `783a4c5`. The refusal is kept, by the owner's ruling of
+  2026-11-24, and its message no longer calls the layout an internal
+  invariant. Its row says that it is deferred; that deferral was superseded.
+- **D26.** Its row says that the leak half waits on O8. Under *Fixed*: the
+  resolution half was fixed in `c4a7491`, and the leak half was closed with no
+  implementation as not a defect, under ADR-0011.
+- **D27.** Its row says "Waits on O8". Still under *Open*. The entry records
+  that the read-error half is not a defect, under ADR-0011, and that the
+  blank-path half stays open as a question of presentation.
+- **D34.** Still under *Open*. The entry records that it stays open as a
+  question of the message's truth, which ADR-0011 does not decide.
+- **D43.** Its row says "not answered", and that its ruling of 2026-10-07
+  depends on O8. The entry is under *Fixed*, and records that O8 was answered
+  and that this ruling needs no revisiting. What was fixed is narrow: ten
+  `GOFLAGS` entries are refused, on the owner's rulings of 2026-12-20. The
+  rest stays open, as the entry's last note and ADR-0014 say: every other
+  entry DepMag dropped is still dropped and in no result, though a run that
+  exits 0 now warns of it, and those that change no graph, `-work` among them,
+  are still not "preserved" as §2.2.1 and §9.3 say.
+- **D49.** Under *Fixed*, closed with no implementation as not a defect, under
+  ADR-0011. Its row says "Unfinished".
+- ***Coverage limits*** says that the table above lists open defects. The
+  entries this note places under *Fixed* are no longer under *Open*.
 - **O8.** Resolved by ADR-0011, as `PENDING-DECISIONS.md` records. Decision
   5, the bullet listing O5 to O9 under *Pending questions and ADR-0008 S8*,
   and the opening of *O8 and the path-policy entries* say that it is open;
   that was so on 2026-11-06. The owner's reading of 2026-10-07, described
   there, settled neither of O8's questions; ADR-0011 has since answered them.
 
-The rows above that make D26, D27 and D43 wait or depend on O8, and the
-passage that sets D34 and D49 beside them, are not brought up to date here,
-and this note does not say what O8's resolution means for those entries. Nor
-does it cover any other entry of the table, some of which have also moved to
-*Fixed*: `DEFECTS.md` holds each one's present placement.
+The passage under *O8 and the path-policy entries* that names D26, D27, D34,
+D43 and D49 together is to be read with the items above for those entries,
+which say what each entry records and decide nothing further. Every entry of
+the table that this note does not name is still under *Open* in `DEFECTS.md`;
+whether its row's basis still describes it was not checked for this note.
