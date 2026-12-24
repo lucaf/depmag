@@ -583,19 +583,19 @@ func collect(opt Options, second bool) (*Result, error) {
 	// merely-small one. Checked loudly here rather than trusted quietly,
 	// exactly as §3.4 requires for REACH = LOST + SHARED.
 	//
-	// Returned as an error, not a panic: this project has no panic( in any
-	// non-test production file, a Go panic prints a machine-local absolute
-	// path in its trace (measured: "goroutine 1 [running]: .../main.go:3",
-	// exactly the class of leak §9.4 forbids and DEFECTS.md D1 already
-	// tracks as an open defect - a crash trace would be a worse instance of
-	// it, not a fix for anything), and Collect already returns (*Result,
-	// error) with cmd/depmag mapping any returned error to a clean exit-2
-	// diagnostic (§6.1) - the same idiom ErrNoMatch, ErrNoModule and
-	// ErrReservedTarget already use. No sentinel: unlike those three, this
-	// condition is not reachable from any user input - it would mean an
-	// invariant enforced elsewhere in this package silently stopped holding
-	// - so no caller has a reason to branch on it with errors.Is, only to
-	// see a diagnostic that says plainly what kind of failure this is.
+	// Returned as an error, not a panic: Collect already returns (*Result,
+	// error), and cmd/depmag prints any error it returns as a diagnostic and
+	// exits 2 (§6.1) - the same idiom ErrNoMatch, ErrNoModule and
+	// ErrReservedTarget already use. Nothing in cmd/depmag recovers a panic,
+	// so one here would end the run in the Go runtime's goroutine trace, which
+	// describes the program's stack and not the analysis that failed.
+	//
+	// No sentinel: unlike those three, this condition is not reachable from
+	// any user input as far as the invariants above hold - it would mean that
+	// one of them, enforced here or in internal/ownership, had silently
+	// stopped holding - so no caller has a reason to branch on it with
+	// errors.Is, only to see a diagnostic that says plainly what kind of
+	// failure this is.
 	if len(res.graph.FirstPartyClosure) == 0 {
 		return nil, fmt.Errorf(
 			"internal invariant violated (not a user error): F0 is empty for target %s; "+
@@ -672,8 +672,8 @@ func collect(opt Options, second bool) (*Result, error) {
 	// requires them at runtime, and putting them on model.ImpactResult means
 	// any future producer of one is held to them, not only this call site.
 	// Both surface as a returned error for the reason the two guards above do
-	// - this project has no panic( in a non-test production file, and a Go
-	// panic prints a machine-local absolute path (§9.4, DEFECTS.md D1).
+	// - cmd/depmag prints a returned error as a diagnostic and exits 2, where
+	// a panic would end the run in a goroutine trace.
 	//
 	// Unlike those two guards this is not a D6-style unreachable check. §3.4
 	// states it as a live requirement on every row, and the fixture matrix's

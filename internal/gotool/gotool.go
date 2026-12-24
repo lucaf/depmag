@@ -107,9 +107,9 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("go %s: %s", strings.Join(e.Args, " "), e.sanitize(msg))
 }
 
-// sanitize replaces the analysed root and the module cache with neutral
-// markers, so a diagnostic can be pasted into an issue without carrying the
-// reporter's home directory.
+// sanitize replaces Overlay with "<checksum overlay>", Root with "." and the
+// home directory with "~", wherever msg spells them so, so that a diagnostic
+// pasted into an issue carries less of the reporter's machine.
 func (e *Error) sanitize(msg string) string {
 	if e.Overlay != "" {
 		msg = strings.ReplaceAll(msg, e.Overlay, "<checksum overlay>")

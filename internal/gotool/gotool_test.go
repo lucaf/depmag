@@ -56,9 +56,9 @@ func TestWithOverridesEarlierEntries(t *testing.T) {
 	}
 }
 
-// §9.4 applies to failures. The Go command reports absolute paths; a
-// diagnostic that carries the reporter's home directory cannot be pasted
-// anywhere.
+// DepMag removes the analysed root from a failed Go command's message by
+// choice: §9.4 permits an error message to show such a path. This checks that
+// the root is gone and that the path below it is kept, as ./cmd/x.
 func TestErrorsAreSanitized(t *testing.T) {
 	e := &Error{
 		Args:   []string{"list"},
