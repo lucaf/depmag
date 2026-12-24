@@ -29,6 +29,6 @@ pending.
 | [ADR-0012](ADR-0012-vendor-labels.md) | How a `...` pattern into an outside workspace member's vendor directory is labelled | Accepted |
 | [ADR-0013](ADR-0013-outside-target-naming.md) | How a `...` pattern outside the analysis root is named, and when a run stops instead | Accepted |
 | [ADR-0014](ADR-0014-unapplied-goflags-warning.md) | A warning for inherited `GOFLAGS` entries DepMag drops or overrides | Accepted |
-| [ADR-0015](ADR-0015-output-that-cannot-be-written.md) | What a run does when its result or its warning cannot be written | Proposed |
+| [ADR-0015](ADR-0015-output-that-cannot-be-written.md) | What a run does when its result or its warning cannot be written | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.

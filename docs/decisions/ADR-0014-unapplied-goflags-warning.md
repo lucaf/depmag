@@ -1,6 +1,6 @@
 # ADR-0014 — A warning for inherited `GOFLAGS` entries DepMag drops or overrides
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015")
 **Date:** 2026-12-21
 
 This record proposes specification text and appended amendments to ADR-0006
@@ -508,3 +508,11 @@ Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`: S1 and S2, A1 and A2, H1 and H2, and
 the index row's status, in one change. The implementation and W1 to W8
 follow it.
+
+## Amended by ADR-0015
+
+Decision 1's warning is best-effort: where standard error does not take it,
+whole or in part, a run whose result was written in full still exits 0. A
+text screen that standard output does not take in full now exits 2, as a
+document already did, so W5's write arm holds as text too. The rest of the
+decision is unchanged, that a run that exits 2 writes no warning among it.

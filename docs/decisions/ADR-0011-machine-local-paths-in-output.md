@@ -1,6 +1,6 @@
 # ADR-0011 — Which paths output may show, and how a target outside the analysis root is recorded
 
-**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012 and, on 2026-12-18, by ADR-0013; **Amended:** 2026-12-22 by ADR-0014 (the section "Amended by ADR-0014")
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text; amended by ADR-0012 and, on 2026-12-18, by ADR-0013; **Amended:** 2026-12-22 by ADR-0014 (the section "Amended by ADR-0014"); **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015")
 **Date:** 2026-11-26, revised 2026-11-27 around the owner's decisions of 2026-11-26 and 2026-11-27
 
 Resolves **O8** in `PENDING-DECISIONS.md` on acceptance. It amends sentences
@@ -1487,3 +1487,12 @@ which is all it prints. A run that exits 0 can also write §2.2.1's warning
 about inherited `GOFLAGS` entries there. That warning is neither a result
 nor an error message: it shows no entry's value, and it withholds a flag's
 name that §2.2.1 does not let it print. What a result and an error message may show is unchanged.
+
+## Amended by ADR-0015
+
+D1, N1 and the section above say that an error message is all that a run
+that exits 2 prints. A run that exits 2 because standard output could not be
+written in full can also have written a beginning of what it would have
+printed. That is neither a result nor an error message, and it shows none of
+the paths that a result never shows. What a result and an error message may
+show is unchanged.

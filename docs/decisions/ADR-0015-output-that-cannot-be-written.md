@@ -1,12 +1,26 @@
 # ADR-0015 — What a run does when its result or its warning cannot be written
 
-**Status:** Proposed
+**Status:** Accepted, by explicit human instruction, in the commit that applies its specification text
 **Date:** 2026-12-23
 
 This record proposes specification text and appended amendments to ADR-0008,
 ADR-0011 and ADR-0014. It applies none of them. Every line cited is at
 `d18b1d0` (`d18b1d0e08d400bf2bcb4e062488790f8d393278`). It concerns the
 `depmag` command only, not the corpus checkers.
+
+*Note added on acceptance, 2026-12-24.* The owner accepted this record as
+proposed at `7dde5ceec02e66f419e13fc22daad9e9b0ebe2f8`, its nine points
+included, with three corrections, none of them in the marked block. The
+evidence row on the writes from `impact.go:101` to `who.go:304` names R2
+beside R4. No case of R4 may be dropped, where the record allowed a cut.
+R7(e) runs its error cases with a Unix stream socket whose peer has gone as
+well as with the pipe; the evidence below is from before that correction,
+with the pipe alone. The commit that sets this status applies S1 to S4 and
+A1 to A3, amends the three status lines, and updates the specification
+citations S1 to S4 move in the enforced records. "It applies none of them"
+above, and what is said below of the acceptance as still to come, describe
+the record as proposed. The implementation and R1 to R7 are not in that
+commit: they are the implementation candidate's.
 
 ## Decision question
 
@@ -435,7 +449,7 @@ error the write gave, and has no line that begins `depmag: warning:`.
 | R4, a write fails and later ones would succeed | the ten and the 28 further screens, `-test`; standard output takes nothing, and in a second run half, of the *k*-th write it is given, fails it, and takes every other write whole; for each *k* from 1 until a run makes fewer writes | exit 2; exactly what was taken up to the failure, which begins the full result; the failure message. Where no write failed: exit 0 and the full result | text fails, `--json` passes |
 | R5, a lost warning, the counterexample of R1 and R2 on the other stream | the ten, `-test`; standard error takes 0 bytes and 20, and each again recovering afterwards | exit 0; the full result; standard error exactly the first 0 or 20 bytes of the warning | passes |
 | R6, a lost error message | the ten, standard output takes 0 bytes and standard error 0, and 5; and `surface ./nosuch` with standard error taking 0 | exit 2; standard output empty; standard error at most those bytes | the text runs of the ten fail |
-| R7, the built program (Unix) | the ten, `-test`, unless said: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone, and a Unix stream socket whose peer has gone; (d) standard output such a pipe, and a Unix stream socket whose peer has gone; (e) standard output as in (a) and standard error the pipe of (c), and with that standard error twelve other runs that exit 2: no command, an unknown one, `-json` in place of one, `who` with both `--module` and `--package`, `surface` with no target, with `-h`, with an unknown flag, and with a flag after the target, `impact` with no subject, `surface ./nosuch`, and `impact` and `who` of `corp.example/tdep`; (f) standard output a file with room for 1 byte, half, all but the last byte, and exactly the full result; (g) standard output `/dev/null` open for writing, the counterexample of (a); (h) standard output closed at the start | (a) exit 2 and the failure message; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty; (e) exit 2; (f) as R2 for the first three and as R3 for the last; (g), (h) exit 0 and exactly the warning | (a) and (f) fail as text; (c) and (e) fail; (b), (d), (g), (h) pass |
+| R7, the built program (Unix) | the ten, `-test`, unless said: (a) standard output a descriptor open for reading only; (b) standard error such a descriptor; (c) standard error a pipe whose reader has gone, and a Unix stream socket whose peer has gone; (d) standard output such a pipe, and a Unix stream socket whose peer has gone; (e) with each of two standard errors, the pipe and the socket of (c): standard output as in (a), and twelve other runs that exit 2: no command, an unknown one, `-json` in place of one, `who` with both `--module` and `--package`, `surface` with no target, with `-h`, with an unknown flag, and with a flag after the target, `impact` with no subject, `surface ./nosuch`, and `impact` and `who` of `corp.example/tdep`; (f) standard output a file with room for 1 byte, half, all but the last byte, and exactly the full result; (g) standard output `/dev/null` open for writing, the counterexample of (a); (h) standard output closed at the start | (a) exit 2 and the failure message; (b), (c) exit 0 and the full result; (d) ended by SIGPIPE, standard error empty; (e) exit 2; (f) as R2 for the first three and as R3 for the last; (g), (h) exit 0 and exactly the warning | (a) and (f) fail as text; (c) and (e) fail; (b), (d), (g), (h) pass |
 
 For (f), the test binary runs itself again, lowers its own `RLIMIT_FSIZE` to a
 round size far above what the Go commands DepMag starts write, and becomes
@@ -448,7 +462,7 @@ implementation R1 to R7 took about 100 seconds of test time on the author's
 machine, other work running beside them. One that writes piece by piece needs
 two runs for each write, and took about 20 minutes. Added to the 12
 minutes that `cmd/depmag` takes today, that is more than the 30 minutes
-`make check` allows a package, so such an implementation needs R4 split or cut.
+`make check` allows a package. Even so, no case may be dropped.
 
 W5's write arm (`cmd/depmag/goflagswarning_test.go`) gains its three text
 runs.
@@ -472,7 +486,7 @@ implementation below was built and fails the cases named.
 | reads no error of the writes in `scope` and `buildContext` | R4 |
 | reads no error of the writes in `assertions`, `findings`, `configuration`, `localBucket`, `emptyTable` and `projectionNote` | R2, R4 |
 | reads no error of the writes in 28 blocks: those the first twelve further screens do not reach | R2, R4 |
-| reads no error of the writes at `impact.go:101`, `:221` and `:250`, `scope.go:51` and `:91`, and `who.go:115`, `:266` and `:304` | R4 |
+| reads no error of the writes at `impact.go:101`, `:221` and `:250`, `scope.go:51` and `:91`, and `who.go:115`, `:266` and `:304` | R2, R4 |
 | reads the count of bytes and not the error | R2 |
 | writes on after a write that took every byte and gave an error | R2 |
 | tries the rest of the result a second time | R4 |

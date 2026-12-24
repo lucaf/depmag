@@ -1,6 +1,6 @@
 # ADR-0008 — `who --all-paths`: every path per owner
 
-**Status:** Accepted
+**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015")
 **Date:** 2026-11-01
 
 ## Owner acceptance
@@ -1840,3 +1840,14 @@ above that it holds of the other 35 expected files no longer holds of these
 two; it holds of the other 33. Case 11 is one of the sole-owner cases AC7
 concerns: its edited line is the direct-root sentence, and the sole-owned
 sentence AC7 pins there is as captured.
+
+## Amended by ADR-0015
+
+D9 says that "an exit of 2 is an analysis error". It is also the exit of a
+run whose standard output could not be written in full: ADR-0015 amends
+§6.1's exit codes, which D9 left as they were. D9 also says that E7's
+requirement, that a run that exits 2 writes no document, applies to every
+exit of 2. Where the run exits 2 because standard output did not take the
+document in full, standard output can hold a beginning of it, which is not
+a document (§8.4). The rest of D9 is unchanged: enumeration still completes
+before any byte is written.

@@ -373,7 +373,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   `ownership_complete` is false. The record's note, not the ruling's words:
   the owner stated that the ruling could be wrong and directed that both
   passages be read before it was built on. They were, and they read as relayed
-  (`spec/depmag_spec.md:1656–1659`, and the example at `:1666–1678`). The gap
+  (`spec/depmag_spec.md:1673–1676`, and the example at `:1683–1695`). The gap
   reason had offered a second route, a ruling that the row withdraws the
   permission under incomplete attribution; this ruling declines that route.
   Gap batch 6 built the fixture, `impactlocal`, and registered the row on it.
@@ -387,7 +387,7 @@ Given in the brief that opened gap batch 6, and stated as relayed from it.
   diagnostic names `command-line-arguments` and the missing module, as the
   stdlib-only row's test does for `fmt`. The record's note, not the ruling's
   words: the passage was read before being built on, and it is in §4.3.1 as
-  relayed (`spec/depmag_spec.md:900–901`). The ruling answers the QUESTION
+  relayed (`spec/depmag_spec.md:905–906`). The ruling answers the QUESTION
   the row's gap reason carried and moves the row from doubt to partial, in a
   commit of its own, before any test is added for the naming clause. That
   commit is `7f73f76`; gap batch 6 then closed the clause on `versioned` and
@@ -441,7 +441,7 @@ completion inventory's result, and checked against the current test and
 source by the session that filed it, by reading alone.
 
 The row asks that reversed and repeated target patterns "give one entry per
-distinct rendered string in byte order" (`spec/depmag_spec.md:2978`).
+distinct rendered string in byte order" (`spec/depmag_spec.md:2998`).
 
 - `TestTargetIsSortedAndDeduplicatedAndTheTypedPatternsAreKept`
   (`internal/collect`) expects the target `./app/...`, `./sib/...`. Byte
