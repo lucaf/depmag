@@ -46,7 +46,8 @@ func (e *SubjectError) Error() string { return e.msg }
 //   - ADR-0004 rule 1's gloss on REACH, which the ADR requires wherever the
 //     quantity is documented;
 //   - §5.2's `golang.org/x/*` grouping under both module counts, whose
-//     balance assertion can fail for a direct-root subject, as the write can (§6.1).
+//     balance assertion can fail for a direct-root subject, as the write can
+//     (§6.1).
 //
 // §7.2's overlap statement is NOT printed here, and its absence is a reading
 // of §7.2 rather than an oversight. §7.2's rationale is that summing a column

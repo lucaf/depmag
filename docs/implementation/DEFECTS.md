@@ -10305,7 +10305,7 @@ that reading's `--package` or `--module` form is offered. When both are
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
     "Reachable packages" too (`spec/depmag_spec.md:1654`), and that one is
     `R_X`, external by §3.4's definition (`:563`) — which
-    `internal/report/impact.go:154–159` (`Reachable packages is this root's
+    `internal/report/impact.go:155–160` (`Reachable packages is this root's
     REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's

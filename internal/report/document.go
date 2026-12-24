@@ -535,8 +535,9 @@ func writeDocument(w io.Writer, doc any) error {
 // SurfaceJSON writes the `surface` document (§8.4): the envelope and the
 // `surface` payload.
 //
-// The document is built and encoded in full before anything is written, so an
-// error writes nothing and no document holds a partial result (§8.4).
+// The document is built and encoded in full before the first write, so an error
+// in either writes nothing (§8.4). A write that fails can leave part of the
+// document written (§6.1).
 func SurfaceJSON(w io.Writer, p Producer, r *collect.Result) error {
 	env, err := newEnvelope(p, r)
 	if err != nil {

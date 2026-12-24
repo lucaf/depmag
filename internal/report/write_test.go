@@ -7,13 +7,15 @@ import (
 	"testing"
 )
 
-// countingWriter reports short fewer bytes than it was given, and no error.
+// countingWriter counts its Write calls, and reports short fewer bytes than
+// each was given, and no error.
 type countingWriter struct {
-	short int
-	got   bytes.Buffer
+	short, calls int
+	got          bytes.Buffer
 }
 
 func (w *countingWriter) Write(p []byte) (int, error) {
+	w.calls++
 	w.got.Write(p[:len(p)-w.short])
 	return len(p) - w.short, nil
 }
@@ -34,6 +36,9 @@ func TestAShortWriteWithoutAnErrorIsAnError(t *testing.T) {
 		}
 		if want := result[:len(result)-c.short]; w.got.String() != want {
 			t.Errorf("%d bytes not taken: written %q, want %q", c.short, w.got.String(), want)
+		}
+		if w.calls != 1 {
+			t.Errorf("%d bytes not taken: %d Write calls, want exactly 1", c.short, w.calls)
 		}
 	}
 }
