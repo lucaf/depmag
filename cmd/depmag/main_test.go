@@ -74,9 +74,9 @@ func TestZeroMatchExplainsTargetScoping(t *testing.T) {
 	}
 }
 
-// §9.4 bars the paths checked here from a result but permits them in an error
-// message, where this pins that DepMag shows none. The first version leaked the
-// analysed directory's absolute path there; the success-path test missed it.
+// §9.4 bars the paths checked here from a result and permits them in an error
+// message; that the failing runs below show none is no rule. The first version
+// of this leaked the analysed directory's absolute path into the diagnostic.
 func TestDiagnosticsCarryNoMachineLocalPath(t *testing.T) {
 	// Two fixtures. `surface --json`'s document is checked for machine-local
 	// paths in internal/report (TestNoMachineLocalPathInADocument); these are
