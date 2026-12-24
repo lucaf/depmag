@@ -7,6 +7,7 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -15,13 +16,28 @@ import (
 	"github.com/lucaf/depmag/internal/model"
 )
 
+// writeResult writes a whole result, a screen or a document, in one write, and
+// returns the error of a write that did not take all of it (§6.1). Nothing is
+// written after it, whatever it returns.
+//
+// The functions that write a screen take a *bytes.Buffer, not an io.Writer: a
+// write to one cannot fail, so none of them has an error to read, and this is
+// the only write of a result that can (ADR-0015).
+func writeResult(w io.Writer, result []byte) error {
+	n, err := w.Write(result)
+	if err == nil && n < len(result) {
+		err = io.ErrShortWrite
+	}
+	return err
+}
+
 // Summary reports only what collection establishes.
 //
 // It deliberately avoids "external packages" and "direct dependencies".
 // Separating third-party from first-party requires ownership classification,
 // and "direct" requires the first-party closure and root derivation. Using
 // those words here would claim a distinction this build has not made.
-func Summary(w io.Writer, r *collect.Result) {
+func Summary(w *bytes.Buffer, r *collect.Result) {
 	for _, t := range r.Target {
 		fmt.Fprintln(w, t)
 	}
@@ -51,7 +67,7 @@ func Summary(w io.Writer, r *collect.Result) {
 }
 
 // ownership renders the class counts, then what the assertions did.
-func ownership(w io.Writer, r *collect.Result) {
+func ownership(w *bytes.Buffer, r *collect.Result) {
 	if r.Classification == nil {
 		return
 	}
@@ -62,7 +78,7 @@ func ownership(w io.Writer, r *collect.Result) {
 // classCounts is how many modules fell into each class (§4.3). The `local`
 // bucket is on this line for §4.4's reason: it exists to be seen, on the same
 // screen as the counts it is excluded from.
-func classCounts(w io.Writer, r *collect.Result) {
+func classCounts(w *bytes.Buffer, r *collect.Result) {
 	by := map[model.OwnershipClass]int{}
 	for _, m := range r.Modules {
 		by[m.Ownership]++
@@ -85,7 +101,7 @@ func classCounts(w io.Writer, r *collect.Result) {
 // nothing counted. That is §4.6 as the owner's decision of 2026-12-19 on
 // DEFECTS.md D14 amends it. §6.2's table does NOT inherit this gate - see
 // surface.go, where §7.2's statement is unconditional.
-func assertions(w io.Writer, r *collect.Result) {
+func assertions(w *bytes.Buffer, r *collect.Result) {
 	c := r.Classification
 	if c == nil || len(c.AppliedRules) == 0 {
 		return
@@ -113,7 +129,7 @@ func assertions(w io.Writer, r *collect.Result) {
 // findings renders what §4.6 records rather than rejects. A finding nobody
 // sees would be the silence rejection was meant to prevent, with the rejection
 // removed as well (§7.7).
-func findings(w io.Writer, r *collect.Result) {
+func findings(w *bytes.Buffer, r *collect.Result) {
 	f := r.Findings
 	if len(f.UnmatchedRules) == 0 && len(f.Overlapping) == 0 {
 		return

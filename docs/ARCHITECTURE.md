@@ -2,7 +2,9 @@
 
 How the code of DepMag v0.2.0 is laid out, and how one analysis moves through
 it. `v0.1.0` has neither the `GOFLAGS` warning described below nor its two
-files, `cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`.
+files, `cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`. The one
+write of a result and the handling of a failed one, described below, are
+newer than `v0.2.0` (ADR-0015).
 **This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section
@@ -81,12 +83,14 @@ flowchart TD
   O --> P["collect: reporting view, by package path (§10.2, §10.3)"]
   P --> Q["collect: check every listed package against its module (§9.4)"]
   Q --> R["report: screen or --json document"]
-  R --> S["stdout, exit 0, with one warning on stderr if a GOFLAGS entry was not applied (§2.2.1)"]
+  R --> W["report: the whole result in one write to stdout (§6.1)"]
+  W --> S["exit 0, with one warning on stderr if a GOFLAGS entry was not applied (§2.2.1)"]
   B -. "any refusal or failure" .-> X["stderr, exit 2, no result"]
   E -.-> X
   F -.-> X
   H -.-> X
   K -.-> X
+  W -. "stdout did not take all of it" .-> Y["stderr, exit 2; what stdout took is not a result"]
 ```
 
 Each step, with the file it lives in:
@@ -171,12 +175,27 @@ prints it on standard error and exits 2 with nothing on standard output
 (§6.1). `impact` on a subject that is not a direct root, and an ambiguous
 `who` subject, are such errors too (§6.3, §6.4).
 
+One failure can leave something there: standard output not taking the whole
+result. A renderer builds the screen or document in memory and hands it over
+in one write (`writeResult`, `report/report.go`), the last step before the
+warning below, and the error of that write goes the same way, to standard
+error and exit 2. What standard output took is then a beginning of the result
+and not a result (§6.1, §8.4). The functions that write a screen take a
+`*bytes.Buffer`, so none of them has a write error to drop (ADR-0015).
+
+A write that fails with a broken pipe ends the run by SIGPIPE on standard
+output, which is Go's own behaviour. On standard error it changes nothing:
+`cmd/depmag` ignores SIGPIPE from its first write there (`errorStream`,
+`main.go`). By then the result has been written or never will be, and no Go
+command is started after it.
+
 A run that exits 0 writes to standard error only the warning of §2.2.1, and
 nothing where no inherited `GOFLAGS` entry was dropped or overridden. It is
 one line, which names each distinct flag it may print once and, where there
 are any, gives the number of distinct names it may not print (ADR-0014). `cmd/depmag` writes it
 after the renderer has returned no error, from `Result.UnappliedGoflags`; no
-screen or document carries it.
+screen or document carries it. If standard error does not take it, the run
+still exits 0 (§2.2.1).
 
 ## The structure of the output
 

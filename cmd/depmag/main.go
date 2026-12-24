@@ -16,7 +16,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
@@ -25,13 +27,29 @@ import (
 )
 
 // Exit codes are part of the public contract (§6.1). depmag issues no
-// verdicts, so it has no failure code: 2 means it could not analyse.
+// verdicts, so it has no failure code: 2 means it could not analyse, or could
+// not write its result in full.
 const (
 	exitOK    = 0
 	exitError = 2
 )
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func main() { os.Exit(run(os.Args[1:], os.Stdout, errorStream{os.Stderr})) }
+
+// errorStream is standard error. A write to it that fails changes no exit code
+// (§6.1), with a broken pipe or any other error, but Go ends a program by
+// SIGPIPE when a write to standard error gives EPIPE. So SIGPIPE is ignored
+// from the first write to it on.
+//
+// Not earlier: a broken pipe on standard output must still end the run by
+// SIGPIPE, and a Go command started after it would inherit the ignored signal.
+// run writes to standard error only when neither can follow (ADR-0015).
+type errorStream struct{ f *os.File }
+
+func (e errorStream) Write(p []byte) (int, error) {
+	signal.Ignore(syscall.SIGPIPE)
+	return e.f.Write(p)
+}
 
 // commands is §6.1's grammar as data, so the dispatcher cannot answer a
 // command the grammar does not declare, and cannot refuse one it does.
@@ -206,7 +224,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	// Only here is it known that the run exits 0, the one kind of run §2.2.1
-	// lets write the warning.
+	// lets write the warning. Its delivery is best-effort: an error of this
+	// write is not read, and the result stands.
 	if w := goflagsWarning(res.UnappliedGoflags()); w != "" {
 		fmt.Fprintln(stderr, w)
 	}

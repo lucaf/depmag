@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 
@@ -43,7 +44,7 @@ func reportOf(opt WhoOptions) func(*collect.Result, string, string) (collect.Who
 
 // pathLines prints paths one after another, each in the screen's path form:
 // its head, then one line per further package (§6.4).
-func pathLines(w io.Writer, paths [][]model.PackageID) {
+func pathLines(w *bytes.Buffer, paths [][]model.PackageID) {
 	for _, path := range paths {
 		for i, p := range path {
 			if i == 0 {
@@ -63,7 +64,7 @@ func pathLines(w io.Writer, paths [][]model.PackageID) {
 // condition however many paths its owner has, and with one listed path the
 // sole-owned sentence is printed. Without the flag no owner has listed paths,
 // so it is never reached.
-func severalPaths(w io.Writer, o model.OwnershipResult) {
+func severalPaths(w *bytes.Buffer, o model.OwnershipResult) {
 	para(w, "  ", fmt.Sprintf("Under the current graph, every listed path from %s to this %s "+
 		"must be eliminated before it becomes unreachable from the selected target.",
 		o.Owners[0].Root, o.SubjectKind))

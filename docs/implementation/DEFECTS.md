@@ -680,7 +680,7 @@ here, and a defect record carries the question rather than answering it.
 
 ### D15 — `Summary` labels `Counts.Packages` "packages reachable", and that set is a proper superset of `Reachable(T, G)`
 
-`internal/report/report.go:29` (`packages reachable`) prints:
+`internal/report/report.go:45` (`packages reachable`) prints:
 
 ```go
 fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
@@ -1365,7 +1365,7 @@ error, a stat permission error included, may still include the path.
 
 When the replaced directory is the analysis root itself, `filepath.Rel`
 gives `.`, `RelDir` records it, and the screen prefixes `./`:
-`"[replace -> ./" + m.Replace.RelDir + "]"` (`internal/report/surface.go:266`).
+`"[replace -> ./" + m.Replace.RelDir + "]"` (`internal/report/surface.go:268`).
 Older than D24's fix, by reading: `.` passed the prefix test before
 `cfe0bf4` and passes the component test after it.
 
@@ -4515,7 +4515,7 @@ assertions passed, since they guard behaviour the fix keeps.
 
 ### D14 — The overlap caveat on per-rule exclusions is gated on a row count §4.6 does not state
 
-`internal/report/report.go:108` (`len(c.ExcludedByRule) > 1`) prints §4.6's
+`internal/report/report.go:124` (`len(c.ExcludedByRule) > 1`) prints §4.6's
 overlap caveat only when more than one rule excluded something:
 
 ```go
@@ -8668,7 +8668,7 @@ the three toolchains; `make check` is reported with the commit.
 
 ### D58 — An invalid `--cgo` value was analysed as CGO_ENABLED=0, with exit 0 and no diagnostic
 
-`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:102`),
+`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:120`),
 and `Resolve` set `c.CGOEnabled = cgo == "1"` on whatever value
 `resolveScalar` picked, so every value but `1` read as 0. Found by the
 semantic review of `4babf4c` (2026-10-26, its F1), on go1.27.1 and a bare
@@ -10277,7 +10277,7 @@ that reading's `--package` or `--module` form is offered. When both are
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
     "Reachable packages" too (`spec/depmag_spec.md:1654`), and that one is
     `R_X`, external by §3.4's definition (`:563`) — which
-    `internal/report/impact.go:152–157` (`Reachable packages is this root's
+    `internal/report/impact.go:154–159` (`Reachable packages is this root's
     REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's
@@ -10762,7 +10762,7 @@ pass, and each is a stated limit rather than an oversight:
 
 The answer's affirmative marker is checked elsewhere, and this test does not
 repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:283` (`Yes, %s is reachable`) fails
+`internal/report/who.go:285` (`Yes, %s is reachable`) fails
 `TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
 `TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
@@ -10879,7 +10879,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   of them dedicated to it. Recorded so the silence is not read later as an
   oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:265–266` (`e.BothReadings`) renders the subject line
+  `internal/report/who.go:267–268` (`e.BothReadings`) renders the subject line
   for a name whose
   package and module readings are both non-external, and no test drives that
   screen through those assertions: `whoNonExternalHeadings` runs only on
@@ -10987,7 +10987,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   ("Refused, naming both"), `:163–165` (`TestWhoAmbiguousSubjectDemandsAKind`,
   §11's row and §6.4 rule 3 quoted unbounded), `:344–346` (`§4.8`, its 1255–1256
   quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
-  unbounded); `internal/report/who.go:254–255` ("names its class as §4.3
+  unbounded); `internal/report/who.go:256–257` ("names its class as §4.3
   classified it", with the standard-library problem E6 had).
   `docs/implementation/MILESTONE-0009.md:#` (`read by nothing`) says
   `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;

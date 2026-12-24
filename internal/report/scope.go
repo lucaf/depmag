@@ -1,8 +1,8 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/lucaf/depmag/internal/buildctx"
@@ -29,7 +29,7 @@ import (
 // modfile and overlay identity, and the toolchain group. Nothing here is
 // machine-local: FileRef carries a relative path and a digest by construction
 // (§9.4).
-func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
+func buildContext(w *bytes.Buffer, indent string, ctx buildctx.Context) {
 	fmt.Fprintf(w, "%s%s/%s, cgo=%v, mode=%s, tests=%s\n",
 		indent, ctx.GOOS, ctx.GOARCH, ctx.CGOEnabled, ctx.Mode, ctx.Tests)
 	if len(ctx.Tags) > 0 {
@@ -79,7 +79,7 @@ func buildContext(w io.Writer, indent string, ctx buildctx.Context) {
 // value was read in one place. whoNotBuilt now takes the *collect.Result, and
 // cmd/depmag's TestWhoEchoesTheCollectedTargetNotTheArgumentVector holds it
 // there.
-func scope(w io.Writer, r *collect.Result) {
+func scope(w *bytes.Buffer, r *collect.Result) {
 	fmt.Fprintln(w, "Target")
 	for _, t := range r.Target {
 		fmt.Fprintf(w, "  %s\n", t)
@@ -108,7 +108,7 @@ func scope(w io.Writer, r *collect.Result) {
 // none goes through the projection (internal/collect's Reported doc comment
 // lists them). That is the sentence's claim, and it is checkable by running
 // the two modes and comparing the blocks.
-func projectionNote(w io.Writer, modules string, unprojected []string) {
+func projectionNote(w *bytes.Buffer, modules string, unprojected []string) {
 	fmt.Fprintln(w, "\nTest-only projection")
 	para(w, "  ", "Under --tests=only the package and module figures on this screen count "+
 		"test-only surface alone: the external packages this target reaches with its "+
@@ -152,7 +152,7 @@ func bucketsShown(r *collect.Result) []string {
 }
 
 // para writes text word-wrapped to 78 columns, every line under indent.
-func para(w io.Writer, indent, text string) {
+func para(w *bytes.Buffer, indent, text string) {
 	line := indent
 	for _, word := range strings.Fields(text) {
 		if len(line) > len(indent) && len(line)+1+len(word) > 78 {
@@ -175,7 +175,7 @@ func para(w io.Writer, indent, text string) {
 //
 // Extracted from Summary verbatim rather than re-worded for the new screens,
 // for the reason buildContext is: one fact, one spelling.
-func configuration(w io.Writer, r *collect.Result) {
+func configuration(w *bytes.Buffer, r *collect.Result) {
 	c := r.Config
 	if c == nil {
 		return

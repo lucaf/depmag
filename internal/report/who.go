@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -32,13 +33,14 @@ import (
 // Owners are listed in root-path order. §6.4 gives them no order, and ordering
 // by count would read as a ranking of who is most to blame, which §7.3 and
 // §7.4 keep out of the tool's voice.
-func whoScreen(w io.Writer, p Producer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind string, opt WhoOptions) error {
+	w := new(bytes.Buffer)
 	rep, err := whoReport(r, subject, kind, opt)
 	if err != nil {
 		var se *reach.SubjectError
 		if errors.As(err, &se) && se.Reason == reach.SubjectNotExternal {
 			notThirdParty(w, p, r, se)
-			return nil
+			return writeResult(out, w.Bytes())
 		}
 		if errors.As(err, &se) {
 			return whoSubjectError(r, se)
@@ -124,7 +126,7 @@ func whoScreen(w io.Writer, p Producer, r *collect.Result, subject, kind string,
 	configuration(w, r)
 	assertions(w, r)
 	findings(w, r)
-	return nil
+	return writeResult(out, w.Bytes())
 }
 
 // removalCondition is §6.4's mandatory statement: what must stop happening for
@@ -140,7 +142,7 @@ func whoScreen(w io.Writer, p Producer, r *collect.Result, subject, kind string,
 // specification's (§4.8, §6.4). The zero-owner shape has none there - §4.8's
 // example has two owners - so it says only what the result establishes: no
 // root path reaches the subject, so no root path's elimination can remove it.
-func removalCondition(w io.Writer, o model.OwnershipResult, target string, paths map[model.ModuleID][][]model.PackageID) {
+func removalCondition(w *bytes.Buffer, o model.OwnershipResult, target string, paths map[model.ModuleID][][]model.PackageID) {
 	resolve := "the local modules on those paths"
 	if len(o.UnresolvedBoundaries) > 0 {
 		resolve = joinIDs(o.UnresolvedBoundaries)
@@ -257,7 +259,7 @@ func whoSubjectError(r *collect.Result, e *reach.SubjectError) error {
 // what decided the class, and the findings (§7.7). The local bucket and the
 // assertion figures are not: §4.4 renders the bucket beside the counts it is
 // excluded from, and this screen has none.
-func notThirdParty(w io.Writer, p Producer, r *collect.Result, e *reach.SubjectError) {
+func notThirdParty(w *bytes.Buffer, p Producer, r *collect.Result, e *reach.SubjectError) {
 	fmt.Fprintf(w, "DepMag who — %s\n%s\n\n", e.Subject, p.line())
 	scope(w, r)
 
@@ -366,7 +368,7 @@ func readingOf(kind, subject string, class model.OwnershipClass) string {
 // does not: which of the target's own packages import it. Those are the tails
 // of its entry edges, which `impact` lists, up to ten, in its Direct import
 // edges block, so this names that command rather than printing them again.
-func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
+func directRootNote(w *bytes.Buffer, r *collect.Result, o model.OwnershipResult) {
 	m := model.ModuleID(o.Subject)
 	if o.SubjectKind == model.SubjectPackage {
 		// A package subject names its underlying path (§10.3), and under
@@ -409,7 +411,7 @@ func directRootNote(w io.Writer, r *collect.Result, o model.OwnershipResult) {
 // package counts count test-only packages alone, while the owners, paths,
 // ownership and removal condition are computed with tests and not projected
 // (internal/collect's WhoReport gives the grounds).
-func testOnly(w io.Writer, rep collect.WhoReport) {
+func testOnly(w *bytes.Buffer, rep collect.WhoReport) {
 	if !rep.Projected {
 		return
 	}

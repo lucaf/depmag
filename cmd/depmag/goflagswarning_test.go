@@ -236,8 +236,9 @@ func (refusingWriter) Write([]byte) (int, error) { return 0, errors.New("the wri
 // W5: a run that exits 2 is unchanged by a dropped entry and gets no warning,
 // whether it is refused before the load, fails in it, fails on its subject
 // after it, or fails writing its result. corp.example/tdep is reachable only
-// with tests, so honouring -test would answer it. The write arm is --json's
-// only: a text screen whose standard output refuses the write exits 0.
+// with tests, so honouring -test would answer it. The write arm is both
+// formats': a screen that standard output does not take exits 2 as a document
+// does (§6.1, ADR-0015, whose own fixtures are in unwritten_test.go).
 func TestARunThatExits2GetsNoWarning(t *testing.T) {
 	t.Chdir(fixtureDir(t, "testmodes"))
 	for _, c := range []struct {
@@ -250,6 +251,9 @@ func TestARunThatExits2GetsNoWarning(t *testing.T) {
 		{"-test", "", false, []string{"surface", "./nosuch"}},
 		{"-test", "", false, []string{"impact", "./app", "corp.example/tdep"}},
 		{"-test", "", false, []string{"who", "./app", "corp.example/tdep"}},
+		{"-test", "", true, []string{"surface", "./app"}},
+		{"-test", "", true, []string{"impact", "./app", "corp.example/aaa"}},
+		{"-test", "", true, []string{"who", "--module", "./app", "corp.example/aaa"}},
 		{"-test", "", true, []string{"surface", "--json", "./app"}},
 		{"-test", "", true, []string{"impact", "--json", "./app", "corp.example/aaa"}},
 		{"-test", "", true, []string{"who", "--json", "--module", "./app", "corp.example/aaa"}},

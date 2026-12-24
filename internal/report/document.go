@@ -529,8 +529,7 @@ func writeDocument(w io.Writer, doc any) error {
 	if err != nil {
 		return err
 	}
-	_, err = w.Write(append(blob, '\n'))
-	return err
+	return writeResult(w, append(blob, '\n'))
 }
 
 // SurfaceJSON writes the `surface` document (§8.4): the envelope and the

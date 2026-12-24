@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func TestTargetLocationsRenderUnderTheirOwnLabel(t *testing.T) {
 			{Target: "module:m:y", RelativePath: &b},
 		},
 	}
-	var w strings.Builder
+	var w bytes.Buffer
 	scope(&w, r)
 	want := "Target\n  ./cmd/app\n  module:m:x\n    at no path relative to the analysis root\n    at ./../a\n" +
 		"  module:m:y\n    at ./../b\n\nBuild context\n"

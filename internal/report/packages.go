@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 
@@ -52,7 +53,7 @@ func whoReport(r *collect.Result, subject, kind string, opt WhoOptions) (collect
 // zero is named in no row. A package subject that is not test-only, and a
 // module subject with no test-only package, have no row; in any other mode
 // a subject, being reachable, has at least one.
-func packageRows(w io.Writer, rep collect.WhoReport, where string, perPackage bool) {
+func packageRows(w *bytes.Buffer, rep collect.WhoReport, where string, perPackage bool) {
 	if !perPackage {
 		return
 	}

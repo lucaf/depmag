@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -53,7 +54,7 @@ func (e *SubjectError) Error() string { return e.msg }
 // this screen shows one root and has no column to sum. The spec's own worked
 // examples separate the two cases: §6.2's example output carries the statement
 // and §6.3's normative example omits it.
-func Impact(w io.Writer, p Producer, r *collect.Result, subject string) error {
+func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error {
 	// The reported result (§10.3, §10.2): aggregated by package path and,
 	// under --tests=only, projected. See internal/collect's Reported for
 	// which of its fields are projected and which are carried as analysed.
@@ -81,6 +82,7 @@ func Impact(w io.Writer, p Producer, r *collect.Result, subject string) error {
 		return err
 	}
 
+	w := new(bytes.Buffer)
 	fmt.Fprintf(w, "DepMag impact — %s\n%s\n\n", im.Root, p.line())
 	scope(w, r)
 	if rep.Projected {
@@ -169,7 +171,7 @@ func Impact(w io.Writer, p Producer, r *collect.Result, subject string) error {
 	configuration(w, r)
 	assertions(w, r)
 	findings(w, r)
-	return nil
+	return writeResult(out, w.Bytes())
 }
 
 // anyRetainedViaLocal reports whether any direct root of this target retains
@@ -200,7 +202,7 @@ func anyRetainedViaLocal(r *collect.Result) bool {
 // say that the facts are about the test-only surface: on
 // testdata/onlysurvive the module stays in the target through runtime
 // packages while no test-only package of it survives the cut.
-func rootSurvival(w io.Writer, im *model.ImpactResult, projected bool) {
+func rootSurvival(w *bytes.Buffer, im *model.ImpactResult, projected bool) {
 	if projected {
 		fmt.Fprintln(w, "\n  Root module still reachable on the test-only surface")
 	} else {
@@ -238,7 +240,7 @@ func rootSurvival(w io.Writer, im *model.ImpactResult, projected bool) {
 // A module can lose packages and survive, which is exactly what BEFORE, AFTER
 // and LOST show on one line; FULLY REMOVED is the separate question §3.5
 // insists is not the same one.
-func moduleTable(w io.Writer, im *model.ImpactResult, projected bool) {
+func moduleTable(w *bytes.Buffer, im *model.ImpactResult, projected bool) {
 	if len(im.Modules) == 0 {
 		fmt.Fprintln(w, "\nModules")
 		if projected {
@@ -290,7 +292,7 @@ func moduleTable(w io.Writer, im *model.ImpactResult, projected bool) {
 // boundary must never be labelled "reachable through" a root, and reading plain
 // reachability from the other roots' entry edges is exactly the computation
 // that produces that false label.
-func retainedModules(w io.Writer, r *collect.Result, im *model.ImpactResult) {
+func retainedModules(w *bytes.Buffer, r *collect.Result, im *model.ImpactResult) {
 	if len(im.RetainedByRoot)+len(im.RetainedViaLocal) == 0 {
 		return
 	}

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"sort"
@@ -37,7 +38,7 @@ import (
 //
 // The error is §5.2's balance assertion (splitModules) and nothing else;
 // every other figure was asserted inside Collect.
-func Surface(w io.Writer, p Producer, r *collect.Result) error {
+func Surface(out io.Writer, p Producer, r *collect.Result) error {
 	rep := r.Reported()
 	// Computed before anything is written, so a split that does not balance
 	// prints no half screen.
@@ -54,6 +55,7 @@ func Surface(w io.Writer, p Producer, r *collect.Result) error {
 		return err
 	}
 
+	w := new(bytes.Buffer)
 	fmt.Fprintf(w, "DepMag surface\n%s\n", p.line())
 	fmt.Fprintln(w)
 	scope(w, r)
@@ -139,7 +141,7 @@ func Surface(w io.Writer, p Producer, r *collect.Result) error {
 	configuration(w, r)
 	assertions(w, r)
 	findings(w, r)
-	return nil
+	return writeResult(out, w.Bytes())
 }
 
 // attribution is §4.8's ownership-attribution state.
@@ -150,7 +152,7 @@ func Surface(w io.Writer, p Producer, r *collect.Result) error {
 // runs, still ranks the roots it can attribute, and states on the same screen
 // how much surface it could not". Incomplete attribution is a reportable
 // state, not an error.
-func attribution(w io.Writer, r *collect.Result) {
+func attribution(w *bytes.Buffer, r *collect.Result) {
 	// Completeness is the reporting view's: ownership_complete evaluated per
 	// package path (§4.8 on owners(p), with owners by path, R1), which is the
 	// quantity the ownerless count and boundaries below are read from.
@@ -213,7 +215,7 @@ func attribution(w io.Writer, r *collect.Result) {
 // implied" governs six named JSON lists and no others, and §4.4's own
 // requirement is conditional on a bucket existing to exclude: with no
 // unclassified module there is no count excluding one.
-func localBucket(w io.Writer, r *collect.Result) {
+func localBucket(w *bytes.Buffer, r *collect.Result) {
 	var locals []model.Module
 	for _, m := range r.Modules {
 		if m.Ownership == model.Local {
@@ -282,7 +284,7 @@ func basisOf(m *model.Module) string {
 //
 // This is an identity, not a score (§7.3): it is not ranked on, no root is
 // ordered by it, and it carries no judgement about whether any number is good.
-func identityStatement(w io.Writer, id model.TargetIdentity) {
+func identityStatement(w *bytes.Buffer, id model.TargetIdentity) {
 	if id.Checked {
 		return
 	}
@@ -363,7 +365,7 @@ var reachGloss = []string{
 
 // reachLegend prints reachGloss with a first-line prefix and a continuation
 // indent.
-func reachLegend(w io.Writer, first, cont string) {
+func reachLegend(w *bytes.Buffer, first, cont string) {
 	for i, l := range reachGloss {
 		if i == 0 {
 			fmt.Fprintln(w, first+l)
@@ -412,7 +414,7 @@ type row struct {
 // SHARED, and `impact` shows one root's figures as a list rather than a table
 // of rows that could be summed down a column. §6.2's example output carries
 // the statement and §6.3's omits it, and this reporter follows both.
-func table(w io.Writer, r *collect.Result) {
+func table(w *bytes.Buffer, r *collect.Result) {
 	// The reported rows (§10.3, §10.2), not the analysed ones: aggregated by
 	// package path and, under --tests=only, projected. One row per direct
 	// root either way - §10.2 lists a root whose projected surface is empty.
@@ -562,7 +564,7 @@ func table(w io.Writer, r *collect.Result) {
 // whose every path to external code leaves the first-party closure through an
 // unresolved `local` module has surface that no root owns (§4.8). Printing one
 // message for both would report the second as the first.
-func emptyTable(w io.Writer, r *collect.Result) {
+func emptyTable(w *bytes.Buffer, r *collect.Result) {
 	// The reported figures (§10.2), as on the rest of the screen: under
 	// --tests=only a target with external surface can have no test-only
 	// surface at all, and the wording follows the projected figure.

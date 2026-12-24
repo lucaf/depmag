@@ -4,7 +4,11 @@ For DepMag v0.2.0. This manual explains how to use DepMag and how to read what
 it prints. `v0.1.0` differs in two ways: it does not write the
 [warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries),
 and where a sentence ends with a target that itself ends in ".", such as
-`./...`, it does not write the target in double quotes.
+`./...`, it does not write the target in double quotes. Two things described
+here are newer than `v0.2.0`, and the text says so there: what a run does when
+its [output cannot be written](#exit-codes), and `-changed` in `GOFLAGS`,
+[handled like any other entry](#what-the-report-does-not-show-leftover-goflags-entries)
+DepMag does not apply.
 **It is not normative.** The rules are in the specification,
 `spec/depmag_spec.md`, and in the Accepted ADRs under `docs/decisions/`. Each
 explanation below names the section (§) it comes from, so you can check the
@@ -146,13 +150,25 @@ default that the flag overrides.
 
 | Code | Meaning |
 |---|---|
-| `0` | The analysis completed. The screen or document is on standard output. Standard error is empty, or holds one warning about [`GOFLAGS` entries DepMag did not apply](#what-the-report-does-not-show-leftover-goflags-entries). |
-| `2` | DepMag could not analyse, or the configuration is wrong. The reason is on standard error, and nothing is on standard output. |
+| `0` | The analysis completed, and standard output took the whole screen or document. Standard error is empty, or holds one warning about [`GOFLAGS` entries DepMag did not apply](#what-the-report-does-not-show-leftover-goflags-entries). |
+| `2` | DepMag could not analyse, or the configuration is wrong; nothing is on standard output. Or standard output did not take the whole result, as on a full disk; the beginning of it can be there. The reason is on standard error. |
 
 There is no failure code: DepMag gives no verdicts, so a large or worrying
-result still exits 0 (§6.1). A screen that could not be written also exits 0,
-which is a defect: see
-[Two defects you can meet](#two-defects-you-can-meet).
+result still exits 0 (§6.1).
+
+**On exit 2, discard standard output**, with `--json` too. What is there is
+not a result, even where it parses as JSON: a document that lost only its last
+byte, the newline, still parses (§6.1, §8.4). Read the exit code before the
+output, and when you save a report to a file, keep the file only on exit 0.
+
+- When standard output is a pipe whose reader has gone, as in
+  `depmag ... | head`, the run can be ended by SIGPIPE instead, and then it has
+  no exit code; a shell shows 141 (§6.1).
+- When standard error cannot be written, the exit code does not change (§6.1).
+  See [A warning can be lost](#a-warning-can-be-lost).
+- `v0.1.0` and `v0.2.0` exit 0 when a screen could not be written or was cut
+  short; with `--json` they exit 2, as now. They end by SIGPIPE when what
+  they write to standard error has no reader.
 
 ### Offline by default
 
@@ -600,7 +616,8 @@ With `--json`, a run that exits 0 writes one JSON document to standard output
 and nothing else there. It can also write one
 [warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries)
 to standard error, so read the two streams separately.
-A run that exits 2 writes no document (§8.4). The document has one envelope
+A run that exits 2 writes no document (§8.4); if standard output holds
+anything then, [discard it](#exit-codes). The document has one envelope
 and one payload, named after the command:
 
 ```mermaid
@@ -743,6 +760,9 @@ tests are included
   same as without the entry, so a saved report does not show it.
 - A run that exits 2 does not write it. Neither does `v0.1.0`, which drops
   these entries without notice.
+- `-changed` is one of these entries. `v0.1.0` and `v0.2.0` exit 2 on it
+  instead, unless it is `-changed=false`, and say `not inside a Go module or
+  workspace` even inside one.
 
 If you rely on an entry outside the lists above, check whether it changes
 your build before trusting the report (DEFECTS.md D43).
@@ -809,16 +829,14 @@ DepMag reads `GOFLAGS` through `go env -json`, which prints a byte that is not
 valid UTF-8 as U+FFFD. A tag holding such a byte is recorded with U+FFFD in
 its place.
 
-### Two defects you can meet
+### A warning can be lost
 
-- **`-changed` in `GOFLAGS`** (not `-changed=false`) makes DepMag exit 2 with
-  `not inside a Go module or workspace`, even inside one. Remove `-changed`
-  from `GOFLAGS` for the DepMag run (DEFECTS.md D72).
-- **Output that cannot be written.** When standard output refuses the write, a
-  run that prints a screen loses it and still exits 0; with `--json` the run
-  exits 2 and says so. When standard error refuses it, the `GOFLAGS` warning
-  is lost and the run exits 0. When you save a screen to a file, check that
-  the file is complete (DEFECTS.md D73).
+When standard error does not take the [`GOFLAGS` warning](#what-the-report-does-not-show-leftover-goflags-entries),
+whole or in part, a run whose result was written in full still exits 0, and
+nothing reports the loss. This is by design: the result is complete and
+stands, and the warning is no part of it (§2.2.1, §6.1). If you need to know
+whether an entry was not applied, keep standard error, and make sure that it
+can be written.
 
 ### A report describes one build
 
