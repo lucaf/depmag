@@ -125,7 +125,7 @@ reaches, fails that question.
    - for each direct root, of the unowned paths to what the root retains
      through no other direct root. A package that another direct root also owns
      is retained through that root, and counted so, even where it has an unowned
-     path too; `who` shows that path;
+     path too; `who` then names that path's origin;
    - for a `who` subject, of its unowned paths, whether or not it has an owner.
 
    `retained_via_local` keeps its exact set, `S_X \ S_X^root`, and its name.
@@ -194,7 +194,8 @@ the cut of `X`. `p` can have an unowned path as well, which survives too. So
 "through other roots" is true of `S_X^root`, and does not say that every
 surviving path is root-owned.
 
-An ownerless package has only unowned paths, by the same step. So each external
+An ownerless package has only unowned paths: were the origin of one external, that
+root would own it. So each external
 package that survives a cut is retained by another root, or is in
 `retained_via_local`, with its origins in the root's row, or was never in
 `R_X`. In the last case another root owns it, or it is ownerless and its
@@ -249,13 +250,16 @@ invariant violated", 6 external packages less 4 lost against 1 with two owners.
 
 ## Reports
 
-The specification would fix what a report says; the wording is proposed here.
+The specification would fix what a report says. The wording of the screens here is
+accepted by the owner's answer on point 4.
 **A block for which every origin concerned is a `local` module keeps today's
 bytes**, and so does one that concerns no origin. "Via an unresolved local
 boundary" is then true. `surface`'s rows, and `impact`'s split and retained
-modules, do not name the module; the same screen names it where the user can act
-on it, in the advice to classify, as `who` does in its removal condition, and the
-document names it as an origin. What follows is for the other blocks.
+modules, do not name the module. The screen lists it among the unclassified
+modules, which the user can classify, and where it is the origin of a path to an
+ownerless package the attribution block names it with "Resolve ownership". `who`
+names it in its removal condition, and `retained_origins` names it in the
+document. What follows is for the other blocks.
 
 *Concerned* means, by what is printed and not by the command:
 
@@ -336,8 +340,8 @@ module is an origin.
 
 `surface`, `impact` and `who` print at most ten origins that are not `local`
 modules in one list, then "... and N more", as `impact` does for import edges
-(`internal/report/impact.go:103-104`). A target such as `std` can have
-many. The document lists them all.
+(`internal/report/impact.go:103-104`). A target such as `cmd/...` can
+have many. The document lists them all.
 
 ## The document
 
@@ -505,8 +509,8 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 > The second does not follow from the first: a package can have a single root
 > owner and still survive that root's removal along a path that no direct root
-> controls (§4.8), in which case it is lost by no root, owned by one, and the two sides
-> of the identity differ by exactly the packages in that position. Both
+> controls (§4.8), in which case it is lost by no root, owned by one, and the two
+> sides of the identity differ by exactly the packages in that position. Both
 
 **S3. §4.3.1** (`spec/depmag_spec.md:909-913`).
 
@@ -655,9 +659,10 @@ numbers are of that file. The proposals do not overlap and apply together.
 > direct root owns it: `p ∈ R_Y` for some `Y ≠ X`, by §3.4's walk and not by plain
 > reachability. Such a root supplies at least one path that survives the cut. The
 > label does not say that every surviving path is root-owned, since the package can
-> have an unowned path as well. `surface` and `impact` answer what remains reachable
-> through other dependencies (§1), and count the package under `S_X^root`. `who`
-> answers what must be eliminated to remove it, and shows the unowned path.
+> have an unowned path as well. `impact` answers what remains reachable through
+> other dependencies (§1), and `surface` counts the same set: the package is in
+> `S_X^root`. `who` answers what must be eliminated to remove it (§1): it says
+> that an unowned path exists and names its origin.
 >
 > Where `X` is the only owner of a package that has an unowned path, the package
 > survives along such paths alone, as `F0 -> L -> ...` through a `local` module, and
@@ -710,8 +715,8 @@ numbers are of that file. The proposals do not overlap and apply together.
 >   names the reported origins of its own scope (§8.4), of every kind: for
 >   incomplete attribution `ownerless_origins`, for what one root retains that
 >   root's `retained_origins`, and for `who` `unowned_path_origins`. One list on a
->   screen holds at most ten origins that are not `local` modules, and says how many
->   of them it omits. The document lists every origin. An empty list names none;
+>   screen holds at most ten origins that are not `local` modules and, where it omits
+>   any, says how many. The document lists every origin. An empty list names none;
 > - where every origin of the paths concerned is a `local` module, a report may say
 >   that a package is retained across an unresolved local boundary without naming
 >   the module.
@@ -1024,7 +1029,7 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 > 13. Retained surface is only called "shared with other roots" when another
 >     direct root owns it, and so supplies at least one surviving path. A path that
->     no direct root controls can survive as well, and `who` shows it.
+>     no direct root controls can survive as well, and `who` then names its origin.
 
 ### Read and found to hold
 
@@ -1105,7 +1110,9 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > Where this record, its appendix included, says that `S_X^local` is retained
 > only via an unresolved `local` boundary, or that a package survives a root's
 > removal through an unresolved `local` module, the cause is one of those §4.8
-> names. The sets and the guard are as accepted.
+> names. Where it says that "a package can have a root owner and" still survive that
+> root's removal, and is then owned by one, it speaks of a package with a single
+> root owner. The sets and the guard are as accepted.
 
 **A3. ADR-0005.** Appended, as a note:
 
@@ -1207,7 +1214,6 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   the specification, the ADRs, `docs/`, the code and its comments, with line
   breaks ignored, found no other statement of that rule. The reports and
   `retained_by_root` already follow the one that replaces it;
-
 - `docs/ARCHITECTURE.md:220` lists the envelope's fields and gains one;
 - `README.md:361`, "Retention through an unresolved `local` boundary would not
   count.", stays true. Its `who` example has a `local` origin;
@@ -1230,7 +1236,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 `unowned_path_boundaries`, and a place here that relies on either assumption in
 words no search used.
 
-**Citations.** S1 to S25 lengthen the specification by 97 lines, so line
+**Citations.** S1 to S25 lengthen the specification by 98 lines, so line
 citations of it move. *Measured*: with them applied in a scratch clone, the
 citation check is the only test of `internal/docs` that fails. The accepting
 change updates the citations it reports.
@@ -1261,17 +1267,20 @@ viaslog   -> testing/slogtest        which imports testing
 fpdown    -> e/sub
 shared    -> testing, g, h           h imports g
 single    -> testing, g
+twice     -> tools, k                k imports tools
+behind    -> k
 projret   -> tools, e; its test -> testing, e/sub
 projmir   -> testing, e/sub; its test -> testing, tools, e
 noext     imports nothing
 corp.example/e: packages e and e/sub, neither importing the other
 corp.example/g: package g
 corp.example/h: package h, importing g
+corp.example/k: package k, importing tools
 ```
 
-`tools`, `corp.example/e`, `corp.example/g` and `corp.example/h` are vendored, the
-last three required at a version. By a directory `replace` those three would be
-`local`, and nothing would be external.
+`tools` and the four `corp.example` modules are vendored, those four required at a
+version. By a directory `replace` they would be `local`, and nothing would be
+external.
 
 An overlay adds one file to `testing` in a temporary directory, as
 `testingImportsAaa` does (`cmd/depmag/unwritten_test.go:158`), and *testing → X*
@@ -1296,18 +1305,19 @@ the counts, and stays wherever such a module is reached.
 | F10 | `testing → e/sub`, `surface ./twopk`, `impact` on `e`, and `who` as given | row `e`: `S^local = {e, e/sub}`, `[tools, std:testing]`; `who --package` on `e/sub` gives `[std:testing]` | origins by module where `who` asks by package | without the overlay: `L = {e/sub}`, `S^local = {e}`, `[tools]` |
 | F11 | `testing → tools`, `surface ./stdlocal` | ownerless `{e}`; boundaries `[]`; `[std:testing]`; neither "Unresolved local boundaries" nor "through a local module"; no advice, though `tools` is `local` | naming a `local` module anywhere on the path | with `tools` first-party: the same result. `./mixed` without an overlay: `[tools]` |
 | F12 | `testing → fpdown`, `surface testing ./fpdown`, and `who --package` on `e/sub` | complete; `L = {e/sub}`; `who`: owner `e`, `all_paths_root_owned` true, `unowned_path_origins` `[]` | a walk that does not stop at `F0`, so that `testing` is an origin; only `who` shows it | `testing ./noext`: `fpdown` is not in `F0`, `{e/sub}` is ownerless, `[matched:testing]` |
-| F13 | `testing → e/sub`, `surface` and `impact ./direct`, root `e` | row `e`: `R = L = {e}`, `retained_origins` `[]`; `e/sub` ownerless, `[std:testing]`; the module is still reachable after the cut, by no root. `impact`'s attribution block is `surface`'s: it names `testing`, blames no `local` module and gives no advice | taking the row's origins from the module; choosing `impact`'s attribution words by the rows | `testing → e`: `S^local = {e}`, and no such block |
+| F13 | `testing → e/sub`, `surface` and `impact ./direct`, root `e` | row `e`: `R = L = {e}`, `retained_origins` `[]`; `e/sub` ownerless, `[std:testing]`; the module is still reachable after the cut, by no root. `impact`'s attribution block is `surface`'s: it names `testing`, blames no `local` module and gives no advice. The table has the one column `SHARED`, and `impact` "through other roots" with 0, though attribution is incomplete | taking the row's origins from the module; choosing `impact`'s attribution words by the rows; splitting the column because attribution is incomplete | `testing → e`: `S^local = {e}`, and no such block. `testing → e/sub`, `./shared`: incomplete too, one column, and `SHARED` 1 in both rows |
 | F14 | F4's `surface` with `--tests=only` | projected ownerless `0`; `ownerless_origins` `[]`; `ownership_complete` false; the block says that there is nothing on the test-only surface, and names no origin; no "The boundaries and the count below"; neither "Unresolved local boundaries" nor "through a local module"; no advice. `who --tests=only --module testing ./lone corp.example/aaa`: 0 packages on the test-only surface, no owner, `unowned_path_origins` `[matched:testing, matched:testing_test, std:testing]`, and no "through a local module" | the unprojected origins listed beside a count of 0; words chosen by the projected list; `who`'s origins projected; advice given whenever attribution is incomplete | `ownerless`, `./cmd/app`, in the same mode: projected ownerless `0` and boundaries `[]` too, and today's screen with its advice. It catches advice judged on the projected origins |
 | F15 | F2's `surface` document as §14.6's aggregate, against itself as the target | `unscored`, exit 3, with the new fields and with them removed; `corpusownership` and `corpusreport` read both the same | a reader that takes the new list's kinds for a reason to score | the same pair with the aggregate's `retained_via_local` emptied: `unchanged`, exit 0 |
 | F16 | the controls under the table, without an overlay | every screen byte for byte as at the base; every origin `local_module`; the values under the table | new words where the old ones are true | F7, F8 |
-| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, with 11 origins that are not `local` and 2 that are | ten and "... and 1 more"; the document lists 13 | a silent cut; `local` origins counted toward the ten; the limit on one screen only | 10 and 2: all, and no such line |
+| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, with 11 origins that are not `local` and 2 that are | ten and "... and 1 more"; the document lists 13 | a silent cut; `local` origins counted toward the ten; the limit on one screen only | 10 and 2: all, and no such line. Two roots with six such origins each: all twelve, since the ten is per list |
 | F18 | `testing → e/sub`, `surface ./viaslog` | ownerless `{e/sub}`; `[std:testing/slogtest]`, and `testing` nowhere in it | naming the standard-library package next to the external code, or every one on the path | `./stdlocal`: `[std:testing]` |
 | F19 | `testing → e/sub`, `surface --tests=only ./projret` | row `e`: `S^local = {e/sub}`, `retained_origins` `[std:testing]` | origins of the unprojected row | `--tests=include`: `S^local = {e, e/sub}`, `[tools, std:testing]`. And `./projmir` under `only`: `S^local = {e}`, `[tools]`, so the table keeps today's words; it catches words chosen by the unprojected rows |
 | F20 | `testing → e/sub`, `surface ./mixed ./fpdown` | `ownerless_origins` `[tools]`; row `e`: `S^local = {e/sub}`, `[std:testing]`. The attribution block has today's words, and the table the new ones | one choice of words for the whole screen | `./mixed` alone (F7). And the reverse, `surface ./both`: `ownerless_origins` `[std:testing]`; row `e`: `S^local = {e}`, `[tools]`. The attribution block has the new words, no "Unresolved local boundaries" and no advice, and the table keeps `VIA-LOCAL` |
 | F21 | `testing → g`, `surface ./tworoots`, and `impact` on each root | row `e`: `S^local = {e}`, `[tools]`; row `g`: `S^local = {g}`, `[std:testing]`. `surface` lists `tools` alone under `e` and `testing` alone under `g`. `impact` on `e` has the new words and names `tools`, not `testing`, below the split; on `g` it names `testing` there, not `tools` | one list of origins for all rows, in the document or on a screen; `impact` naming the whole target's | without the overlay: row `g`: `L = {g}`, `[]` |
 | F22 | F2's graph, `impact` on `corp.example/both` | its own part outside the roots is 0; the split reads "through no direct root" with 0, as `aaa`'s reads with 1, and no origin is named | words chosen by the one row; an origin named beside 0 | without the overlay: "via unresolved local 0" |
 | F23 | `testing → tools`, `surface ./mixed` | ownerless `{e}`; boundaries `[tools]`; origins `[tools, std:testing]`; no sentence says that classification settles only some paths | a stated limit on what classification settles | with `tools` first-party: complete, and `who` on `e` root-owned, `[]`. In F7 the same step leaves `e/sub` |
-| F24 | `testing → g`, `./shared`, `surface`, `impact` on `g`, and `who --package` on `g` | rows `g`: `R = {g}`, `L = ∅`, and `h`: `R = {g, h}`, `L = {h}`; in both `S^root = {g}`, `S^local = ∅`, `retained_origins` `[]`. `surface` has the one column `SHARED`, `impact` "through other roots" with 1, and neither names an origin. `who`: owners `g` and `h`, `all_paths_root_owned` false, `[std:testing]`; it names `testing`, and its condition is "necessary but not sufficient" | moving `g` to `S^local`, or refusing the label, because an unowned path survives too; an origin in a row that `who` alone should show; `who` complete because there are two owners | `./single`, without `h`'s route: `g` still survives; row `g`: `S^root = ∅`, `S^local = {g}`, `[std:testing]`, with the new words. `who`: owner `g`, and `[std:testing]` still. Without the overlay: `./single` has `L = {g}`, and in `./shared` `who` is root-owned, `[]` |
+| F24 | `testing → g`, `./shared`, `surface`, `impact` on `g`, and `who --package` on `g` | rows `g`: `R = {g}`, `L = ∅`, and `h`: `R = {g, h}`, `L = {h}`; in both `S^root = {g}`, `S^local = ∅`, `retained_origins` `[]`. `surface` has the one column `SHARED`, `impact` "through other roots" with 1, and neither names an origin. `who`: owners `g` and `h`, `all_paths_root_owned` false, `[std:testing]`; it names `testing`, its condition is "necessary but not sufficient", with no advice and no "through an unresolved" | moving `g` to `S^local`, or refusing the label, because an unowned path survives too; an origin in a row that `who` alone should show; `who` complete because there are two owners | `./single`, without `h`'s route: `g` still survives; row `g`: `S^root = ∅`, `S^local = {g}`, `[std:testing]`, with the new words. `who`: owner `g`, and `[std:testing]` still. Without the overlay: `./single` has `L = {g}`, and in `./shared` `who` is root-owned, `[]`. Owner sets and plain reachability agree here; `mixedreading`, in F16's controls, tells them apart |
+| F25 | no overlay: `surface ./twice`, and `who --package` on `e` | row `k`: `R = {e, k}`, `L = {k}`, `S^root = ∅`, `S^local = {e}`, `retained_origins` `[tools]`; complete. `who`: owner `k`, `all_paths_root_owned` false, `[tools]`. `tools` is the origin of one path and downstream of the root `k` on another. Today's words | dropping from the origins a module that a direct root also reaches | `./behind`, without the import of `tools`: `L = {e, k}`, `[]`, and `who` root-owned, `[]` |
 
 **F2's words.** `surface` prints the column `NO-ROOT`; "these roots have surface
 that survives only on paths no direct root controls:" with `corp.example/aaa`;
@@ -1350,7 +1360,7 @@ split. A test looks for each phrase in its block: "Still reachable through" and
 |---|---|---|
 | `ownerless`, `./cmd/app` | exclude, only | `ownerless_origins` `[example.com/ol/tools]`; under `only`, `[]` |
 | `localboundary`, `./cmd/app` | exclude | row `corp.example/e`: `[example.com/lb/tools]`, which tells this document from F2's |
-| `mixedreading`, `./cmd/app` | exclude | row `corp.example/a`: `[example.com/mr/tools]` |
+| `mixedreading`, `./cmd/app` | exclude | row `corp.example/a`: `[example.com/mr/tools]`. Plain reachability from the other root would put `corp.example/p` in `S^root` |
 | `localvariant`, `./...` | exclude | row `corp.example/x`: `[example.com/lv/l]`; under `include`, `[]` |
 | `whoincomplete`, `./cmd/app`, `who --module corp.example/y` | exclude | `unowned_path_origins` `[example.com/wi/tools]`. In `surface` the rows `corp.example/a` and `corp.example/b` keep `corp.example/y/p1` in `retained_by_root`, with `[]`: F24's case through a `local` module |
 | `localdownstream`, `./cmd/app` | exclude | none: the `local` module is downstream of a root |
@@ -1394,7 +1404,7 @@ Non-binding, except the acceptance criteria.
 
 **Acceptance criteria for the implementation candidate.**
 
-1. F1 to F24 pass, each with its nearest counterexample; F9's mutants are shown to
+1. F1 to F25 pass, each with its nearest counterexample; F9's mutants are shown to
    fail and are not committed.
 2. On every target tested today without an overlay, every screen is byte-identical
    to the base's, and every document differs by the three fields alone. The
@@ -1460,7 +1470,18 @@ They direct this revision of the Proposed text and do not accept it.
    ground is correctness and scope: "via an unresolved local boundary" is true,
    the screen names the module where that helps the user act, in the advice to
    classify and in `who`'s removal condition, and the document names it.
-   *Measured* on `localboundary`.
+
+Two phrases of these answers, as this record applies them:
+
+- "`who` shows its unowned path" (7): `who` says that one exists and names its
+  origin. It lists no such path, and §6.4 (`spec/depmag_spec.md:1842-1845`) stays
+  as it is.
+- "The advice to classify" (8): *measured* on `localboundary` with today's build,
+  attribution is complete, so no "Resolve ownership" sentence is printed. `surface`
+  and `impact` name `example.com/lb/tools` in the list of unclassified modules,
+  which ends "Classify these in .depmag.json to include or exclude them." That
+  list holds every such module and does not say which one retains a package.
+  `who`'s removal condition says it, and so would `retained_origins`.
 
 **This record's proposals**, which the owner has not decided:
 
@@ -1483,4 +1504,4 @@ They direct this revision of the Proposed text and do not accept it.
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`: S1 to S25, A1 to A7 with their
 status lines, the citations the check reports, O7's closing, and the index
-row's status, in one change. The implementation and F1 to F24 follow it.
+row's status, in one change. The implementation and F1 to F25 follow it.
