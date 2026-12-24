@@ -194,12 +194,11 @@ the cut of `X`. `p` can have an unowned path as well, which survives too. So
 "through other roots" is true of `S_X^root`, and does not say that every
 surviving path is root-owned.
 
-An ownerless package has only unowned paths: were the origin of one external, that
-root would own it. So each external
-package that survives a cut is retained by another root, or is in
-`retained_via_local`, with its origins in the root's row, or was never in
-`R_X`. In the last case another root owns it, or it is ownerless and its
-origins are the target's.
+An ownerless package has only unowned paths: were the origin of one external,
+that root would own it. So each external package that survives a cut is retained
+by another root, or is in `retained_via_local`, with its origins in the root's
+row, or was never in `R_X`. In the last case another root owns it, or it is
+ownerless and its origins are the target's.
 
 ### What classification can settle
 
@@ -256,10 +255,10 @@ accepted by the owner's answer on point 4.
 bytes**, and so does one that concerns no origin. "Via an unresolved local
 boundary" is then true. `surface`'s rows, and `impact`'s split and retained
 modules, do not name the module. The screen lists it among the unclassified
-modules, which the user can classify, and where it is the origin of a path to an
-ownerless package the attribution block names it with "Resolve ownership". `who`
-names it in its removal condition, and `retained_origins` names it in the
-document. What follows is for the other blocks.
+modules, which the user can classify, and where it is the origin of a path to a
+reported ownerless package the attribution block names it with "Resolve
+ownership". `who` names it in its removal condition, and `retained_origins`
+names it in the document. What follows is for the other blocks.
 
 *Concerned* means, by what is printed and not by the command:
 
@@ -340,8 +339,8 @@ module is an origin.
 
 `surface`, `impact` and `who` print at most ten origins that are not `local`
 modules in one list, then "... and N more", as `impact` does for import edges
-(`internal/report/impact.go:103-104`). A target such as `cmd/...` can
-have many. The document lists them all.
+(`internal/report/impact.go:103-104`). A target that names `cmd/...` beside a
+package of a module can have many. The document lists them all.
 
 ## The document
 
@@ -1309,7 +1308,7 @@ the counts, and stays wherever such a module is reached.
 | F14 | F4's `surface` with `--tests=only` | projected ownerless `0`; `ownerless_origins` `[]`; `ownership_complete` false; the block says that there is nothing on the test-only surface, and names no origin; no "The boundaries and the count below"; neither "Unresolved local boundaries" nor "through a local module"; no advice. `who --tests=only --module testing ./lone corp.example/aaa`: 0 packages on the test-only surface, no owner, `unowned_path_origins` `[matched:testing, matched:testing_test, std:testing]`, and no "through a local module" | the unprojected origins listed beside a count of 0; words chosen by the projected list; `who`'s origins projected; advice given whenever attribution is incomplete | `ownerless`, `./cmd/app`, in the same mode: projected ownerless `0` and boundaries `[]` too, and today's screen with its advice. It catches advice judged on the projected origins |
 | F15 | F2's `surface` document as §14.6's aggregate, against itself as the target | `unscored`, exit 3, with the new fields and with them removed; `corpusownership` and `corpusreport` read both the same | a reader that takes the new list's kinds for a reason to score | the same pair with the aggregate's `retained_via_local` emptied: `unchanged`, exit 0 |
 | F16 | the controls under the table, without an overlay | every screen byte for byte as at the base; every origin `local_module`; the values under the table | new words where the old ones are true | F7, F8 |
-| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, with 11 origins that are not `local` and 2 that are | ten and "... and 1 more"; the document lists 13 | a silent cut; `local` origins counted toward the ten; the limit on one screen only | 10 and 2: all, and no such line. Two roots with six such origins each: all twelve, since the ten is per list |
+| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, with 11 origins that are not `local` and 2 that are | ten and "... and 1 more"; the document lists 13 | a silent cut; `local` origins counted toward the ten; the limit on one screen only; one limit shared by all the lists of a screen | 10 and 2: all, and no such line. `surface` with two roots of six such origins each: all twelve, since each root has its own list |
 | F18 | `testing → e/sub`, `surface ./viaslog` | ownerless `{e/sub}`; `[std:testing/slogtest]`, and `testing` nowhere in it | naming the standard-library package next to the external code, or every one on the path | `./stdlocal`: `[std:testing]` |
 | F19 | `testing → e/sub`, `surface --tests=only ./projret` | row `e`: `S^local = {e/sub}`, `retained_origins` `[std:testing]` | origins of the unprojected row | `--tests=include`: `S^local = {e, e/sub}`, `[tools, std:testing]`. And `./projmir` under `only`: `S^local = {e}`, `[tools]`, so the table keeps today's words; it catches words chosen by the unprojected rows |
 | F20 | `testing → e/sub`, `surface ./mixed ./fpdown` | `ownerless_origins` `[tools]`; row `e`: `S^local = {e/sub}`, `[std:testing]`. The attribution block has today's words, and the table the new ones | one choice of words for the whole screen | `./mixed` alone (F7). And the reverse, `surface ./both`: `ownerless_origins` `[std:testing]`; row `e`: `S^local = {e}`, `[tools]`. The attribution block has the new words, no "Unresolved local boundaries" and no advice, and the table keeps `VIA-LOCAL` |
@@ -1471,17 +1470,18 @@ They direct this revision of the Proposed text and do not accept it.
    the screen names the module where that helps the user act, in the advice to
    classify and in `who`'s removal condition, and the document names it.
 
-Two phrases of these answers, as this record applies them:
+This record proposes to read two phrases of these answers so:
 
-- "`who` shows its unowned path" (7): `who` says that one exists and names its
-  origin. It lists no such path, and §6.4 (`spec/depmag_spec.md:1842-1845`) stays
-  as it is.
-- "The advice to classify" (8): *measured* on `localboundary` with today's build,
-  attribution is complete, so no "Resolve ownership" sentence is printed. `surface`
-  and `impact` name `example.com/lb/tools` in the list of unclassified modules,
-  which ends "Classify these in .depmag.json to include or exclude them." That
-  list holds every such module and does not say which one retains a package.
-  `who`'s removal condition says it, and so would `retained_origins`.
+- "who shows its unowned route" (7): `who` says that one exists and names its
+  origin. It lists no such path: "A route that no direct root controls is listed
+  under no owner" (`docs/decisions/ADR-0008-who-all-paths.md:355`), and that stays.
+- "the classification advice" (8): *measured* on `localboundary` with today's
+  build, attribution is complete, so `surface` and `impact` print no "Resolve
+  ownership" sentence. They name `example.com/lb/tools` in the list of
+  unclassified modules, which ends "Classify these in .depmag.json to include or
+  exclude them." That list holds every such module and does not say which one
+  retains a package. `who`'s removal condition says it, and so would
+  `retained_origins`.
 
 **This record's proposals**, which the owner has not decided:
 
@@ -1496,6 +1496,7 @@ Two phrases of these answers, as this record applies them:
   `--tests=only` (S8, S12);
 - where the three fields stand, the order of their entries, and the statement of
   their repetition as an exception to §8.4's rule and principle 24 (S5);
+- the reading of the two phrases above;
 - the internal errors and assertions, the fixtures, the acceptance criteria and
   the implementation notes.
 
