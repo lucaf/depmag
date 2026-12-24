@@ -668,9 +668,9 @@ func collect(opt Options, second bool) (*Result, error) {
 	// truth per fact. Views are derived, never stored in parallel" - and from
 	// step 7's stored entry edges, which are what the counterfactual cuts.
 	//
-	// The assertions are inside reach.Impact rather than repeated here: §3.4
-	// requires them at runtime, and putting them on model.ImpactResult means
-	// any future producer of one is held to them, not only this call site.
+	// Both checks run inside reach.Impact, not here: each root's result through
+	// ImpactResult.Assert, and the target-level identity, through Holds, only
+	// where that guard admits it. Step 14 makes both on the reported sets too.
 	// Both surface as a returned error for the reason the two guards above do
 	// - cmd/depmag prints a returned error as a diagnostic and exits 2, where
 	// a panic would end the run in a goroutine trace.

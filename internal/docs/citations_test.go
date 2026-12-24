@@ -1354,7 +1354,7 @@ func atoiOr(s, fallback string) int {
 }
 
 // readLines reads a repo-relative path and names it that way on failure: an
-// absolute path in test output identifies the machine and nothing else (§9.4).
+// absolute path in test output identifies the machine and nothing else.
 func readLines(t *testing.T, root, rel string) []string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, rel))

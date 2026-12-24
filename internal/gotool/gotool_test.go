@@ -56,9 +56,9 @@ func TestWithOverridesEarlierEntries(t *testing.T) {
 	}
 }
 
-// DepMag removes Root, the directory the Go command ran in, from a failed
-// command's message by choice: §9.4 permits an error message to show it. This
-// checks that Root is gone and that the path below it is kept, as ./cmd/x.
+// DepMag removes Root, the working directory assigned to the Go command, from
+// a failed command's message by choice: §9.4 permits an error message to show
+// it. This checks that Root is gone and the path below it kept, as ./cmd/x.
 func TestErrorsAreSanitized(t *testing.T) {
 	e := &Error{
 		Args:   []string{"list"},
@@ -66,7 +66,7 @@ func TestErrorsAreSanitized(t *testing.T) {
 		Root:   "/home/someone/repo",
 	}
 	if strings.Contains(e.Error(), "/home/someone/repo") {
-		t.Errorf("the analysed root leaked into the message: %s", e.Error())
+		t.Errorf("the Go command's working directory leaked into the message: %s", e.Error())
 	}
 	if !strings.Contains(e.Error(), "./cmd/x") {
 		t.Errorf("the useful part of the path was lost: %s", e.Error())

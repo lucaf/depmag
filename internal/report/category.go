@@ -35,9 +35,9 @@ type categorySplit struct{ group, other int }
 // than the projected ones (§10.2) - balances here, and is caught by
 // TestGoXIsCountedExternalAndGroupedSeparately, not by this check.
 //
-// Returned as an error, never a panic, for the reason internal/collect's F0
-// assertion gives: a panic trace prints a machine-local path (§9.4,
-// DEFECTS.md D1), and cmd/depmag maps a returned error to exit 2.
+// Returned as an error, never a panic: cmd/depmag prints a returned error as a
+// diagnostic and exits 2, where a panic, which nothing there recovers, would
+// end the run in a goroutine trace.
 func splitModules(what string, total int, mods []model.ModuleID) (categorySplit, error) {
 	seen := make(map[model.ModuleID]bool, len(mods))
 	var s categorySplit
