@@ -188,7 +188,7 @@ origins are the target's.
 ### What classification can settle
 
 **Where no unowned path to `p` has a `local` origin, classifying `local` modules
-gives `p` no direct root.** Suppose it did. Then a first-party chain now leads
+gives `p` no further direct root.** Suppose it did. Then a first-party chain now leads
 from a package of the old `F0` to a package that reaches `p`. The first package
 of the chain outside the old `F0`, after its last package in it, was `local` and
 imported from `F0`; from there the chain reaches `p` without entering the old
@@ -692,7 +692,8 @@ numbers are of that file. The proposals do not overlap and apply together.
 >
 > Where an origin is not a `local` module, `who` names it and says that the paths
 > from it must be eliminated too. Where no origin is a `local` module, classifying
-> `local` modules gives the subject no direct root, and `who` does not advise it.
+> `local` modules gives the subject no further direct root, and `who` does not
+> advise it.
 > Where one is, a classification can settle paths from other origins as well, or
 > leave them, and no report says which.
 >
@@ -1121,7 +1122,7 @@ this table disposes of the lists.
 `unowned_path_boundaries`, and a place here that relies on either assumption in
 words no search used.
 
-**Citations.** S1 to S23 lengthen the specification by 75 lines, so line
+**Citations.** S1 to S23 lengthen the specification by 76 lines, so line
 citations of it move. *Measured*: with them applied in a scratch clone, the
 citation check is the only test of `internal/docs` that fails. The accepting
 change updates the citations it reports.
