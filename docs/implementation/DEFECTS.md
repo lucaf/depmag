@@ -752,369 +752,6 @@ are five paths (`TestReportedPackageCountsAggregateVariantsByPath`). The
 label defect stands: on `testdata/matchednotreachable ./cmd/app`, which loads
 no test variant, nothing in this entry's argument changes.
 
-### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
-
-This heading states the defect as filed. `0d7d724` repaired the `surface`
-half and `289c7ff` implements the `impact` and `who` half (both below); the
-entry stays under *Open*.
-
-**As filed, at `1db7225`.** The command table fixed each command's
-positional arguments (`commands`, `cmd/depmag/main.go:43–49` at `1db7225`).
-`surface` took `TARGET`; `impact` and `who` took `TARGET` and one subject.
-The entry then read: "The arity check refuses any other count
-(`fs.NArg() != len(spec.args)`, `:125–130`). A target made of more than one
-pattern therefore cannot be given to any command."
-
-The specification and an Accepted ADR define such targets:
-
-- §2.1 applies the reserved-name rejection *"to a rejected spelling in any
-  `TARGET` pattern position, not only as the sole pattern"*
-  (`spec/depmag_spec.md:115–117`);
-- §4.3.1 spells the whole-workspace case from a member directory as
-  `./... ../sibling/...` (`:872–873`), and states a per-pattern rule for
-  *"a multi-pattern target"* (`:878–880`);
-- ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
-  different modules; union, deduplicated, ordered"*
-  (`docs/decisions/ADR-0003-matched-packages.md:#`).
-
-The collection layer accepts several patterns. `collect.Options.Patterns` is a
-slice, and tests pass `./...` with `../sib/...`:
-`TestFirstPartyClosureSeedsFromBothMatchedModules`
-(`internal/collect/firstparty_test.go:432–434`) and
-`TestExplicitMemberPatternsExcludeTheOutsideMember`
-(`workoutside_test.go:27–29`). Only the CLI refused; `0d7d724` lifted the
-refusal for `surface`, and `289c7ff` for `impact` and `who`.
-
-The comment at `main.go:138–140` (`One TARGET pattern, not one package`) at
-`1db7225` read §6.1's grammar, `depmag surface TARGET`, as a single pattern.
-That reading is what this entry disputes. `0d7d724` replaced the comment; its
-successor (`cmd/depmag/main.go:149–152` at `41cd73a`, "A TARGET is one or
-more patterns") passed every argument of `surface` as a pattern and the first
-argument of `impact` and `who`.
-
-**Measured.** Run from the prometheus clone at the pilot's pinned commit,
-under the pilot's registered context, with the binary built from `d57c2bb`:
-
-```text
-$ depmag surface --goos=linux --goarch=amd64 --cgo=0 --tests=exclude \
-    ./cmd/prometheus ./cmd/promtool \
-    ./documentation/examples/custom-sd/adapter-usage \
-    ./promql/promqltest/cmd/migrate
-depmag: surface takes exactly 1 argument(s), TARGET; got 4
-exit 2
-```
-
-The run is recorded in `PILOT-OBSERVATIONS.md`, under §14.5. The author of
-that record ran it. Two reviewers of the record report reproducing it, and
-their runs are not in the repository.
-
-**Consequence, as filed.** No multi-pattern target could be analysed. That
-covered the whole-workspace spelling §4.3.1 gives, and the
-repository-aggregate surface that §14.5's `aggregate / target` needs for a
-multi-target repository. The pilot could not compute §14.5 for its rows 1
-and 3. Since `0d7d724`, `surface` accepts a multi-pattern target. The pilot's
-invocation above was not re-run against that commit, and nothing in this
-entry measures a §14.5 value. Until `289c7ff`, `impact` and `who` could not
-be given one.
-
-**What the rest of the fix has to decide.** For `impact` and `who` the last
-positional argument is a subject, not a pattern. Accepting several patterns
-therefore means deciding how the patterns and the subject are told apart.
-That is a §6.1 grammar decision, and it is not decided here. One reading is
-available: the last argument is the subject, and every argument before it is
-a pattern. Choosing that reading or requiring a separator is the owner's open
-choice, and it is not a blocker.
-
-**The grammar, decided by the owner.** The previous paragraph states the
-position before the owner's ruling. The owner selected the reading it
-describes, and §6.1 now states it: "For `impact` and `who`, at least two
-positional arguments are required: the last is the subject and all preceding
-arguments are patterns of `TARGET` (§4.3.1). These roles are assigned by
-position." No separator is introduced, so the separator alternative is
-closed. Subject resolution and the existing option handling are kept by the
-implementation; the specification adds no rule for them.
-
-The same change narrows §2.1. Its rejection of a reserved or unanchored
-spelling read "anywhere in the argument list", which for `impact` and `who`
-also contains the subject; it now reads "in any `TARGET` pattern position
-… and not to the subject of `impact` or `who` (§6.1)". That is a choice
-between readings, not a restatement. Under the subject-inclusive reading a
-subject spelled as a reserved name would be refused, while at
-`d1001bbf60b8fbf666aa894e30c7506d39c2aff0`, measured by the semantic review
-of the D17 grammar assessment (relayed) on a probe main module whose path is
-`tool`, with a package `tool/x` that `./cmd/app` imports,
-`depmag surface tool` exits 2 naming a reserved name and
-`depmag who ./cmd/app tool` exits 0, answering about the module `tool`. The
-narrowing keeps that valid-subject behaviour and retires the
-subject-inclusive reading. §11's row "every rejected spelling in mixed
-position" is aligned to the same `TARGET` pattern positions, its first cell
-unchanged, and `docs/decisions/ADR-0003-matched-packages.md` carries an
-appended annotation for its two "argument list" passages, which are kept as
-written. The §2.1 quotations in this entry, in D40 and in
-`MATRIX-READINGS.md` are updated to the new wording. A forgotten subject that
-leaves a final argument which is itself a valid subject is answered as that
-subject; the grammar does not infer intent.
-
-**Not implemented, at the adoption commit `41cd73a`.** The parser still
-enforced the exact arity (`case !spec.many && fs.NArg() != len(spec.args)`,
-`cmd/depmag/main.go:136` at `d1001bb`), so `impact` and `who` still refused
-several patterns. The parser change, its usage and help text, the tests that
-pinned the old arity (including `TestImpactAndWhoKeepTheirExactArity`, to be
-reversed) and §11's
-suggested-command assertion for the "`go.work` workspace, target spanning
-two modules" row were pending. The same row's byte-order assertion is the
-follow-up carried in `CARRIED-FINDINGS.md` (*Coverage follow-ups outside the
-D52 ledger*), not this entry's own scope, and was pending as well.
-
-**Implemented, in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`.** In `289c7ff`,
-`impact` and `who` refuse fewer than two positional arguments before collecting,
-pass every argument but the last to `Collect` as a pattern, and take the
-last as the subject (`cmd/depmag/main.go`); `fs.Parse` and the refusal of a
-positional beginning with `-` are unchanged. Through `run()`,
-`TestImpactAndWhoTakeAtLeastTwoArguments` replaces
-`TestImpactAndWhoKeepTheirExactArity`, and
-`TestImpactAndWhoTakeAMultiPatternTarget`,
-`TestImpactAndWhoKeepTheirOptionHandling`,
-`TestImpactAndWhoRefuseARejectedSpellingInATargetPosition` and
-`TestAReservedSpellingIsAnsweredAsTheSubject` (`cmd/depmag`) pin it. The
-row's suggested-command assertion is
-`TestImpactSuggestsTheTypedMultiPatternTarget` (`cmd/depmag`), registered
-against the row with its reading, and its byte-order assertion is
-`TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`). Two further
-behaviours in `289c7ff` come from the owner's implementation brief, not
-from §6.1: a subject diagnostic notes a subject spelled as a filesystem
-path (`TestASubjectSpelledAsAPathIsNamedAsTheSubject`), and impact's
-redirect names the whole target. When this paragraph was written the change
-had not been through the acceptance gate; a later records task corrected
-that statement. The change was accepted at
-`dd684ce234c210ed68eee69b1d2cee68fc31cc1b`. The entry stays under *Open*
-by the owner's brief for that records task, which deferred its move to
-*Fixed* to a later records task, to avoid the line movement that relocating
-an entry within this enforced record causes. The placement is deliberate
-and does not mean the defect as filed is unresolved. A finding carried in
-`CARRIED-FINDINGS.md`, such as *D17 leading dash
-diagnostic*, is a separate item, not an open part of this entry.
-
-**The tests that held the single-pattern reading, at `1db7225`.**
-*"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
-`1db7225`) expected exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pinned
-this defect, and `0d7d724` reverses that expectation, on this entry's record.
-The comment at `:266–267`, *"§6.1's grammar gives `who` a single TARGET"*,
-states the same reading for `who`. The case `wrong arity` (`:215`) refuses
-`who ./cmd/app`, which any grammar refuses, and also expects the message to
-contain *"takes exactly 2 argument"*, which is `who`'s exact arity under the
-single-pattern grammar: the table gave `who` two arguments
-(`MODULE_OR_PACKAGE`, `main.go:49` at `1db7225`) and the arity check refused
-any other count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern
-grammar for `who` makes that wording false, so the `who` half of the fix
-changes that case too. Both held for `who` until `289c7ff`, which replaces
-the comment and the case's expected wording.
-
-**Partly fixed: the `surface` half, in `0d7d724`.** As filed, this entry
-closed: "**Filed, not fixed.** A product defect, found by the pilot. The
-grammar decision, a regression test that fails on it, and the fix belong to
-a separate change." From `0d7d724` until `289c7ff` that held for `impact`
-and `who` only. `surface` took one or more patterns, `impact` and `who` kept
-their exact arity (`commands`, `cmd/depmag/main.go:45–55` at `41cd73a`), and
-the arity check read the table (`case !spec.many && fs.NArg() !=
-len(spec.args)`, `:136` at `41cd73a`). That half was pinned through `run()`
-by:
-
-- `TestSurfaceTakesAMultiPatternTarget`
-  (`cmd/depmag/multipattern_test.go:30` at `41cd73a`): ADR-0003's fixtures 2 and 3 on
-  `workoutside/app`, two patterns into different modules and three
-  overlapping ones, asserting `target`, `matched_packages` and
-  `first_party_modules` including their order. At `0d7d724` it pinned
-  `target` in typed order; since the owner's ruling of 2026-10-15
-  (`PENDING-DECISIONS.md`, O13) it pins `target` sorted in byte order with
-  repeats removed, and a reversed and a repeated spelling writing the same
-  document;
-- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:127` at
-  `41cd73a`): §2.1's rejection of a reserved or unanchored spelling beside a
-  resolving pattern, last, first or between two, which no command-line run
-  could reach before;
-- `TestImpactAndWhoKeepTheirExactArity` (`:99` at `41cd73a`): two patterns
-  and a subject were still refused, on the arity (replaced in `289c7ff`);
-- `TestExitCodes`, whose case *"surface with two target patterns completes"*
-  (`main_test.go:42`) replaces the one above.
-
-Measured with `go test -count=1 ./cmd/depmag -run
-'TestSurfaceTakesAMultiPatternTarget|TestARejectedSpellingAnywhereInTheTargetIsRefused|TestImpactAndWhoKeepTheirExactArity|TestExitCodes'`
-on a `git archive` of `0d7d724`, with `cmd/depmag/main.go` taken from
-`1db7225`: both fixture subtests, all four rejection subtests and the
-reversed `TestExitCodes` case fail, and `TestImpactAndWhoKeepTheirExactArity`
-passes; with `0d7d724`'s own `main.go` all pass. The arity test passed on
-both: it guarded the half then left open and pinned no change.
-
-### D18 — `impact` gives no `who` redirect for a reachable module that is not external
-
-This heading, like the last sentence of the paragraph beginning "With §6.4
-applied", is pre-fix wording, not current behaviour; *Filed, not fixed*
-below gives the history.
-
-§6.3 promises a redirect for every reachable module that is not a direct
-root: *"`impact` accepts direct roots only. For a reachable module that is not
-a direct root:"*, followed by a `Use: depmag who …` block
-(`spec/depmag_spec.md:1700–1707`). The rule does not restrict the module's
-class.
-
-With §6.4 applied, that redirect resolves rather than dead-ends, and this is
-the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
-class", and that for such a subject `who` "answers it and exits 0"
-(`spec/depmag_spec.md:1729–1732`). A redirect to a command that refused the
-subject would be worth little; before the fix, a redirect to one that
-answers it was an answer `impact` withheld.
-
-At `dd684ce`, `impact`'s refusal, `notADirectRoot`
-(`internal/report/impact.go:385–468` at `dd684ce`), redirected to `who` only
-when the subject was in the reported external modules or packages (`reachableMod` and `reachablePkg`, `:392–399`
-at `dd684ce`, built from `AnalysedExternalModules` and
-`AnalysedExternalPackages`). Any other subject reached the branch `default`
-(`:442–467` at `dd684ce`). Its message (`is not a direct root of`, `:448–456`
-at `dd684ce`) said the subject "is not among the external packages or modules
-that target reaches" and offered no command. A reachable first-party or
-`local` module was such a subject.
-
-**Measured** with a binary built from `a3ef2d5`, in
-`internal/collect/testdata/localdownstream/app`:
-
-```text
-$ depmag impact ./cmd/app example.com/ld/tools
-depmag: example.com/ld/tools is not a direct root of ./cmd/app.
-It is not among the external packages or modules that target reaches, and
-`impact` accepts direct roots only.
-…
-The collection does carry a module example.com/ld/tools, classified `local`.
-exit 2
-
-$ depmag impact ./cmd/app example.com/ld/app
-depmag: example.com/ld/app is not a direct root of ./cmd/app.
-…
-The collection does carry a module example.com/ld/app, classified `first-party`.
-exit 2
-
-$ depmag impact ./cmd/app corp.example/e
-depmag: corp.example/e is reachable but is not a direct root for ./cmd/app.
-…
-Use:
-  depmag who --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude --module ./cmd/app corp.example/e
-exit 2
-```
-
-The first two are reachable modules that are not direct roots, and neither
-got §6.3's redirect. The third, an external module, did.
-
-Two further instances, measured the same way, each exiting 2 with no `Use:`
-block: `impact ./cmd/app example.com/lb/tools` in `localboundary/app` (the
-`local` module, "classified `local`"), and `impact ./app/cmd/app
-example.com/cl/sibling` in `classified` (a module asserted first-party,
-"classified `first-party`"). `who` resolves both as reachable: `who --module
-./app/cmd/app example.com/cl/sibling` exits 0 with "Yes,
-example.com/cl/sibling is reachable from ./app/cmd/app".
-
-A standard-library package is out of scope: §6.3 promises the redirect "for a
-reachable module that is not a direct root", and a standard-library package
-belongs to no module.
-
-At `dd684ce`, no test demonstrated the defect.
-`TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
-(`internal/report/commands_test.go:299–327` at `dd684ce`) ran this branch for
-`example.com/lb/tools`, `example.com/lb/app` and `example.com/lb/app/cmd/app`
-and checked what the message said it established, not whether it redirected.
-
-**Origin.** The third-party limit is older than the message. At `ac0a593`
-(2026-09-09), which built the CLI, `notADirectRoot` built its reachable packages
-from the attribution's owned and ownerless packages, which are external, and
-redirected for a module or a package among them (`reachablePkg`,
-`internal/report/impact.go:303–311` at `ac0a593`). `git log -S` dates the
-current message to `28b14e5` (2026-09-09), whose commit message records the
-limit as a choice: "It is not widened: Reachable(T, G) is not stored on
-collect.Result, so asserting reachability would be an analysis-side change
-(§8.3), and that was left alone." `who` was not built then; it shipped at
-`c6c04ff` (2026-09-11), refusing non-external subjects, and O4's reversal at
-`8d5506a` (2026-09-16) did not revisit this branch.
-
-That reason no longer held, and the fix looked message-side. Since `c6c04ff`,
-`reach.Who` resolves a subject against reachability over every class
-(`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
-`internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
-`impact` asks it: `whoHint` calls `r.Who(subject, "")`
-(`internal/report/impact.go:477` at `dd684ce`). Measured at `a3ef2d5`,
-`who` resolves every subject above as reachable. The default branch could ask
-`r.Who` whether a non-external module is reachable before it falls back. The
-comment at `impact.go:380–384` at `dd684ce` (`an analysis-side widening`)
-gave the analysis-side reason and was out of date with it. Until
-`a86708d97522c4bacd081d3e4ce1c043cc742ccf` no fix had been built, so
-"message-side" was then an inference from those two facts, not a measurement.
-
-**Filed, not fixed (until `a86708d`).** As filed: found on review of
-`d6dd741`; it does not block D6, O4 or §13.1 steps 15–17; a test that fails
-on it and the fix were left to a separate change. That change was
-implemented at `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
-`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The heading, and the last
-sentence of the paragraph beginning "With §6.4 applied", are pre-fix wording
-and were unchanged by both; a later records task added the note saying so,
-and put that sentence in the past tense.
-
-**Implemented, in `a86708d97522c4bacd081d3e4ce1c043cc742ccf`.** In `a86708d`,
-the branch `default` of `notADirectRoot` first asks `notExternalModule`
-(`internal/report/impact.go`), which calls `r.Who` with the module kind.
-When the module reading is reachable and not external, `impact` exits 2
-naming the module's class and suggests `who` with the context flags,
-`--module`, the target as typed and the subject. The branch follows the
-external-package one, so a package reading of the same path is not external,
-and under §6.4's rule 3 a bare `who` names both readings when both match and
-their classes differ (`spec/depmag_spec.md:1760–1763`). `--module` answers the
-module question `impact` was asked. The external branches, a direct
-root, an unreachable module and a reachable package that is not a module path
-keep their behaviour, and the final branch's "Checked" sentence now names the
-module check. `TestImpactRedirectsAReachableNonExternalModule` and
-`TestImpactRedirectKeepsItsOtherBranches` (`cmd/depmag`) pin it through
-`run()` on `byteorder`, `edgeremoval` and `localboundary/app`, running the
-recorded command; `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
-(`internal/report`) now expects the redirect for `example.com/lb/tools` and
-`example.com/lb/app`. Measured with `go test -count=1 ./cmd/depmag -run
-'TestImpactRedirectsAReachableNonExternalModule|TestImpactRedirectKeepsItsOtherBranches'`
-on a `git archive` of `dd684ce` with only that test file added: the first
-test's three cases fail with no command recorded, and the second's four
-cases pass.
-
-Owner dispositions on review of `ceff800`. A subject that is both an external
-package and a `local` module keeps the external-package redirect alone and no
-suggestion for the module reading. By the owner's compatibility decision
-for D18, D18 preserves `impact`'s existing external-package precedence
-when the same subject also names a `local` or first-party module, and
-introduces no second suggestion for the non-external module reading.
-That decision, not §6.4, governs `impact`. §6.4's rule is a rule of
-`who`: "When exactly one reading is `external`, the ambiguity is reported
-and only that reading's `--package` or `--module` form is offered"
-(`spec/depmag_spec.md:1764–1765`).
-The two commands are consistent, for independent reasons: `who` offers only
-the external reading's form under §6.4, and `impact` keeps the
-external-package precedence by the owner's decision. The measurement is of
-the `local` case only. Measured with a binary built from
-`ceff800`, from `mixedexternal`'s root: `impact ./app/... corp.example/e/tools`
-exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/...
-corp.example/e/tools` names the package reading `external` and the module
-reading `local`. A reachable first-party or `local` package whose path is
-not a module path gets no redirect. §6.3's promise is "For a reachable
-module that is not a direct root" (`spec/depmag_spec.md:1700`). Redirects
-for external packages already exist; §6.3 does not require one for a
-reachable non-external package whose path is not a module path, and
-extending that normative promise to such packages would require amending
-§6.3. The final branch's "Checked" sentence is reworded because the module
-check made the old one inaccurate.
-
-When this paragraph was written owner acceptance was pending; a later
-records task corrected that statement. The implementation was accepted at
-`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The entry stays under *Open*
-by the owner's brief for that records task, which deferred its move to
-*Fixed* to a later records task, to avoid the line movement that relocating
-an entry within this enforced record causes. The placement is deliberate
-and does not mean the defect as filed is unresolved. The findings carried
-in `CARRIED-FINDINGS.md` under *D18's implementation,
-carried on 2026-11-05* are separate items, not open parts of this entry.
-
 ### D21 — The citation check is enforced on five files; the rest of `docs/` carries a backlog
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
@@ -2255,52 +1892,6 @@ line, with the index stale and a main package targeted, an absolute
 `74c240e` exit 2 ("-modfile cannot be used in workspace mode"), writing
 nothing.
 
-### D51 — An import missing from std is reported as a target matching no package
-
-By reading, not measured here; measured by the code review of `f7e112f`,
-with binaries built from `d18ff23` and from `f7e112f`: with
-`cmd/app/main.go` importing `"nosuchstd/pkg"`, `depmag surface ./cmd/app`
-prints `target matches no package: ./cmd/app`, where the Go command says
-`package nosuchstd/pkg is not in std`. `(*gotool.Error).NoMatch` classes any
-failure whose message contains `"is not in std"` as the target matching
-nothing (`internal/gotool/gotool.go`), and that message names an import, not
-the target. Older than the candidate that fixed D31.
-
-**Repaired in `704e630aea81fadd91517fff74642d82d850e62e`, on
-`candidate/d51-d62-minimal-fix-20261108`, 2026-11-08; not accepted on
-`main` by this record.** The paragraph above states the defect as filed.
-Three coupled sites made it, read at `983a22e`: the probe put a pattern
-among those matching nothing because its own load failed, the probe
-returned nothing when every pattern was put there, and the caller then
-named every pattern. `NoMatch` still decides only whether each pattern is
-loaded on its own. A pattern is now named only when its own load lists no
-record or fails in a form that concerns that pattern
-(`PatternUnmatched`, `internal/gotool/gotool.go:202`), and
-`package nosuchstd/pkg is not in std` is such a form only at the start of a
-line naming the probed pattern. Measured with the Go command alone, on
-go1.26.3, go1.26.8 and go1.27.1, offline: the pattern `nosuchstd/pkg`
-prints `package nosuchstd/pkg is not in std (<GOROOT>/src/nosuchstd/pkg)`;
-an import of it prints the same text after the importing file's position,
-and, from a test file, after `go: can't load test package: `. Removing the
-needle from `NoMatch` would not have repaired this: beside a pattern that
-loads, a genuine `nosuchstd/pkg` would then never be probed, and would be
-reported as the Go command's failure, not named.
-
-`./app` importing `nosuchstd/pkg` is now reported as the Go command gave
-it, alone, beside `./cmd/m` in either order, and as the file argument
-`./app/main.go`, under `exclude`, `include` and `only`
-(`TestAnImportMissingFromStdIsTheTargetsFailure`), and through `surface`,
-`impact` and `who`, text and `--json`, under `exclude`
-(`TestAFailedLoadIsNotReportedAsAPatternMatchingNothing`): exit 2, nothing
-on standard output, `depmag: go list -pgo=off -deps -json ./app:
-app/main.go:4:2: package nosuchstd/pkg is not in std (…)`, and no note about
-falling back to the repository. Both tests fail on a copy of `983a22e`
-with `target matches no package: ./app`. The Go command's GOROOT in that
-line is rendered as every diagnostic already renders it (`~` under the home
-directory, otherwise whole); this repair changes no rendering. The entry
-stays under *Open*, as D63 and D64 do, to avoid moving lines in this
-enforced record; the placement does not mean the defect is still present.
-
 ### D54 — A Go cache inside the repository receives the collection's writes
 
 §9.3: "Analysis never modifies the repository." No record names GOCACHE or
@@ -2997,253 +2588,6 @@ the release gate.
 question (O8)" resolves: O8 is settled, and an error message may show any
 path (ADR-0011, D2). Status unchanged.
 
-### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
-
-Filed on the owner's direction, through the brief of 2026-11-03 (relayed),
-as a defect in source documentation: a comment in `internal/model` states
-result semantics that the specification contradicts. No analysis and no
-emitted result is shown wrong by it. No run reproduces it, contrary to this
-file's preamble, and none is offered, since the comment computes nothing.
-The evidence is the source and the authority below, read by the session
-filing this; the whole-comment pin was added in a later repair.
-
-The comment is on `OwnershipResult`'s boolean,
-`RequiresAllOwnershipPaths` (`internal/model/model.go:751–756` at
-`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). After its first clause it
-says that eliminating one owner's paths is then not enough, and "With
-exactly one owner the single path is the whole condition"
-(`internal/model/model.go:752–754` at
-`03f94e42999bbb5d157eaa1e7348d8156f5edb57`), and §6.4's sole-owned shape
-applies instead. The comment is unchanged at
-`59e77692f4297856452dc2e51148d5fd0817e763`: `git diff --quiet` between the
-two commits on `internal/` exits 0.
-
-What the authority and the code say:
-
-- The boolean counts owners. §8.2's comment on the field reads
-  "len(Owners) >= 2" (`spec/depmag_spec.md:2343`), and the code computes it
-  so,
-  "out.RequiresAllOwnershipPaths = len(out.Owners) >= 2"
-  (`internal/reach/who.go:230` at
-  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The comment's first clause,
-  "more than one direct root owns the", agrees.
-- It is not by itself the removal condition. §8.2: "It is not by itself the
-  removal condition" (`spec/depmag_spec.md:2344`), "which also depends on
-  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2345`). The comment
-  presents the boolean as the choice between the shared condition and the
-  sole-owned one.
-- Completeness decides the qualified condition. §6.4: "An incomplete result
-  keeps its qualified condition (§4.8), however many paths its owner has"
-  (`spec/depmag_spec.md:1924–1925`). With one owner and an incomplete
-  result, the sole-owned shape does not apply. The renderer tests
-  completeness first: "case !o.Complete:" (`internal/report/who.go:153` at
-  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) comes before "case
-  o.RequiresAllOwnershipPaths:" (`internal/report/who.go:156` at
-  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
-- A sole owner can have several paths. §6.4 names the case in which "it has
-  exactly one owner, and that owner has more than one listed path"
-  (`spec/depmag_spec.md:1912–1913`), and ADR-0008's D8 says that a sole
-  owner can have several listed paths while the boolean is false. "The
-  single path" assumes one.
-
-By reading, the renderer's order of cases agrees with these points. This
-entry does not test it, and it concerns the comment only.
-
-ADR-0008 had already named this comment. Its *Implementation notes (not
-owner-only)* list it as a follow-up outside that record's scope, quoting
-its route claims "every owner's path is independently a route to it" and
-"With exactly one owner the single path is the whole condition", with
-hand-derived counterexamples in `edgeremoval` and `vendorplain`. Its
-*Implementation acceptance* note records the comment as unchanged by the
-implementation. Those counterexamples are ADR-0008's and are not
-re-derived here.
-
-Why this is filed while a nearby comment is only carried. Item I of
-`CARRIED-FINDINGS.md`'s section on `who --all-paths` concerns
-`OwnershipResult`'s "Field names are §8.2's, verbatim."
-(`internal/model/model.go:715` at
-`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The owner's representation
-ruling, recorded in ADR-0008's *Implementation representation*, leaves
-that comment incomplete about the host-type departure the ruling permits.
-By the owner's direction, relayed through the same brief, it is carried as
-an observation: it lacks a clarification about the accepted internal
-representation. The comment filed here makes a false semantic assertion. That file's rule is
-"An item is a defect only if" (`docs/implementation/CARRIED-FINDINGS.md:14`
-at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
-entry files this comment. Nothing files item I.
-
-**Comment corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
-heading and the paragraphs above state the defect as filed. That commit
-changes comments only: the comment now gives the boolean as §8.2's
-`len(Owners) >= 2`, counting owners and not paths, so that a sole owner can
-have more than one path, and says it is not by itself the removal
-condition, which also depends on `Complete`. Its route claims are removed.
-No code or test was changed, and no test pins the wording, since the
-comment computes nothing. The entry stays under *Open*: its move to *Fixed*
-is deferred, to avoid moving unrelated lines in this enforced record. The
-placement does not mean the comment is still wrong.
-`docs/implementation/COMPLETION-SCOPE.md` classifies it "Unfinished, outside
-this milestone". That record was not updated by this correction.
-
-### D64 — Three source comments put `--all-paths`' list beside the shortest path, where the screen replaces it
-
-Filed on the owner's direction of 2026-11-06 (relayed) as one defect in
-source documentation, grouping three comments. No analysis and no emitted
-result is shown wrong by it. No run reproduces it, contrary to this file's
-preamble, since the comments compute nothing. The evidence is the source and
-the authority below, read at `cd5180078164e9e8c1763117fb818bab292ba8e3` by
-the session filing this.
-
-What the flag does. On the screen each owner's list of every path takes the
-place of its shortest-path block, and the list includes the shortest path.
-§6.4: "On the screen, with the flag, each owner lists every path, each in the
-form above, one after another, where without the flag it shows its one
-shortest" (`spec/depmag_spec.md:1891–1892`). §8.4 says each owner's
-`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2539`).
-The renderer swaps the heading and the list
-(`internal/report/who.go:77–79` (`if opt.AllPaths {`) at
-`cd5180078164e9e8c1763117fb818bab292ba8e3`). The document keeps
-`shortest_path` beside `paths`
-(`internal/report/document.go:292–293` (`ShortestPath`) at
-`cd5180078164e9e8c1763117fb818bab292ba8e3`).
-
-The three comments, at that commit:
-
-- `cmd/depmag/main.go:92–93` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
-  "--all-paths every path per owner beside the shortest one". It names no
-  format. It is true of the document and misleading for the screen.
-- `cmd/depmag/main.go:219–220` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
-  "--all-paths lists every path per owner beside its shortest one, on the
-  screen and in the document".
-- `internal/report/allpaths.go:17–18` at
-  `cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, beside
-  its shortest one, on the screen and in the document".
-
-The second and third claim that layout for the screen explicitly, where it
-does not hold. In the same file as the third, `WhoWith`'s comment states the
-screen correctly, "which lists every path where Who's shows the shortest
-one" (`internal/report/allpaths.go:25–26` at
-`cd5180078164e9e8c1763117fb818bab292ba8e3`).
-
-What is accurate. The behaviour is §6.4's. `expectedScreen` and
-`TestWhoAllPathsLayoutIsTheSpecsExample` (`cmd/depmag`) pin the replacement.
-The flag's help text uses §6.1's wording, "every path per owner, not only one
-shortest" (`spec/depmag_spec.md:1559`), and so does the README since
-`cd51800` corrected it. The help text is `cmd/depmag/main.go:112` at
-`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
-one shortest"; the README's is `README.md:9` at
-`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
-one shortest".
-
-Outside the agreed completion milestone
-(`docs/implementation/COMPLETION-SCOPE.md`).
-
-**Comments corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
-heading and the paragraphs above state the defect as filed. That commit
-changes comments only: each of the three now says, in §6.1's wording,
-"every path per owner, not only one shortest", and none places the list
-beside the shortest path. No code, help text or test was changed, and no
-test pins the wording, since the comments compute nothing. The entry stays
-under *Open*: its move to *Fixed* is deferred, to avoid moving unrelated
-lines in this enforced record. The placement does not mean the comments are
-still wrong. `docs/implementation/COMPLETION-SCOPE.md` was not updated by
-this correction.
-
-### D65 — A package failing under a user's overlay is reported as a target matching no package
-
-Found by the semantic review of the D51/D62 investigation (2026-11-06 and
-07, relayed), filed as D65 on the unmerged
-`candidate/d51-d62-classifier-fix-20261107`, and filed here from this
-measurement. The number was free on `main`. Measured with the Go command
-alone on go1.26.3, go1.26.8 and go1.27.1, offline, the user's `-overlay` in
-GOFLAGS:
-
-- `cmd/emb` embeds `*.txt`, and the overlay replaces an absent
-  `cmd/emb/gone.txt` by itself: `go list -pgo=off -deps -json ./cmd/emb`
-  exits 1 with `cmd/emb/main.go:5:12: pattern *.txt: stat
-  <dir>/cmd/emb/gone.txt: no such file or directory`;
-- `good/...` holds two packages, and the overlay names `good/ghost/x.go`,
-  absent with its directory: `./good/...` exits 1 with `pattern ./good/...:
-  stat <dir>/good/ghost/x.go: no such file or directory`.
-
-Both patterns matched packages. At `983a22e`, `NoMatch`'s wildcard clause,
-which needs only `pattern ` and `no such file or directory` anywhere in
-stderr, opened the probe, the probe counted the failed load, and `Collect`
-reported `target matches no package: ./cmd/emb`, and the same for
-`./good/...`, alone and beside `./cmd/ok`; beside `./empty/...` both
-patterns were named. D53 records the same clause misfiring on an embed
-under DepMag's own overlay, closed there by changing that overlay; this
-instance is the user's overlay, applied as given (D31).
-
-**Repaired in `704e630aea81fadd91517fff74642d82d850e62e`**, by D51's
-repair: the embed's line follows a position, and the wildcard form is the
-`lstat` of cmd/go's walk root, not a `stat` of a file, so neither load
-establishes a pattern matching nothing. Each is now reported as the Go
-command gave it, with the analysis root written `.`, and beside
-`./empty/...` that pattern alone was named at `704e630`
-(`TestAPatternFailingUnderAnOverlayIsNotAZeroMatch`, failing on a copy of
-`983a22e`). From `d651ffa62a2b0171b0a95c4498da82b755650793`, under the
-owner's rule recorded under D62, the overlay's failure follows that line,
-once, with the analysis root still written `.`. Through `Collect` under `exclude` only. No path rendering was
-changed. The entry stays under *Open* for the reason given for D51.
-
-### D66 — `gotool.Error`'s comment attributes to §9.4 a prohibition on paths in failure diagnostics
-
-A defect in source documentation, filed on the owner's brief of 2026-11-08
-(relayed), from the source and the specification read by this session. No
-run reproduces it, since the comment computes nothing. The comment on
-`gotool.Error`'s `Root` field reads "the Go command reports absolute paths,
-and §9.4 forbids a machine-local path in output - a rule the failure path
-has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`
-at `4dc0844`, from `fcbebad`).
-
-The defect is the attribution. The comment gives §9.4 a blanket
-prohibition covering failure output, and §9.4's text states none.
-
-- §9.4 governs the normalization of canonical output: machine-local paths
-  "must never reach canonical output", with a list under "Canonical output
-  excludes". It also constrains a suggested command: "A suggested command
-  carries no absolute path." It says of a `replace` path outside the root
-  that "the path appears only in diagnostics".
-- §8.4 keeps the Go command's load errors out of the document and describes
-  their text as unnormalized: "whose text is not normalized (§9.4)".
-- The broader absolute-path rule is the Accepted ADR-0001's: "An absolute
-  path never appears in output, on any path, success or failure."
-  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). The
-  comment's "a rule the failure path has to obey too" is in substance that
-  rule. It predates the rule's ADR-0001 text, and gives it the wrong
-  source.
-- `docs/decisions/PENDING-DECISIONS.md` O8 records two open questions:
-  - first, how far ADR-0001's rule reaches, including whether it reaches a
-    diagnostic;
-  - second, what §9.4's diagnostics clause does, read as a permission or as
-    a limit.
-
-This entry settles neither question. It does not authorize removing the
-failure-path protection the sanitizer gives (`sanitize`, which writes the
-checksum overlay `<checksum overlay>`, the analysis root `.` and the home
-directory `~`), and it does not authorize any new redaction. A later repair
-of the comment must account for O8's first question, which is open. Nothing
-here prescribes deleting the comment's failure-path clause as though that
-question were resolved. Open. The comment is unchanged.
-
-*Revised after the review of `6631b43`, 2026-11-08.* The first text of this
-entry said that §9.4 gives the rule "only for canonical output", leaving out
-its suggested-command sentence. It placed the question on diagnostics in
-O8's second question rather than its first, and did not name ADR-0001's
-rule. Those statements are superseded by the text above.
-
-**ADR-0011, 2026-11-27.** Stays open, and is no longer blocked. Under the
-owner's ruling of 2026-11-25 an error message may show any path (§9.4), so
-the comment's claim is false in substance as well as in attribution, and
-its repair may state that the failure path is permitted to show a path. The
-test comment "§9.4 applies to the failure path too."
-(`cmd/depmag/main_test.go:77` at `4dc0844`), above
-`TestDiagnosticsCarryNoMachineLocalPath`,
-makes the same attribution and is false under §9.4 as amended (ADR-0011,
-*Required fixtures*); it joins this entry. Neither comment is repaired
-here.
-
 ### D74 — A path that leaves first-party code through the standard library is reported as leaving through a `local` module
 
 Filed on the owner's direction of 2026-12-24, as a record only. An `-overlay`
@@ -3718,6 +3062,704 @@ only from a matched package that owns no module is part of the surface.
 Not fixed here: no specification text, ADR, code or fixture was changed for it.
 
 ## Fixed
+
+### D66 — `gotool.Error`'s comment attributes to §9.4 a prohibition on paths in failure diagnostics
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`c2e7c87` (`c2e7c87eceb7ef34bdde98c5af611f9f0b7bb9e0`), which corrected both
+comments: neither now attributes to §9.4 a ban on paths in an error message,
+and both say that §9.4 permits one. It changes comments only, so the
+sanitizer and every assertion are as they were, and no test pins the wording.
+What the text below says of the entry being open and of the comments being
+unrepaired describes them before that commit.
+
+A defect in source documentation, filed on the owner's brief of 2026-11-08
+(relayed), from the source and the specification read by this session. No
+run reproduces it, since the comment computes nothing. The comment on
+`gotool.Error`'s `Root` field reads "the Go command reports absolute paths,
+and §9.4 forbids a machine-local path in output - a rule the failure path
+has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`
+at `4dc0844`, from `fcbebad`).
+
+The defect is the attribution. The comment gives §9.4 a blanket
+prohibition covering failure output, and §9.4's text states none.
+
+- §9.4 governs the normalization of canonical output: machine-local paths
+  "must never reach canonical output", with a list under "Canonical output
+  excludes". It also constrains a suggested command: "A suggested command
+  carries no absolute path." It says of a `replace` path outside the root
+  that "the path appears only in diagnostics".
+- §8.4 keeps the Go command's load errors out of the document and describes
+  their text as unnormalized: "whose text is not normalized (§9.4)".
+- The broader absolute-path rule is the Accepted ADR-0001's: "An absolute
+  path never appears in output, on any path, success or failure."
+  (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:#`). The
+  comment's "a rule the failure path has to obey too" is in substance that
+  rule. It predates the rule's ADR-0001 text, and gives it the wrong
+  source.
+- `docs/decisions/PENDING-DECISIONS.md` O8 records two open questions:
+  - first, how far ADR-0001's rule reaches, including whether it reaches a
+    diagnostic;
+  - second, what §9.4's diagnostics clause does, read as a permission or as
+    a limit.
+
+This entry settles neither question. It does not authorize removing the
+failure-path protection the sanitizer gives (`sanitize`, which writes the
+checksum overlay `<checksum overlay>`, the analysis root `.` and the home
+directory `~`), and it does not authorize any new redaction. A later repair
+of the comment must account for O8's first question, which is open. Nothing
+here prescribes deleting the comment's failure-path clause as though that
+question were resolved. Open. The comment is unchanged.
+
+*Revised after the review of `6631b43`, 2026-11-08.* The first text of this
+entry said that §9.4 gives the rule "only for canonical output", leaving out
+its suggested-command sentence. It placed the question on diagnostics in
+O8's second question rather than its first, and did not name ADR-0001's
+rule. Those statements are superseded by the text above.
+
+**ADR-0011, 2026-11-27.** Stays open, and is no longer blocked. Under the
+owner's ruling of 2026-11-25 an error message may show any path (§9.4), so
+the comment's claim is false in substance as well as in attribution, and
+its repair may state that the failure path is permitted to show a path. The
+test comment "§9.4 applies to the failure path too."
+(`cmd/depmag/main_test.go:77` at `4dc0844`), above
+`TestDiagnosticsCarryNoMachineLocalPath`,
+makes the same attribution and is false under §9.4 as amended (ADR-0011,
+*Required fixtures*); it joins this entry. Neither comment is repaired
+here.
+
+### D65 — A package failing under a user's overlay is reported as a target matching no package
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`704e630` (`704e630aea81fadd91517fff74642d82d850e62e`) and corrected in
+`d651ffa` (`d651ffa62a2b0171b0a95c4498da82b755650793`). The test that pins it
+is named below. What the text below says of staying under *Open* describes
+the entry before this move.
+
+Found by the semantic review of the D51/D62 investigation (2026-11-06 and
+07, relayed), filed as D65 on the unmerged
+`candidate/d51-d62-classifier-fix-20261107`, and filed here from this
+measurement. The number was free on `main`. Measured with the Go command
+alone on go1.26.3, go1.26.8 and go1.27.1, offline, the user's `-overlay` in
+GOFLAGS:
+
+- `cmd/emb` embeds `*.txt`, and the overlay replaces an absent
+  `cmd/emb/gone.txt` by itself: `go list -pgo=off -deps -json ./cmd/emb`
+  exits 1 with `cmd/emb/main.go:5:12: pattern *.txt: stat
+  <dir>/cmd/emb/gone.txt: no such file or directory`;
+- `good/...` holds two packages, and the overlay names `good/ghost/x.go`,
+  absent with its directory: `./good/...` exits 1 with `pattern ./good/...:
+  stat <dir>/good/ghost/x.go: no such file or directory`.
+
+Both patterns matched packages. At `983a22e`, `NoMatch`'s wildcard clause,
+which needs only `pattern ` and `no such file or directory` anywhere in
+stderr, opened the probe, the probe counted the failed load, and `Collect`
+reported `target matches no package: ./cmd/emb`, and the same for
+`./good/...`, alone and beside `./cmd/ok`; beside `./empty/...` both
+patterns were named. D53 records the same clause misfiring on an embed
+under DepMag's own overlay, closed there by changing that overlay; this
+instance is the user's overlay, applied as given (D31).
+
+**Repaired in `704e630aea81fadd91517fff74642d82d850e62e`**, by D51's
+repair: the embed's line follows a position, and the wildcard form is the
+`lstat` of cmd/go's walk root, not a `stat` of a file, so neither load
+establishes a pattern matching nothing. Each is now reported as the Go
+command gave it, with the analysis root written `.`, and beside
+`./empty/...` that pattern alone was named at `704e630`
+(`TestAPatternFailingUnderAnOverlayIsNotAZeroMatch`, failing on a copy of
+`983a22e`). From `d651ffa62a2b0171b0a95c4498da82b755650793`, under the
+owner's rule recorded under D62, the overlay's failure follows that line,
+once, with the analysis root still written `.`. Through `Collect` under `exclude` only. No path rendering was
+changed. The entry stays under *Open* for the reason given for D51.
+
+### D64 — Three source comments put `--all-paths`' list beside the shortest path, where the screen replaces it
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`6796392` (`6796392d41b45469fdc2ec04e17038e80cd85586`), which corrected the
+three comments. No test pins it, as the text below says. What that text says
+of staying under *Open* describes the entry before this move.
+
+Filed on the owner's direction of 2026-11-06 (relayed) as one defect in
+source documentation, grouping three comments. No analysis and no emitted
+result is shown wrong by it. No run reproduces it, contrary to this file's
+preamble, since the comments compute nothing. The evidence is the source and
+the authority below, read at `cd5180078164e9e8c1763117fb818bab292ba8e3` by
+the session filing this.
+
+What the flag does. On the screen each owner's list of every path takes the
+place of its shortest-path block, and the list includes the shortest path.
+§6.4: "On the screen, with the flag, each owner lists every path, each in the
+form above, one after another, where without the flag it shows its one
+shortest" (`spec/depmag_spec.md:1891–1892`). §8.4 says each owner's
+`shortest_path` is "one of the owner's `paths`" (`spec/depmag_spec.md:2539`).
+The renderer swaps the heading and the list
+(`internal/report/who.go:77–79` (`if opt.AllPaths {`) at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`). The document keeps
+`shortest_path` beside `paths`
+(`internal/report/document.go:292–293` (`ShortestPath`) at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`).
+
+The three comments, at that commit:
+
+- `cmd/depmag/main.go:92–93` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
+  "--all-paths every path per owner beside the shortest one". It names no
+  format. It is true of the document and misleading for the screen.
+- `cmd/depmag/main.go:219–220` at `cd5180078164e9e8c1763117fb818bab292ba8e3`,
+  "--all-paths lists every path per owner beside its shortest one, on the
+  screen and in the document".
+- `internal/report/allpaths.go:17–18` at
+  `cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, beside
+  its shortest one, on the screen and in the document".
+
+The second and third claim that layout for the screen explicitly, where it
+does not hold. In the same file as the third, `WhoWith`'s comment states the
+screen correctly, "which lists every path where Who's shows the shortest
+one" (`internal/report/allpaths.go:25–26` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`).
+
+What is accurate. The behaviour is §6.4's. `expectedScreen` and
+`TestWhoAllPathsLayoutIsTheSpecsExample` (`cmd/depmag`) pin the replacement.
+The flag's help text uses §6.1's wording, "every path per owner, not only one
+shortest" (`spec/depmag_spec.md:1559`), and so does the README since
+`cd51800` corrected it. The help text is `cmd/depmag/main.go:112` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
+one shortest"; the README's is `README.md:9` at
+`cd5180078164e9e8c1763117fb818bab292ba8e3`, "every path per owner, not only
+one shortest".
+
+Outside the agreed completion milestone
+(`docs/implementation/COMPLETION-SCOPE.md`).
+
+**Comments corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
+heading and the paragraphs above state the defect as filed. That commit
+changes comments only: each of the three now says, in §6.1's wording,
+"every path per owner, not only one shortest", and none places the list
+beside the shortest path. No code, help text or test was changed, and no
+test pins the wording, since the comments compute nothing. The entry stays
+under *Open*: its move to *Fixed* is deferred, to avoid moving unrelated
+lines in this enforced record. The placement does not mean the comments are
+still wrong. `docs/implementation/COMPLETION-SCOPE.md` was not updated by
+this correction.
+
+### D63 — The `RequiresAllOwnershipPaths` comment makes the boolean the removal condition and gives a sole owner one path
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`6796392` (`6796392d41b45469fdc2ec04e17038e80cd85586`), which corrected the
+comment. No test pins it, as the text below says. What that text says of
+staying under *Open* describes the entry before this move.
+
+Filed on the owner's direction, through the brief of 2026-11-03 (relayed),
+as a defect in source documentation: a comment in `internal/model` states
+result semantics that the specification contradicts. No analysis and no
+emitted result is shown wrong by it. No run reproduces it, contrary to this
+file's preamble, and none is offered, since the comment computes nothing.
+The evidence is the source and the authority below, read by the session
+filing this; the whole-comment pin was added in a later repair.
+
+The comment is on `OwnershipResult`'s boolean,
+`RequiresAllOwnershipPaths` (`internal/model/model.go:751–756` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). After its first clause it
+says that eliminating one owner's paths is then not enough, and "With
+exactly one owner the single path is the whole condition"
+(`internal/model/model.go:752–754` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`), and §6.4's sole-owned shape
+applies instead. The comment is unchanged at
+`59e77692f4297856452dc2e51148d5fd0817e763`: `git diff --quiet` between the
+two commits on `internal/` exits 0.
+
+What the authority and the code say:
+
+- The boolean counts owners. §8.2's comment on the field reads
+  "len(Owners) >= 2" (`spec/depmag_spec.md:2343`), and the code computes it
+  so,
+  "out.RequiresAllOwnershipPaths = len(out.Owners) >= 2"
+  (`internal/reach/who.go:230` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The comment's first clause,
+  "more than one direct root owns the", agrees.
+- It is not by itself the removal condition. §8.2: "It is not by itself the
+  removal condition" (`spec/depmag_spec.md:2344`), "which also depends on
+  Complete (§4.8, §6.4)" (`spec/depmag_spec.md:2345`). The comment
+  presents the boolean as the choice between the shared condition and the
+  sole-owned one.
+- Completeness decides the qualified condition. §6.4: "An incomplete result
+  keeps its qualified condition (§4.8), however many paths its owner has"
+  (`spec/depmag_spec.md:1924–1925`). With one owner and an incomplete
+  result, the sole-owned shape does not apply. The renderer tests
+  completeness first: "case !o.Complete:" (`internal/report/who.go:153` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) comes before "case
+  o.RequiresAllOwnershipPaths:" (`internal/report/who.go:156` at
+  `03f94e42999bbb5d157eaa1e7348d8156f5edb57`).
+- A sole owner can have several paths. §6.4 names the case in which "it has
+  exactly one owner, and that owner has more than one listed path"
+  (`spec/depmag_spec.md:1912–1913`), and ADR-0008's D8 says that a sole
+  owner can have several listed paths while the boolean is false. "The
+  single path" assumes one.
+
+By reading, the renderer's order of cases agrees with these points. This
+entry does not test it, and it concerns the comment only.
+
+ADR-0008 had already named this comment. Its *Implementation notes (not
+owner-only)* list it as a follow-up outside that record's scope, quoting
+its route claims "every owner's path is independently a route to it" and
+"With exactly one owner the single path is the whole condition", with
+hand-derived counterexamples in `edgeremoval` and `vendorplain`. Its
+*Implementation acceptance* note records the comment as unchanged by the
+implementation. Those counterexamples are ADR-0008's and are not
+re-derived here.
+
+Why this is filed while a nearby comment is only carried. Item I of
+`CARRIED-FINDINGS.md`'s section on `who --all-paths` concerns
+`OwnershipResult`'s "Field names are §8.2's, verbatim."
+(`internal/model/model.go:715` at
+`03f94e42999bbb5d157eaa1e7348d8156f5edb57`). The owner's representation
+ruling, recorded in ADR-0008's *Implementation representation*, leaves
+that comment incomplete about the host-type departure the ruling permits.
+By the owner's direction, relayed through the same brief, it is carried as
+an observation: it lacks a clarification about the accepted internal
+representation. The comment filed here makes a false semantic assertion. That file's rule is
+"An item is a defect only if" (`docs/implementation/CARRIED-FINDINGS.md:14`
+at `03f94e42999bbb5d157eaa1e7348d8156f5edb57`) this file files it. This
+entry files this comment. Nothing files item I.
+
+**Comment corrected in `6796392d41b45469fdc2ec04e17038e80cd85586`.** The
+heading and the paragraphs above state the defect as filed. That commit
+changes comments only: the comment now gives the boolean as §8.2's
+`len(Owners) >= 2`, counting owners and not paths, so that a sole owner can
+have more than one path, and says it is not by itself the removal
+condition, which also depends on `Complete`. Its route claims are removed.
+No code or test was changed, and no test pins the wording, since the
+comment computes nothing. The entry stays under *Open*: its move to *Fixed*
+is deferred, to avoid moving unrelated lines in this enforced record. The
+placement does not mean the comment is still wrong.
+`docs/implementation/COMPLETION-SCOPE.md` classifies it "Unfinished, outside
+this milestone". That record was not updated by this correction.
+
+### D51 — An import missing from std is reported as a target matching no package
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`704e630` (`704e630aea81fadd91517fff74642d82d850e62e`), an ancestor of `main`
+at `4dc0844`. The tests that pin it are named below. What the text below says
+of acceptance and of staying under *Open* describes the entry before this
+move.
+
+By reading, not measured here; measured by the code review of `f7e112f`,
+with binaries built from `d18ff23` and from `f7e112f`: with
+`cmd/app/main.go` importing `"nosuchstd/pkg"`, `depmag surface ./cmd/app`
+prints `target matches no package: ./cmd/app`, where the Go command says
+`package nosuchstd/pkg is not in std`. `(*gotool.Error).NoMatch` classes any
+failure whose message contains `"is not in std"` as the target matching
+nothing (`internal/gotool/gotool.go`), and that message names an import, not
+the target. Older than the candidate that fixed D31.
+
+**Repaired in `704e630aea81fadd91517fff74642d82d850e62e`, on
+`candidate/d51-d62-minimal-fix-20261108`, 2026-11-08; not accepted on
+`main` by this record.** The paragraph above states the defect as filed.
+Three coupled sites made it, read at `983a22e`: the probe put a pattern
+among those matching nothing because its own load failed, the probe
+returned nothing when every pattern was put there, and the caller then
+named every pattern. `NoMatch` still decides only whether each pattern is
+loaded on its own. A pattern is now named only when its own load lists no
+record or fails in a form that concerns that pattern
+(`PatternUnmatched`, `internal/gotool/gotool.go:202`), and
+`package nosuchstd/pkg is not in std` is such a form only at the start of a
+line naming the probed pattern. Measured with the Go command alone, on
+go1.26.3, go1.26.8 and go1.27.1, offline: the pattern `nosuchstd/pkg`
+prints `package nosuchstd/pkg is not in std (<GOROOT>/src/nosuchstd/pkg)`;
+an import of it prints the same text after the importing file's position,
+and, from a test file, after `go: can't load test package: `. Removing the
+needle from `NoMatch` would not have repaired this: beside a pattern that
+loads, a genuine `nosuchstd/pkg` would then never be probed, and would be
+reported as the Go command's failure, not named.
+
+`./app` importing `nosuchstd/pkg` is now reported as the Go command gave
+it, alone, beside `./cmd/m` in either order, and as the file argument
+`./app/main.go`, under `exclude`, `include` and `only`
+(`TestAnImportMissingFromStdIsTheTargetsFailure`), and through `surface`,
+`impact` and `who`, text and `--json`, under `exclude`
+(`TestAFailedLoadIsNotReportedAsAPatternMatchingNothing`): exit 2, nothing
+on standard output, `depmag: go list -pgo=off -deps -json ./app:
+app/main.go:4:2: package nosuchstd/pkg is not in std (…)`, and no note about
+falling back to the repository. Both tests fail on a copy of `983a22e`
+with `target matches no package: ./app`. The Go command's GOROOT in that
+line is rendered as every diagnostic already renders it (`~` under the home
+directory, otherwise whole); this repair changes no rendering. The entry
+stays under *Open*, as D63 and D64 do, to avoid moving lines in this
+enforced record; the placement does not mean the defect is still present.
+
+### D18 — `impact` gives no `who` redirect for a reachable module that is not external
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`a86708d` (`a86708d97522c4bacd081d3e4ce1c043cc742ccf`), accepted at
+`1b743d3`. The tests that pin it are named below. What the text below says of
+staying under *Open* describes the entry before this move.
+
+This heading, like the last sentence of the paragraph beginning "With §6.4
+applied", is pre-fix wording, not current behaviour; *Filed, not fixed*
+below gives the history.
+
+§6.3 promises a redirect for every reachable module that is not a direct
+root: *"`impact` accepts direct roots only. For a reachable module that is not
+a direct root:"*, followed by a `Use: depmag who …` block
+(`spec/depmag_spec.md:1700–1707`). The rule does not restrict the module's
+class.
+
+With §6.4 applied, that redirect resolves rather than dead-ends, and this is
+the entry's ground. §6.4 says rules 1 and 2 "match a reachable subject of any
+class", and that for such a subject `who` "answers it and exits 0"
+(`spec/depmag_spec.md:1729–1732`). A redirect to a command that refused the
+subject would be worth little; before the fix, a redirect to one that
+answers it was an answer `impact` withheld.
+
+At `dd684ce`, `impact`'s refusal, `notADirectRoot`
+(`internal/report/impact.go:385–468` at `dd684ce`), redirected to `who` only
+when the subject was in the reported external modules or packages (`reachableMod` and `reachablePkg`, `:392–399`
+at `dd684ce`, built from `AnalysedExternalModules` and
+`AnalysedExternalPackages`). Any other subject reached the branch `default`
+(`:442–467` at `dd684ce`). Its message (`is not a direct root of`, `:448–456`
+at `dd684ce`) said the subject "is not among the external packages or modules
+that target reaches" and offered no command. A reachable first-party or
+`local` module was such a subject.
+
+**Measured** with a binary built from `a3ef2d5`, in
+`internal/collect/testdata/localdownstream/app`:
+
+```text
+$ depmag impact ./cmd/app example.com/ld/tools
+depmag: example.com/ld/tools is not a direct root of ./cmd/app.
+It is not among the external packages or modules that target reaches, and
+`impact` accepts direct roots only.
+…
+The collection does carry a module example.com/ld/tools, classified `local`.
+exit 2
+
+$ depmag impact ./cmd/app example.com/ld/app
+depmag: example.com/ld/app is not a direct root of ./cmd/app.
+…
+The collection does carry a module example.com/ld/app, classified `first-party`.
+exit 2
+
+$ depmag impact ./cmd/app corp.example/e
+depmag: corp.example/e is reachable but is not a direct root for ./cmd/app.
+…
+Use:
+  depmag who --goos=darwin --goarch=arm64 --cgo=1 --tests=exclude --module ./cmd/app corp.example/e
+exit 2
+```
+
+The first two are reachable modules that are not direct roots, and neither
+got §6.3's redirect. The third, an external module, did.
+
+Two further instances, measured the same way, each exiting 2 with no `Use:`
+block: `impact ./cmd/app example.com/lb/tools` in `localboundary/app` (the
+`local` module, "classified `local`"), and `impact ./app/cmd/app
+example.com/cl/sibling` in `classified` (a module asserted first-party,
+"classified `first-party`"). `who` resolves both as reachable: `who --module
+./app/cmd/app example.com/cl/sibling` exits 0 with "Yes,
+example.com/cl/sibling is reachable from ./app/cmd/app".
+
+A standard-library package is out of scope: §6.3 promises the redirect "for a
+reachable module that is not a direct root", and a standard-library package
+belongs to no module.
+
+At `dd684ce`, no test demonstrated the defect.
+`TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
+(`internal/report/commands_test.go:299–327` at `dd684ce`) ran this branch for
+`example.com/lb/tools`, `example.com/lb/app` and `example.com/lb/app/cmd/app`
+and checked what the message said it established, not whether it redirected.
+
+**Origin.** The third-party limit is older than the message. At `ac0a593`
+(2026-09-09), which built the CLI, `notADirectRoot` built its reachable packages
+from the attribution's owned and ownerless packages, which are external, and
+redirected for a module or a package among them (`reachablePkg`,
+`internal/report/impact.go:303–311` at `ac0a593`). `git log -S` dates the
+current message to `28b14e5` (2026-09-09), whose commit message records the
+limit as a choice: "It is not widened: Reachable(T, G) is not stored on
+collect.Result, so asserting reachability would be an analysis-side change
+(§8.3), and that was left alone." `who` was not built then; it shipped at
+`c6c04ff` (2026-09-11), refusing non-external subjects, and O4's reversal at
+`8d5506a` (2026-09-16) did not revisit this branch.
+
+That reason no longer held, and the fix looked message-side. Since `c6c04ff`,
+`reach.Who` resolves a subject against reachability over every class
+(`reach.Who`'s `reachableFrom(in.Seeds, in.Edges, nil)`,
+`internal/reach/who.go:142` at `c6c04ff`), and since `65aa057` (2026-09-11)
+`impact` asks it: `whoHint` calls `r.Who(subject, "")`
+(`internal/report/impact.go:477` at `dd684ce`). Measured at `a3ef2d5`,
+`who` resolves every subject above as reachable. The default branch could ask
+`r.Who` whether a non-external module is reachable before it falls back. The
+comment at `impact.go:380–384` at `dd684ce` (`an analysis-side widening`)
+gave the analysis-side reason and was out of date with it. Until
+`a86708d97522c4bacd081d3e4ce1c043cc742ccf` no fix had been built, so
+"message-side" was then an inference from those two facts, not a measurement.
+
+**Filed, not fixed (until `a86708d`).** As filed: found on review of
+`d6dd741`; it does not block D6, O4 or §13.1 steps 15–17; a test that fails
+on it and the fix were left to a separate change. That change was
+implemented at `a86708d97522c4bacd081d3e4ce1c043cc742ccf` and accepted at
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The heading, and the last
+sentence of the paragraph beginning "With §6.4 applied", are pre-fix wording
+and were unchanged by both; a later records task added the note saying so,
+and put that sentence in the past tense.
+
+**Implemented, in `a86708d97522c4bacd081d3e4ce1c043cc742ccf`.** In `a86708d`,
+the branch `default` of `notADirectRoot` first asks `notExternalModule`
+(`internal/report/impact.go`), which calls `r.Who` with the module kind.
+When the module reading is reachable and not external, `impact` exits 2
+naming the module's class and suggests `who` with the context flags,
+`--module`, the target as typed and the subject. The branch follows the
+external-package one, so a package reading of the same path is not external,
+and under §6.4's rule 3 a bare `who` names both readings when both match and
+their classes differ (`spec/depmag_spec.md:1760–1763`). `--module` answers the
+module question `impact` was asked. The external branches, a direct
+root, an unreachable module and a reachable package that is not a module path
+keep their behaviour, and the final branch's "Checked" sentence now names the
+module check. `TestImpactRedirectsAReachableNonExternalModule` and
+`TestImpactRedirectKeepsItsOtherBranches` (`cmd/depmag`) pin it through
+`run()` on `byteorder`, `edgeremoval` and `localboundary/app`, running the
+recorded command; `TestImpactDoesNotCallALocalOrFirstPartySubjectUnreachable`
+(`internal/report`) now expects the redirect for `example.com/lb/tools` and
+`example.com/lb/app`. Measured with `go test -count=1 ./cmd/depmag -run
+'TestImpactRedirectsAReachableNonExternalModule|TestImpactRedirectKeepsItsOtherBranches'`
+on a `git archive` of `dd684ce` with only that test file added: the first
+test's three cases fail with no command recorded, and the second's four
+cases pass.
+
+Owner dispositions on review of `ceff800`. A subject that is both an external
+package and a `local` module keeps the external-package redirect alone and no
+suggestion for the module reading. By the owner's compatibility decision
+for D18, D18 preserves `impact`'s existing external-package precedence
+when the same subject also names a `local` or first-party module, and
+introduces no second suggestion for the non-external module reading.
+That decision, not §6.4, governs `impact`. §6.4's rule is a rule of
+`who`: "When exactly one reading is `external`, the ambiguity is reported
+and only that reading's `--package` or `--module` form is offered"
+(`spec/depmag_spec.md:1764–1765`).
+The two commands are consistent, for independent reasons: `who` offers only
+the external reading's form under §6.4, and `impact` keeps the
+external-package precedence by the owner's decision. The measurement is of
+the `local` case only. Measured with a binary built from
+`ceff800`, from `mixedexternal`'s root: `impact ./app/... corp.example/e/tools`
+exits 2 suggesting only `impact … ./app/... corp.example/e`, and `who ./app/...
+corp.example/e/tools` names the package reading `external` and the module
+reading `local`. A reachable first-party or `local` package whose path is
+not a module path gets no redirect. §6.3's promise is "For a reachable
+module that is not a direct root" (`spec/depmag_spec.md:1700`). Redirects
+for external packages already exist; §6.3 does not require one for a
+reachable non-external package whose path is not a module path, and
+extending that normative promise to such packages would require amending
+§6.3. The final branch's "Checked" sentence is reworded because the module
+check made the old one inaccurate.
+
+When this paragraph was written owner acceptance was pending; a later
+records task corrected that statement. The implementation was accepted at
+`1b743d383ff428942a68ee02d776feb3dd4d5fbe`. The entry stays under *Open*
+by the owner's brief for that records task, which deferred its move to
+*Fixed* to a later records task, to avoid the line movement that relocating
+an entry within this enforced record causes. The placement is deliberate
+and does not mean the defect as filed is unresolved. The findings carried
+in `CARRIED-FINDINGS.md` under *D18's implementation,
+carried on 2026-11-05* are separate items, not open parts of this entry.
+
+### D17 — The CLI accepts one target pattern; §2.1, §4.3.1 and ADR-0003 define multi-pattern targets
+
+*Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
+`0d7d724` (`0d7d72479773b1e90996e6471ec51172f49ea8c7`), which repaired
+`surface`, and `289c7ff` (`289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`), which
+implemented `impact` and `who`; accepted at `dd684ce`. The tests that pin it
+are named below. What the text below says of staying under *Open* describes
+the entry before this move.
+
+This heading states the defect as filed. `0d7d724` repaired the `surface`
+half and `289c7ff` implements the `impact` and `who` half (both below); the
+entry stays under *Open*.
+
+**As filed, at `1db7225`.** The command table fixed each command's
+positional arguments (`commands`, `cmd/depmag/main.go:43–49` at `1db7225`).
+`surface` took `TARGET`; `impact` and `who` took `TARGET` and one subject.
+The entry then read: "The arity check refuses any other count
+(`fs.NArg() != len(spec.args)`, `:125–130`). A target made of more than one
+pattern therefore cannot be given to any command."
+
+The specification and an Accepted ADR define such targets:
+
+- §2.1 applies the reserved-name rejection *"to a rejected spelling in any
+  `TARGET` pattern position, not only as the sole pattern"*
+  (`spec/depmag_spec.md:115–117`);
+- §4.3.1 spells the whole-workspace case from a member directory as
+  `./... ../sibling/...` (`:872–873`), and states a per-pattern rule for
+  *"a multi-pattern target"* (`:878–880`);
+- ADR-0003 (Accepted) requires a multi-pattern fixture: *"two patterns into
+  different modules; union, deduplicated, ordered"*
+  (`docs/decisions/ADR-0003-matched-packages.md:#`).
+
+The collection layer accepts several patterns. `collect.Options.Patterns` is a
+slice, and tests pass `./...` with `../sib/...`:
+`TestFirstPartyClosureSeedsFromBothMatchedModules`
+(`internal/collect/firstparty_test.go:432–434`) and
+`TestExplicitMemberPatternsExcludeTheOutsideMember`
+(`workoutside_test.go:27–29`). Only the CLI refused; `0d7d724` lifted the
+refusal for `surface`, and `289c7ff` for `impact` and `who`.
+
+The comment at `main.go:138–140` (`One TARGET pattern, not one package`) at
+`1db7225` read §6.1's grammar, `depmag surface TARGET`, as a single pattern.
+That reading is what this entry disputes. `0d7d724` replaced the comment; its
+successor (`cmd/depmag/main.go:149–152` at `41cd73a`, "A TARGET is one or
+more patterns") passed every argument of `surface` as a pattern and the first
+argument of `impact` and `who`.
+
+**Measured.** Run from the prometheus clone at the pilot's pinned commit,
+under the pilot's registered context, with the binary built from `d57c2bb`:
+
+```text
+$ depmag surface --goos=linux --goarch=amd64 --cgo=0 --tests=exclude \
+    ./cmd/prometheus ./cmd/promtool \
+    ./documentation/examples/custom-sd/adapter-usage \
+    ./promql/promqltest/cmd/migrate
+depmag: surface takes exactly 1 argument(s), TARGET; got 4
+exit 2
+```
+
+The run is recorded in `PILOT-OBSERVATIONS.md`, under §14.5. The author of
+that record ran it. Two reviewers of the record report reproducing it, and
+their runs are not in the repository.
+
+**Consequence, as filed.** No multi-pattern target could be analysed. That
+covered the whole-workspace spelling §4.3.1 gives, and the
+repository-aggregate surface that §14.5's `aggregate / target` needs for a
+multi-target repository. The pilot could not compute §14.5 for its rows 1
+and 3. Since `0d7d724`, `surface` accepts a multi-pattern target. The pilot's
+invocation above was not re-run against that commit, and nothing in this
+entry measures a §14.5 value. Until `289c7ff`, `impact` and `who` could not
+be given one.
+
+**What the rest of the fix has to decide.** For `impact` and `who` the last
+positional argument is a subject, not a pattern. Accepting several patterns
+therefore means deciding how the patterns and the subject are told apart.
+That is a §6.1 grammar decision, and it is not decided here. One reading is
+available: the last argument is the subject, and every argument before it is
+a pattern. Choosing that reading or requiring a separator is the owner's open
+choice, and it is not a blocker.
+
+**The grammar, decided by the owner.** The previous paragraph states the
+position before the owner's ruling. The owner selected the reading it
+describes, and §6.1 now states it: "For `impact` and `who`, at least two
+positional arguments are required: the last is the subject and all preceding
+arguments are patterns of `TARGET` (§4.3.1). These roles are assigned by
+position." No separator is introduced, so the separator alternative is
+closed. Subject resolution and the existing option handling are kept by the
+implementation; the specification adds no rule for them.
+
+The same change narrows §2.1. Its rejection of a reserved or unanchored
+spelling read "anywhere in the argument list", which for `impact` and `who`
+also contains the subject; it now reads "in any `TARGET` pattern position
+… and not to the subject of `impact` or `who` (§6.1)". That is a choice
+between readings, not a restatement. Under the subject-inclusive reading a
+subject spelled as a reserved name would be refused, while at
+`d1001bbf60b8fbf666aa894e30c7506d39c2aff0`, measured by the semantic review
+of the D17 grammar assessment (relayed) on a probe main module whose path is
+`tool`, with a package `tool/x` that `./cmd/app` imports,
+`depmag surface tool` exits 2 naming a reserved name and
+`depmag who ./cmd/app tool` exits 0, answering about the module `tool`. The
+narrowing keeps that valid-subject behaviour and retires the
+subject-inclusive reading. §11's row "every rejected spelling in mixed
+position" is aligned to the same `TARGET` pattern positions, its first cell
+unchanged, and `docs/decisions/ADR-0003-matched-packages.md` carries an
+appended annotation for its two "argument list" passages, which are kept as
+written. The §2.1 quotations in this entry, in D40 and in
+`MATRIX-READINGS.md` are updated to the new wording. A forgotten subject that
+leaves a final argument which is itself a valid subject is answered as that
+subject; the grammar does not infer intent.
+
+**Not implemented, at the adoption commit `41cd73a`.** The parser still
+enforced the exact arity (`case !spec.many && fs.NArg() != len(spec.args)`,
+`cmd/depmag/main.go:136` at `d1001bb`), so `impact` and `who` still refused
+several patterns. The parser change, its usage and help text, the tests that
+pinned the old arity (including `TestImpactAndWhoKeepTheirExactArity`, to be
+reversed) and §11's
+suggested-command assertion for the "`go.work` workspace, target spanning
+two modules" row were pending. The same row's byte-order assertion is the
+follow-up carried in `CARRIED-FINDINGS.md` (*Coverage follow-ups outside the
+D52 ledger*), not this entry's own scope, and was pending as well.
+
+**Implemented, in `289c7ffb33929fc9be700bec47f5e1ce9f4fcbbb`.** In `289c7ff`,
+`impact` and `who` refuse fewer than two positional arguments before collecting,
+pass every argument but the last to `Collect` as a pattern, and take the
+last as the subject (`cmd/depmag/main.go`); `fs.Parse` and the refusal of a
+positional beginning with `-` are unchanged. Through `run()`,
+`TestImpactAndWhoTakeAtLeastTwoArguments` replaces
+`TestImpactAndWhoKeepTheirExactArity`, and
+`TestImpactAndWhoTakeAMultiPatternTarget`,
+`TestImpactAndWhoKeepTheirOptionHandling`,
+`TestImpactAndWhoRefuseARejectedSpellingInATargetPosition` and
+`TestAReservedSpellingIsAnsweredAsTheSubject` (`cmd/depmag`) pin it. The
+row's suggested-command assertion is
+`TestImpactSuggestsTheTypedMultiPatternTarget` (`cmd/depmag`), registered
+against the row with its reading, and its byte-order assertion is
+`TestTargetSortsInByteOrderNotPathOrder` (`internal/collect`). Two further
+behaviours in `289c7ff` come from the owner's implementation brief, not
+from §6.1: a subject diagnostic notes a subject spelled as a filesystem
+path (`TestASubjectSpelledAsAPathIsNamedAsTheSubject`), and impact's
+redirect names the whole target. When this paragraph was written the change
+had not been through the acceptance gate; a later records task corrected
+that statement. The change was accepted at
+`dd684ce234c210ed68eee69b1d2cee68fc31cc1b`. The entry stays under *Open*
+by the owner's brief for that records task, which deferred its move to
+*Fixed* to a later records task, to avoid the line movement that relocating
+an entry within this enforced record causes. The placement is deliberate
+and does not mean the defect as filed is unresolved. A finding carried in
+`CARRIED-FINDINGS.md`, such as *D17 leading dash
+diagnostic*, is a separate item, not an open part of this entry.
+
+**The tests that held the single-pattern reading, at `1db7225`.**
+*"surface with two targets fails"* (`cmd/depmag/main_test.go:42` at
+`1db7225`) expected exit 2 for `surface ./cmd/alpha ./cmd/beta`. It pinned
+this defect, and `0d7d724` reverses that expectation, on this entry's record.
+The comment at `:266–267`, *"§6.1's grammar gives `who` a single TARGET"*,
+states the same reading for `who`. The case `wrong arity` (`:215`) refuses
+`who ./cmd/app`, which any grammar refuses, and also expects the message to
+contain *"takes exactly 2 argument"*, which is `who`'s exact arity under the
+single-pattern grammar: the table gave `who` two arguments
+(`MODULE_OR_PACKAGE`, `main.go:49` at `1db7225`) and the arity check refused
+any other count (`fs.NArg() != len(spec.args)`, `:125–127`). A multi-pattern
+grammar for `who` makes that wording false, so the `who` half of the fix
+changes that case too. Both held for `who` until `289c7ff`, which replaces
+the comment and the case's expected wording.
+
+**Partly fixed: the `surface` half, in `0d7d724`.** As filed, this entry
+closed: "**Filed, not fixed.** A product defect, found by the pilot. The
+grammar decision, a regression test that fails on it, and the fix belong to
+a separate change." From `0d7d724` until `289c7ff` that held for `impact`
+and `who` only. `surface` took one or more patterns, `impact` and `who` kept
+their exact arity (`commands`, `cmd/depmag/main.go:45–55` at `41cd73a`), and
+the arity check read the table (`case !spec.many && fs.NArg() !=
+len(spec.args)`, `:136` at `41cd73a`). That half was pinned through `run()`
+by:
+
+- `TestSurfaceTakesAMultiPatternTarget`
+  (`cmd/depmag/multipattern_test.go:30` at `41cd73a`): ADR-0003's fixtures 2 and 3 on
+  `workoutside/app`, two patterns into different modules and three
+  overlapping ones, asserting `target`, `matched_packages` and
+  `first_party_modules` including their order. At `0d7d724` it pinned
+  `target` in typed order; since the owner's ruling of 2026-10-15
+  (`PENDING-DECISIONS.md`, O13) it pins `target` sorted in byte order with
+  repeats removed, and a reversed and a repeated spelling writing the same
+  document;
+- `TestARejectedSpellingAnywhereInTheTargetIsRefused` (`:127` at
+  `41cd73a`): §2.1's rejection of a reserved or unanchored spelling beside a
+  resolving pattern, last, first or between two, which no command-line run
+  could reach before;
+- `TestImpactAndWhoKeepTheirExactArity` (`:99` at `41cd73a`): two patterns
+  and a subject were still refused, on the arity (replaced in `289c7ff`);
+- `TestExitCodes`, whose case *"surface with two target patterns completes"*
+  (`main_test.go:42`) replaces the one above.
+
+Measured with `go test -count=1 ./cmd/depmag -run
+'TestSurfaceTakesAMultiPatternTarget|TestARejectedSpellingAnywhereInTheTargetIsRefused|TestImpactAndWhoKeepTheirExactArity|TestExitCodes'`
+on a `git archive` of `0d7d724`, with `cmd/depmag/main.go` taken from
+`1db7225`: both fixture subtests, all four rejection subtests and the
+reversed `TestExitCodes` case fail, and `TestImpactAndWhoKeepTheirExactArity`
+passes; with `0d7d724`'s own `main.go` all pass. The arity test passed on
+both: it guarded the half then left open and pinned no change.
 
 ### D73 — A screen or a warning that cannot be written is lost, and the run exits 0
 
@@ -6346,7 +6388,7 @@ and a workspace with both modules first-party; this repair did not
 reproduce them, and this record describes none of them.
 
 The statements above that the defect is Open and unrepaired are left as
-written. The entry stayed under *Open*, as D51 does, to avoid moving lines in
+written. The entry stayed under *Open*, as D51 did, to avoid moving lines in
 this enforced record, until the owner's decision of 2026-11-30 moved it to
 *Fixed*. The commits that fixed it, `e976653` and `783a4c5`
 (`783a4c5f3be35f188bb731e08961ebc537fa9980`), are ancestors of `main`,
