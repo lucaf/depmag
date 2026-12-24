@@ -3365,10 +3365,12 @@ no direct root, one ownerless external package and case 1's sentences. The
 control exits 0 with no external package and `complete`. `depmag who --module
 testing ./lone corp.example/aaa` exits 0 with case 1's sentences, and the
 control exits 2, not reachable. Rule 8 says that such a package "contributes no
-external surface". Read as a statement about what is reached through it, as
-Lemma 3 and `unresolvedBoundaries`' comment read it (list B, below), it is
+external surface". Read as a statement about what is reached through it, it is
 false here. Read as a statement about that package alone, it is not
-contradicted. Which reading governs is not decided here. No package
+contradicted. Which reading governs is not decided here. Lemma 3 and
+`unresolvedBoundaries`' comment (list B, below) cite rule 8 for the package
+having no module, and say themselves that it reaches no external package, which
+is false here on either reading. No package
 of `lone` is on the path: it starts at `testing` and never enters `F0`.
 
 **Where the wording is right.** Two fixtures with a real `local` module, run
@@ -3403,8 +3405,9 @@ cases 1 and 2 on `main` at `90556a1` and on v0.2.0, on go1.27.1 darwin/arm64.
 Its commands were not seen here. What was relayed of its results agrees with
 the measurements above.
 
-**The code follows the specification.** Two assumptions meet here, and the
-overlay makes both false:
+**The code follows the definitions of §3.2, §3.4 and §4.8.** Whether case 3's
+count also follows §4.3.1 depends on the reading of rule 8, above.
+Two assumptions meet here, and the overlay makes both false:
 
 - **A:** a path that no direct root owns leaves `F0` through a `local` module;
 - **B:** the standard library reaches no external code.
@@ -3446,7 +3449,8 @@ on the path (*Alternative C*, below), about a different graph.
   "retained_via_local" (`:2463`); §8.4, "the boundaries on paths to the
   projected ownerless packages" (`:2472–2473`); on `SharedPackages()`, "is the
   union of `retained_by_root` and `retained_via_local`" (`:2482–2483`); on
-  `who`, "unowned_path_boundaries" (`:2525–2528`); §14.1, "retained via an
+  `who`, "unowned_path_boundaries" (`:2525–2528`); §10.2 on `who`, "with the
+  boundaries that make it incomplete" (`:2869–2870`); §14.1, "retained via an
   unresolved local" (`:3278`), which it calls an artefact of incomplete
   ownership.
 - The specification's fixture tables and protocol: §11 on retention, "direct
@@ -3457,7 +3461,8 @@ on the path (*Alternative C*, below), about a different graph.
   module the target imports" (`:2971`); on `who`, "with one root path and one
   local path" (`:2972`); on configuration, "local boundary resolved by config"
   (`:2974`); §14.4, "does not by itself bar an otherwise admissible target"
-  (`:3466`); §14.6, "the aggregate has a root with non-empty `S_X^local`"
+  (`:3466`); and, "either resolved by configuration or excluded"
+  (`:3472–3473`); §14.6, "the aggregate has a root with non-empty `S_X^local`"
   (`:3596`).
 - ADR-0004: its context, "broken through an unresolved `local` boundary"
   (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:29` at `90556a1`);
@@ -3480,12 +3485,14 @@ on the path (*Alternative C*, below), about a different graph.
   "reached only through a `local` module" (`:261–264`); quoting §8.2, "local
   boundaries on unowned paths" (`:309`); quoting §8.4, "retained_via_local"
   (`:329`); and, "boundaries on paths to the projected ownerless packages"
-  (`:336–337`); and, "unowned_path_boundaries" (`:357–360`); step 3 of its
-  derivation, "through an unresolved `local` module" (`:663–665`).
+  (`:336–337`); and, "unowned_path_boundaries" (`:357–360`); quoting §10.2,
+  "boundaries that make it incomplete" (`:377–378`); step 3 of its derivation,
+  "through an unresolved `local` module" (`:663–665`).
 - ADR-0008: D1, "route leaves `F0` through a `local` module, or starts at a
   matched package" (`docs/decisions/ADR-0008-who-all-paths.md:355–357` at
-  `90556a1`); quoting §8.2, "local boundaries on unowned paths" (`:893`); and,
-  "local boundaries on unowned paths" (`:919`).
+  `90556a1`); quoting §10.2, "boundaries that make it incomplete"
+  (`:269–270`); quoting §8.2, "local boundaries on unowned paths" (`:893`);
+  and, "local boundaries on unowned paths" (`:919`).
   Case 3 is the second kind of route. Case 1 is neither.
 - The manual: on incomplete attribution, "External code reached only through
   it has no direct" (`docs/USER-MANUAL.md:337–342` at `90556a1`), the only
@@ -3558,22 +3565,30 @@ on the path (*Alternative C*, below), about a different graph.
   "retained only via an unresolved local boundary" (`:47–48`); the
   classifier's read, "r.RetainedViaLocal" (`:109–112`); the reader's field,
   "retained_via_local" (`internal/corpusreport/evidence.go:554` at `90556a1`);
-  its refusal, "has no retained_via_local" (`:681–682`); the reports' signal,
-  "unresolved local boundaries" (`internal/corpusreport/blocks.go:406` at
-  `90556a1`); a column, "Retained only via local" (`:577`); a row, "Roots
-  retained only via a local boundary" (`:602`); a column, "Roots retaining via
-  local" (`:637`); a summary line, "with a root retaining via a local
-  boundary" (`:654`); the archive's column, "retained_only_via_local"
-  (`internal/corpusreport/tables.go:216` at `90556a1`); its verdict,
+  its refusal, "has no retained_via_local" (`:681–682`); its other field,
+  "unresolved_local_boundaries" (`:542`); and that field's refusal, "no
+  unresolved_local_boundaries" (`:625–626`); the reports' signal, "unresolved
+  local boundaries" (`internal/corpusreport/blocks.go:406` at `90556a1`); a
+  column, "unresolved_local_boundaries" (`:414`); a column, "Retained only via
+  local" (`:577`); a row, "Roots retained only via a local boundary" (`:602`);
+  a column, "Roots retaining via local" (`:637`); a summary line, "with a root
+  retaining via a local boundary" (`:654`); a column, "Retained only via local
+  (Σ)" (`:787`); the archive's columns, "unresolved_local_boundaries"
+  (`internal/corpusreport/tables.go:195` at `90556a1`); then,
+  "retained_only_via_local" (`:216`); then, "roots_retaining_via_local"
+  (`:234`); and, "retained_only_via_local" (`:265`); its verdict,
   "len(a.RetainingViaLocal()) > 0" (`internal/corpusreport/reconcile.go:1838`
   at `90556a1`).
 - `internal/corpusownership`: the reader's field, "retained_via_local"
   (`internal/corpusownership/document.go:104` at `90556a1`); its refusal,
-  "lacks root, reachable_packages or retained_via_local" (`:170–171`); the
-  admission record, "roots_retaining_via_local"
-  (`internal/corpusownership/admit.go:68` at `90556a1`); its refusal,
-  "ownership_complete is false; unresolved local boundaries" (`:155`); the
-  review's list, "unresolved local boundaries"
+  "lacks root, reachable_packages or retained_via_local" (`:170–171`); its
+  other field, "unresolved_local_boundaries" (`:97`); and that field's
+  refusal, "unresolved_local_boundaries or ownerless_external_packages"
+  (`:134–135`); the admission record, "roots_retaining_via_local"
+  (`internal/corpusownership/admit.go:68` at `90556a1`); on an incomplete one,
+  "the owner resolves it by configuration or excludes the target"
+  (`:151–153`); its refusal, "ownership_complete is false; unresolved local
+  boundaries" (`:155`); the review's list, "unresolved local boundaries"
   (`internal/corpusownership/review.go:20–21` at `90556a1`).
 - `internal/scopecheck`: the reader's field, "retained_via_local"
   (`internal/scopecheck/compare.go:38` at `90556a1`); its count, "counts the
@@ -3602,7 +3617,9 @@ on the path (*Alternative C*, below), about a different graph.
 - The last-crossing argument, which needs Lemma 3's first claim:
   `unresolvedBoundaries`, "the last edge of any path to it whose tail is in
   F0" (`internal/reach/owners.go:424–427` at `90556a1`); `Who`, "last edge
-  with its tail in F0" (`internal/reach/who.go:117–121` at `90556a1`).
+  with its tail in F0" (`internal/reach/who.go:117–121` at `90556a1`);
+  `OwnershipResult.Assert`, "with its tail in F0 either enters an external
+  package" (`internal/model/model.go:793–797` at `90556a1`).
 - `frontierExits`' comment: on `other`, "is empty on every real graph"
   (`internal/reach/owners.go:505–507` at `90556a1`).
   By reading, that is false without an overlay too: the function puts every
@@ -3631,28 +3648,38 @@ count".
 
 **How it was searched, and what the lists leave out.** At `90556a1`, the
 specification, the 15 ADRs, which are all Accepted, the manual and the Go files
-that are neither tests nor under `testdata` were searched, ignoring case and
-line breaks, with comment markers and backticks removed:
+that are neither tests nor under `testdata` were searched with the patterns
+below, ignoring case and line breaks, with comment markers, backticks and
+asterisks removed. Other places were found by reading around the hits and by
+the reviews of this record, so not every place listed matches a pattern.
 
 ```text
-A  via.{0,4}unresolved local | via a local boundary | via[-_]local |
+A  via.{0,4}unresolved local | via a local boundary | via.local |
    RetainedViaLocal | RetainingViaLocal | S_?X?\^local |
    unresolved_?local_?boundaries | unowned_?path_?boundaries |
    UnresolvedBoundaries | unresolved local | unresolved boundar |
-   local boundar | (through|across|behind) (an?|the)? ?(unresolved )?local
-B  no external (surface|package) | imports only stdlib |
-   (every|any) real graph | always has at least one edge |
-   last edge (of any path|with its tail|whose tail) |
+   local boundar | (through|across|behind) (an?|the)? ?(unresolved )?local |
+   local module | local path | local retention | resolve ownership |
+   resolved? (it )?by config | (that|which) make it incomplete |
+   name the boundary | names? the module to classify |
+   no direct root (owns|controls) | leaves? (F0|the first-party closure) |
+   (attribution|ownership) (is )?incomplete |
+   incomplete (attribution|ownership)
+B  no external (surface|package) | reaches no external | imports? only |
+   (standard library|stdlib) (imports|reaches) | (every|any) real graph |
+   always has at least one edge | last edge | last.crossing |
    (owns|owning) no module | moduleless
 ```
 
-The lists hold the places that give a `local` module as the cause, define a
-field by it, or read such a field from a document. They leave out other hits of
-the same names: code that passes the value on or counts it, headings, uses of
-`S_X^local` as a set and nothing more, §3.4's accounting, statements about a graph that does have a
-`local` module, and hits of B's patterns that say only that a package owns no
-module or a target has no external package. A place that depends on either
-assumption in other words can have been missed.
+The lists are meant to hold the places that give a `local` module as the
+cause, define or show a field by it, or read such a field from a document, and
+for B the places whose argument needs it. Some listed places are true of the
+graph they describe. Most hits were left out: code that passes a value on or
+counts it, uses of `S_X^local` as a set and nothing more, statements about
+`local` modules as such, statements about incompleteness that name no cause,
+and arguments about a last edge that do not need B, such as §3.4's, which takes
+the edge from `p ∈ L_A`. A place that depends on either assumption in other
+words can have been missed.
 
 Not searched for these lists: test files, `testdata`, `docs/ARCHITECTURE.md`,
 `docs/decisions/PENDING-DECISIONS.md` and the records under
@@ -3661,9 +3688,10 @@ cannot be done from here, programs outside this repository that read
 `retained_via_local`, `unresolved_local_boundaries` or
 `unowned_path_boundaries`.
 
-**Severity:** a wrong cause on `surface`, `impact` and `who`; advice that
-cannot be followed on `surface` and `who`; and, in the JSON of `surface` and
-`impact`, a package under `retained_via_local` that no `local` module retains.
+**Severity:** a wrong cause on `surface`, `impact` and `who`; advice on
+`surface` and `who` to classify a boundary, where there is none; and, in the
+JSON of `surface` and `impact`, a package under `retained_via_local` that no
+`local` module retains.
 In cases 1 and 2 the counts, `LOST` and `ownership_complete` are what §3.2,
 §3.4 and §4.8 define. In case 3 they follow the same definitions, but whether
 that package should be counted is open, by rule 8 and §4.3.1. It was reached
