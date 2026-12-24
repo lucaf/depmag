@@ -82,9 +82,9 @@ func (r *Runner) With(extra ...string) *Runner {
 
 // Error carries a failed Go command with enough context to act on.
 //
-// Root is the analysed directory. It is removed from the message: the Go
-// command reports absolute paths, and §9.4 forbids a machine-local path in
-// output - a rule the failure path has to obey too, not only the success path.
+// Root is the analysed directory. It is removed from the message, where the Go
+// command reports absolute paths. §9.4 permits an error message to show such a
+// path, "whole or rewritten", so removing it is DepMag's choice and not a rule.
 //
 // Args are the arguments as the caller gave them, without the Runner's
 // SumOverlay, and the overlay's path is removed from the message too: it is a

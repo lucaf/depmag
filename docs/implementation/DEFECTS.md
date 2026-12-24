@@ -3194,8 +3194,8 @@ A defect in source documentation, filed on the owner's brief of 2026-11-08
 run reproduces it, since the comment computes nothing. The comment on
 `gotool.Error`'s `Root` field reads "the Go command reports absolute paths,
 and §9.4 forbids a machine-local path in output - a rule the failure path
-has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`,
-from `fcbebad`).
+has to obey too, not only the success path" (`internal/gotool/gotool.go:85–87`
+at `4dc0844`, from `fcbebad`).
 
 The defect is the attribution. The comment gives §9.4 a blanket
 prohibition covering failure output, and §9.4's text states none.
@@ -3238,7 +3238,8 @@ owner's ruling of 2026-11-25 an error message may show any path (§9.4), so
 the comment's claim is false in substance as well as in attribution, and
 its repair may state that the failure path is permitted to show a path. The
 test comment "§9.4 applies to the failure path too."
-(`cmd/depmag/main_test.go:77`), above `TestDiagnosticsCarryNoMachineLocalPath`,
+(`cmd/depmag/main_test.go:77` at `4dc0844`), above
+`TestDiagnosticsCarryNoMachineLocalPath`,
 makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
