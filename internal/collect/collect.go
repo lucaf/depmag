@@ -592,7 +592,7 @@ func collect(opt Options, second bool) (*Result, error) {
 	//
 	// No sentinel: unlike those three, this condition is not reachable from
 	// any user input as far as the invariants above hold - it would mean that
-	// one of them, enforced here or in internal/ownership, had silently
+	// one of them, enforced in this package or internal/ownership, had
 	// stopped holding - so no caller has a reason to branch on it with
 	// errors.Is, only to see a diagnostic that says plainly what kind of
 	// failure this is.

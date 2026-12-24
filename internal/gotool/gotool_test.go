@@ -56,9 +56,9 @@ func TestWithOverridesEarlierEntries(t *testing.T) {
 	}
 }
 
-// DepMag removes the analysed root from a failed Go command's message by
-// choice: §9.4 permits an error message to show such a path. This checks that
-// the root is gone and that the path below it is kept, as ./cmd/x.
+// DepMag removes Root, the directory the Go command ran in, from a failed
+// command's message by choice: §9.4 permits an error message to show it. This
+// checks that Root is gone and that the path below it is kept, as ./cmd/x.
 func TestErrorsAreSanitized(t *testing.T) {
 	e := &Error{
 		Args:   []string{"list"},
