@@ -3243,6 +3243,340 @@ makes the same attribution and is false under §9.4 as amended (ADR-0011,
 *Required fixtures*); it joins this entry. Neither comment is repaired
 here.
 
+### D74 — A path that leaves first-party code through the standard library is reported as leaving through a `local` module
+
+Filed on the owner's direction of 2026-12-24, as a record only. An `-overlay`
+in `GOFLAGS` can make a standard-library package import an external module.
+DepMag then counts that module's packages correctly, but says that a `local`
+module leads to them, where the target reaches no `local` module, and advises
+resolving an ownership that no configuration can resolve.
+
+**Setup.** Measured at `90556a1` on go1.27.1, darwin/arm64, offline, with
+`GOENV=off`, `GOWORK=off`, `GOPROXY=off` and scratch caches. `$S` is a scratch
+directory outside the tree. `$S/testmodes` is a copy of
+`internal/collect/testdata/testmodes` with one package added, `lone`, which
+imports nothing and whose test file imports only `testing`. The installed
+toolchain was not modified. `$S/zq.go` and `$S/ov.json` are the two files that
+`testingImportsAaa` (`cmd/depmag/unwritten_test.go`) builds for ADR-0015's
+fixture:
+
+```text
+$S/zq.go     package testing
+
+             import _ "corp.example/aaa"
+
+$S/ov.json   {"Replace":{"$GOROOT/src/testing/zq.go":"$S/zq.go"}}
+```
+
+Each command ran in `$S/testmodes` with `GOFLAGS=-overlay=$S/ov.json`, and
+again with `GOFLAGS` empty as the control. Each also ran with `--json`, except
+case 1's `impact`.
+
+**Case 1: `testing` is the only route to `corp.example/aaa`.**
+
+| Command | With the overlay | Control |
+|---|---|---|
+| `depmag surface --tests=include ./lone` | exit 0; `external packages: 1`, `direct roots: 0`, `INCOMPLETE` | exit 0; `external packages: 0`, `complete` |
+| `depmag who --tests=include --module ./lone corp.example/aaa` | exit 0; no direct-root owner, `INCOMPLETE` | exit 2; `no module named corp.example/aaa is reachable from ./lone` |
+| `depmag impact --tests=include ./lone corp.example/aaa` | exit 2; reachable, not a direct root | exit 2; not among the external modules reached |
+
+`surface` prints nothing under the boundaries' heading, and then says that
+they are named above:
+
+```text
+Unresolved local boundaries
+
+Ownerless external packages
+  1  (every path to them leaves first-party code your target reaches
+      on its own, through a local module, so no direct root owns them)
+
+Resolve ownership in .depmag.json before relying on root-level rankings.
+...
+Direct roots
+  none. External surface is reachable, but no direct root owns any of it:
+  every path to it leaves first-party code your target reaches on its own,
+  through a local module. The boundaries are named above.
+```
+
+`who` prints:
+
+```text
+Direct-root owners
+  none: no direct root reaches this subject. Every path to it leaves
+  first-party code your target reaches on its own through a local module.
+...
+  Resolve ownership of the local modules on those paths to determine the removal condition.
+```
+
+The documents carry `"ownership_complete": false`,
+`"unresolved_local_boundaries": []` and `"ownerless_external_packages": 1`,
+and `who`'s also `"all_paths_root_owned": false` and
+`"unowned_path_boundaries": []`. They agree with §4.8's rule that
+`ownership_complete` is false iff some reachable external package is
+ownerless. `modules` holds `corp.example/aaa` as `external` and
+`example.com/tm` as `first-party`, and none as `local`. In
+`surface.packages`, `testing` imports `corp.example/aaa`.
+
+The advice cannot help. With `--config` naming a file that asserts `testing`
+first-party, the same `surface` run exits 0, reports that the rule `matched no
+module in this target`, and prints the same `INCOMPLETE` and the same advice.
+
+**Case 2: the target also imports `corp.example/aaa` directly.** The target is
+the fixture's own `./app`.
+
+| `depmag impact --tests=include ./app corp.example/aaa` | With the overlay | Control |
+|---|---|---|
+| exit | 0 | 0 |
+| `Packages lost` | 0 | 1 |
+| `Retained` | 1 | 0 |
+| the split | `via an unresolved local boundary    1` | `via unresolved local                0` |
+| `Root module still reachable` | yes | no |
+| `lost_packages` | `[]` | `["corp.example/aaa"]` |
+| `retained_via_local` | `["corp.example/aaa"]` | `[]` |
+
+- `impact` also prints "also reachable across an unresolved local boundary,
+  which no direct root controls".
+- `surface --tests=include ./app` exits 0 both ways and says `complete` both
+  ways. With the overlay its row for `corp.example/aaa` has `VIA-LOCAL` 1 and
+  `LOST` 0, and the cross-check is not run because "these roots have surface
+  that survives only across an unresolved local boundary". Without it the
+  table has one `SHARED` column and the row has `LOST` 1. In the document,
+  `retained_via_local` is as in the table above.
+- `who --tests=include --module ./app corp.example/aaa` exits 0 both ways.
+  With the overlay it says, correctly, "INCOMPLETE — at least one path to this
+  subject is controlled by no direct root", and then "Resolve ownership of the
+  local modules on those paths to determine the full condition." Its document
+  has `"all_paths_root_owned": false` and `"unowned_path_boundaries": []`;
+  the control has `true` and `[]`.
+- No module in the three documents is `local`.
+
+**Case 3: `testing` is itself a matched package.** This tests ADR-0003 rule 8,
+which cases 1 and 2 do not, since every package their targets match belongs to
+a module. `depmag surface testing ./lone`, under the default
+`--tests=exclude`, exits 0 with the overlay and reports one external package,
+no direct root, one ownerless external package and case 1's sentences. The
+control exits 0 with no external package and `complete`. `depmag who --module
+testing ./lone corp.example/aaa` exits 0 with case 1's sentences, and the
+control exits 2, not reachable. So a matched package that owns no module
+contributes external surface here, which rule 8 says it does not. No package
+of `lone` is on the path: it starts at `testing` and never enters `F0`.
+
+**Where the wording is right.** Two fixtures with a real `local` module, run
+in scratch copies with no overlay, `GOFLAGS` empty and `GOWORK` unset, each
+command exiting 0:
+
+- `ownerless`, in `$S/ownerless/app`: `depmag surface ./cmd/app` prints the
+  same sentences for two ownerless packages, names
+  `example.com/ol/tools  [go.work]` under the boundaries' heading, and lists
+  it as an unclassified `local` module. `depmag who --module ./cmd/app
+  corp.example/e` says "passes through an unresolved local boundary
+  (example.com/ol/tools)". The document has that module in
+  `unresolved_local_boundaries`.
+- `localboundary`, in `$S/localboundary/app`: `depmag impact ./cmd/app
+  corp.example/e` prints `via an unresolved local boundary    1` and lists
+  `example.com/lb/tools  [go.work]`. `who` names that module.
+
+`localboundary`'s `impact` document and case 2's both have
+`"ownership_complete": true`, `"unresolved_local_boundaries": []` and one
+package in `retained_via_local`. They differ on this point only in `modules`,
+where `localboundary`'s has a `local` module. `who`'s document tells them
+apart: `unowned_path_boundaries` names the module there and is empty here.
+
+**v0.2.0, measured here too.** A binary built from the tag `v0.2.0`
+(`3f0065e`) gave, on every command above except the `--config` run, which it
+was not given, the same exit codes and the same standard output and standard
+error as `90556a1`, the producer's identification apart. The defect is
+therefore released.
+
+**Relayed, kept apart.** An outside review that the owner relayed reported
+cases 1 and 2 on `main` at `90556a1` and on v0.2.0, on go1.27.1 darwin/arm64.
+Its commands were not seen here. What was relayed of its results agrees with
+the measurements above.
+
+**The code follows the specification.** Two assumptions meet here, and the
+overlay makes both false:
+
+- **A:** a path that no direct root owns leaves `F0` through a `local` module;
+- **B:** the standard library reaches no external code.
+
+`OwnerSets` puts every surviving package that no other root owns in
+`viaLocal`, which is §4.8's `S_X \ S_X^root`. `frontierExits` does tell exits
+that are not `local` modules apart, as `other`, but only `Who` reads it, and
+only to decide completeness; the name of the exit is not reported. ADR-0004
+already calls the sentence "false in its own terms" where no `local` module is
+on the path (*Alternative C*, below), about a different graph.
+
+**Every place found that states or depends on A.** Lines are at `90556a1`.
+
+- The specification, up to §4.8: §2.4, "Traversal stops at the first edge
+  leaving it" (`spec/depmag_spec.md:372–374` at `90556a1`), which names two
+  exits; §3.4, "along a path through an unresolved `local`" (`:662–665`);
+  §4.8's example, "every path to them leaves the first-party closure through
+  a" (`:1355–1356`); its advice, "Resolve ownership in .depmag.json"
+  (`:1358`); the definition of ownerless, "leaves `F0` through an unresolved
+  `local` module" (`:1397–1399`); the case for the split, "a package can
+  survive through" (`:1418–1420`); `S_X^local`, "retained only via an"
+  (`:1426–1427`); the note on `R_Y`, "so a package retained only"
+  (`:1433–1435`); the display rules, "with the local portion reported
+  separately" (`:1443–1445`); `who`'s example, "passes through an unresolved"
+  (`:1455–1460`); the last paragraph, "the unresolved boundary is exactly what
+  the user needs" (`:1480–1482`).
+- The specification, after §4.8: §6.2, "retained-via-local surface"
+  (`spec/depmag_spec.md:1618–1619` at `90556a1`); §6.3's example, "via
+  unresolved local 0" (`:1658`); its rule, "It may not do so when the local
+  portion is non-zero" (`:1673–1676`); its incomplete example, "are reachable
+  only through" (`:1687–1694`); §7.2, "so are the retained-via-local"
+  (`:1958–1961`); §8, "only boundaries on ownerless paths" (`:2133`); §8.1,
+  "RetainedViaLocal" (`:2307`); §8.2, "local boundaries on unowned paths"
+  (`:2349`); §8.4, "the boundaries on paths to the projected ownerless
+  packages" (`:2472–2473`); §14.1, "retained via an unresolved local"
+  (`:3278`), which it calls an artefact of incomplete ownership.
+- ADR-0004: its context, "broken through an unresolved `local` boundary"
+  (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:29` at `90556a1`);
+  the text A4 replaces, "when an unresolved `local` module sits on"
+  (`:689–690`); the text A4 proposes, "along a path through an unresolved
+  `local`" (`:701–704`); the text A5 replaces, "retained only via an"
+  (`:718–719`); the text A5 proposes, "retained only via an" (`:728–729`); and
+  again, "so a package retained only" (`:735–737`).
+- ADR-0005: on an empty relation, "trace of an unresolved `local` boundary"
+  (`docs/decisions/ADR-0005-corpus-sample-unit.md:374–377` at `90556a1`);
+  quoting §4.8, "every path to it leaves `F0` through an unresolved `local`
+  module" (`:509–511`).
+- ADR-0007: quoting §4.8, "leaves `F0` through an unresolved `local` module"
+  (`docs/decisions/ADR-0007-who-packages.md:254–255` at `90556a1`); step 3 of
+  its derivation, "through an unresolved `local` module" (`:663–665`).
+- ADR-0008: D1, "route leaves `F0` through a `local` module, or starts at a
+  matched package" (`docs/decisions/ADR-0008-who-all-paths.md:355–357` at
+  `90556a1`).
+  Case 3 is its second kind of route. Case 1 is neither.
+- The manual: on incomplete attribution, "External code reached only through
+  it has no direct" (`docs/USER-MANUAL.md:337–342` at `90556a1`), the only
+  cause it gives; the boundaries' row, "modules those paths pass through"
+  (`:347`); the advice's row, "classify the boundaries" (`:349`); on the
+  split, "When a root keeps packages only across a `local` module" (`:354`);
+  the `VIA-LOCAL` row, "only across an unresolved `local` module" (`:360`);
+  `impact`'s split, "via unresolved local" (`:481`); `who`'s `Ownership` row,
+  "module a path passes through" (`:560`); the incomplete condition, "names
+  the module to classify" (`:571–573`).
+- `surface`'s screen: `attribution`, "through a local module, so no direct
+  root owns them" (`internal/report/surface.go:184–186` at `90556a1`); its
+  advice, "Resolve ownership in .depmag.json" (`:187`); its comment, "names
+  the unresolved local" (`:149–150`); `identityStatement`, "survives only
+  across an unresolved local boundary" (`:296`); `table`, "reachable only
+  across an unresolved local" (`:494–495`); its comment, "wording is then
+  never used anywhere on the screen" (`:392–395`); `emptyTable`, "The
+  boundaries are named above" (`:588–589`); its comment, "leaves the
+  first-party closure through an" (`:564–565`).
+- `impact`'s screen: `Impact`, "via an unresolved local boundary"
+  (`internal/report/impact.go:134` at `90556a1`); and, "via unresolved local"
+  (`:137`); `anyRetainedViaLocal`'s comment, "only across an unresolved local
+  boundary" (`:178`); `retainedModules`, "also reachable across an unresolved
+  local boundary" (`:343`); its comment, "retained only across an unresolved
+  local" (`:291–292`).
+- `who`'s screen: with no owner, "your target reaches on its own through a
+  local module" (`internal/report/who.go:74` at `90556a1`);
+  `removalCondition`, "the local modules on those paths" (`:146`); printed at,
+  "to determine the removal condition" (`:154`); and at, "to determine the
+  full condition" (`:157`).
+- The documents' fields: `impact` and `surface`, "retained_via_local"
+  (`internal/report/document.go:203` at `90556a1`); `who`,
+  "unowned_path_boundaries" (`:304`).
+- The analysis: `OwnerSets`, "viaLocal = append(viaLocal, p)"
+  (`internal/reach/owners.go:271–272` at `90556a1`); its comment on
+  Alternative B, "to it leaves F0 through an unresolved" (`:103–104`), true of
+  that graph; `unresolvedBoundaries`' comment, "has a non-external head"
+  (`:424–430`), whose "Sound and complete" holds of the `local` heads alone;
+  and, "its module is listed here" (`:438–444`); `Impact`'s invariant message,
+  "retains only via a local boundary" (`internal/reach/impact.go:273` at
+  `90556a1`); `Who`'s comment, "modules such a path leaves F0 through"
+  (`internal/reach/who.go:105` at `90556a1`).
+- The model: `RetainedViaLocal`, "retained only via an"
+  (`internal/model/model.go:124–125` at `90556a1`); `Attribution`, "rather
+  than through an unresolved `local` boundary" (`:144–145`);
+  `OwnerlessPackages`, "every path to them leaves F0 through an unresolved
+  `local`" (`:230–231`); `RootOwnersAfter`, "X can survive through an
+  unresolved `local` boundary" (`:328–329`); `TargetIdentity`, "along a path
+  through an unresolved `local` module" (`:584–586`); `UnresolvedBoundaries`,
+  "local boundaries on unowned paths" (`:765–767`).
+- The reported view: `UnresolvedLocalBoundaries`, "modules on paths to those
+  packages" (`internal/collect/reported.go:103–104` at `90556a1`); on the
+  root's survival, "X can survive across a local boundary" (`:382–383`); an
+  invariant message, "retained only via a local boundary" (`:421`).
+- The corpus tools, which read `retained_via_local`: `Retention`'s comment,
+  "So X is retained only via a local boundary exactly when"
+  (`internal/corpusreport/retention.go:28–33` at `90556a1`); its `LocalOnly`,
+  "retained only via an unresolved local boundary" (`:47–48`); a table row,
+  "Roots retained only via a local boundary"
+  (`internal/corpusreport/blocks.go:602` at `90556a1`); a summary line, "with
+  a root retaining via a local boundary" (`:654`); a refusal,
+  "ownership_complete is false; unresolved local boundaries"
+  (`internal/corpusownership/admit.go:155` at `90556a1`).
+
+**Every place found that states or depends on B.** Lines are at `90556a1`.
+
+- The specification: §4.3.1, "contributes no external surface"
+  (`spec/depmag_spec.md:909–911` at `90556a1`), false in case 3.
+- ADR-0003: rule 8, "contributes no external surface"
+  (`docs/decisions/ADR-0003-matched-packages.md:858–860` at `90556a1`), false
+  in case 3.
+- ADR-0004: Lemma 3, "and reaches no external package"
+  (`docs/decisions/ADR-0004-frontier-stopping-traversal.md:230–231` at
+  `90556a1`), false in case 3; and with it the lemma's first claim, "always
+  has at least one edge whose tail is in `F0`" (`:225`).
+  What follows for the propositions that apply the lemma was not analysed.
+- `unresolvedBoundaries`' comment: first, "stdlib imports only stdlib and
+  reaches no external package" (`internal/reach/owners.go:442–443` at
+  `90556a1`), false in cases 1 and 3; then, "That is why the argument holds on
+  every real graph" (`:459–462`), whose reason is false in case 3.
+- `frontierExits`' comment: on `other`, "is empty on every real graph"
+  (`internal/reach/owners.go:505–507` at `90556a1`), false in cases 1, 2 and
+  3.
+- `ownsNoModule`'s comment: repeating rule 8, "contributes no external
+  surface" (`internal/collect/target.go:981–983` at `90556a1`), false in case
+  3.
+- The manual states B nowhere that was found.
+
+The authority against A's sentence is ADR-0004's *Alternative C*: "The report
+would be false in its own terms"
+(`docs/decisions/ADR-0004-frontier-stopping-traversal.md:422–427` at
+`90556a1`).
+
+Beyond those sources, and not exhaustively: comments in
+`internal/reach/owners_test.go`, `internal/reach/who_test.go` and
+`internal/collect/target_test.go` state B, and tests in `internal/report` pin
+the sentences; D9 in this file rests on "stdlib imports only stdlib"; the
+README says "Retention through an unresolved `local` boundary would not
+count".
+
+**How it was searched.** All of the specification, the 15 ADRs, which are all
+Accepted, the manual and the Go files outside `testdata` were searched by
+pattern across line breaks, and the hits were read. A place that depends on
+either assumption in other words can have been missed. Not searched, because
+they cannot be from here: programs outside this repository that read
+`retained_via_local`, `unresolved_local_boundaries` or
+`unowned_path_boundaries`.
+
+**Severity:** a wrong cause and advice that cannot be followed, on `surface`,
+`impact` and `who`, and in the JSON a package under `retained_via_local` that
+no `local` module retains. The counts, `LOST`, `ownership_complete` and the
+exit codes are right in the cases measured. It needs an overlay that changes
+the standard library; no other way to reach it was looked for.
+
+**What a fix needs.** The specification itself states both assumptions, so a
+fix is semantic: a Proposed ADR, reviewed, and accepted by the owner before
+normative behaviour changes ("draft or revise a Proposed ADR",
+`GOVERNANCE.md:76–84` at `90556a1`). Two things are undecided, and nothing here
+decides them:
+
+- what DepMag should print for a path that no direct root owns and that leaves
+  through something other than a `local` module, or never enters `F0`;
+- how the JSON should represent retention outside direct roots, including
+  compatibility for the existing consumers of `retained_via_local`. In this
+  repository they are `internal/corpusreport`, `internal/corpusownership` and
+  `internal/scopecheck`.
+
+Not fixed here: no specification text, ADR, code or fixture was changed for it.
+
 ## Fixed
 
 ### D73 — A screen or a warning that cannot be written is lost, and the run exits 0
