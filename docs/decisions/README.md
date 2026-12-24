@@ -30,5 +30,6 @@ pending.
 | [ADR-0013](ADR-0013-outside-target-naming.md) | How a `...` pattern outside the analysis root is named, and when a run stops instead | Accepted |
 | [ADR-0014](ADR-0014-unapplied-goflags-warning.md) | A warning for inherited `GOFLAGS` entries DepMag drops or overrides | Accepted |
 | [ADR-0015](ADR-0015-output-that-cannot-be-written.md) | What a run does when its result or its warning cannot be written | Accepted |
+| [ADR-0016](ADR-0016-paths-no-direct-root-controls.md) | Owner sets, and where a path that no direct root controls comes from | Proposed |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
