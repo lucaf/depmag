@@ -30,10 +30,10 @@ ownership admission condition is retained. O11 and O12 were resolved with
 the owner's acceptance of ADR-0005 and the corresponding updates to §§11
 and 14.2–14.6. O11's package coverage checks are complete for all seventeen
 application repositories with conforming aggregates, as the collection
-record states; ownership checks and DepMag target and aggregate analysis
-remain collection tasks. O13, `target`'s identity order, is **Resolved** in §§9.4
-and 11 by the owner's ruling of 2026-10-15. Neither it nor O14 is among the
-five open items.
+record states; the ownership checks and DepMag target and aggregate analysis
+have since been run and are reported (*O11, 2026-12-24*, at the end). O13,
+`target`'s identity order, is **Resolved** in §§9.4 and 11 by the owner's
+ruling of 2026-10-15. Neither it nor O14 is among the five open items.
 
 **Not tracked here.** Defects found in the specification after a resolution
 was written are filed in `docs/implementation/DEFECTS.md`, not reopened as
@@ -2184,7 +2184,8 @@ Etcd therefore required an aggregate command whose load and whose coverage
 against the in-scope set were both checked, rather than an aggregate taken
 as whatever a spelling matches. Ruling 4 below chose its form. The owner's
 2026-10-16 package-inventory run passed those checks for the three-pattern
-command; no DepMag aggregate analysis is recorded.
+command. Its DepMag aggregate has since been analysed (*O11, 2026-12-24*,
+at the end).
 
 **Cert-manager was a normative question, not a spelling one.** Its three
 targets lie in three separate modules, with no workspace in effect — "none,
@@ -2272,8 +2273,8 @@ surface, the numerator of §14.5's ratio. Ruling 1 below chooses the second.
    given to any command" (`docs/implementation/DEFECTS.md:#`). This entry
    records that dependency and repairs none of D17. D17's `surface` half was
    repaired later, at `0d7d724`. The three-pattern package inventory
-   passed the owner's 2026-10-16 coverage check; no DepMag aggregate
-   analysis is recorded.
+   passed the owner's 2026-10-16 coverage check. Its DepMag aggregate has
+   since been analysed (*O11, 2026-12-24*, at the end).
 5. **Cert-manager.** Under its registered no-workspace contexts — "none,
    measured in each of" its three target directories, as the paragraph
    above cites — no conforming repository aggregate is established. The
@@ -2292,9 +2293,12 @@ single-target application repositories. The collection record states
 passed package coverage" (`docs/implementation/CORPUS-COLLECTION.md:#`).
 It records both runs' script and archive hashes. D17 no longer blocks
 etcd's multi-pattern `surface` CLI path, repaired at `0d7d724`.
-Cert-manager keeps its explicit §14.5 exception. Ownership checks and
-DepMag target and aggregate analysis remain; these inventory checks admit
-no observation and report no corpus graph result.
+Cert-manager keeps its explicit §14.5 exception. These inventory checks
+admit no observation and report no corpus graph result. The ownership
+checks and DepMag target and aggregate analysis that remained after them
+have since been run, and `docs/implementation/CORPUS-RESULTS.md` reports
+them; *O11, 2026-12-24*, at the end, says what it reports and which
+continuation questions remain.
 
 
 ### O12 — Where ADR-0005's target-scoping comparison is verified — Resolved (§§11 and 14.6)
@@ -2553,3 +2557,62 @@ measured at `dfd94df`, deleting the rider fails those two subtests of
 `TestWhoDefaultOutputMatchesTheBaseline` and
 `TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput`. The measurement at
 `b997118` in O7, that deleting it leaves the suite green, no longer holds.
+
+## O11, 2026-12-24
+
+Placed here, not in O11, so that no line an Accepted ADR cites by number
+moves.
+
+*Corrected, 2026-12-24 (records only).* Until this date the header, and O11 in
+three places, said that ownership checks and DepMag target and aggregate
+analysis were still to be done, or that no aggregate analysis was recorded.
+The run is recorded as the owner's of 2026-10-16
+("Ownership collection — owner run, 2026-10-16",
+`docs/implementation/CORPUS-COLLECTION.md:#`). This section runs no analysis
+and reads only what `docs/implementation/CORPUS-RESULTS.md` reports.
+
+**What is reported.** Of the application repositories, "18 repositories and 46
+targets admitted" is the count of both the admitted and the preflight-passing,
+and the paired aggregate is available for all seventeen that register one,
+etcd among them ("Repositories whose paired aggregate is available in the store",
+`docs/implementation/CORPUS-RESULTS.md:#`). Its section *§14.6 continuation
+criteria* measures two of the seven criteria:
+
+- *a direct root is also reachable transitively*: reported as common, by
+  §14.2's band on the median, under the combined reading and in each of the
+  configured and unconfigured groups. That the band satisfies the criterion's
+  "common" is "the reading §14.2's band labels suggest, not a ruling" there;
+- *target scoping changes attribution*: 14 of 17 scored repositories changed,
+  cert-manager excluded under its §14.5 exception. Taken apart, 8 of 8
+  configured and 6 of 9 unconfigured changed. No threshold is applied, so
+  whether that is common is not evaluated.
+
+**The continuation questions that remain.**
+
+1. Five criteria are not evaluated. Each lacks what the report's criteria
+   table names:
+   - *package ranking differs materially from module ranking*: no ranking
+     comparison was computed, and "materially" has no operational definition;
+   - *edge-removal impact differs from subtree size*: no subtree size was
+     measured, and the surface documents carry no subtree figure;
+   - *absolute package surface is surprising*: "surprising" has no operational
+     definition, and there is no decision-value measurement;
+   - *shared ownership changes removal conclusions*: no removal-conclusion
+     comparison was computed;
+   - *reverse ownership accelerates dependency tracing*: no timing or task
+     measurement exists.
+2. Whether 14 of 17 makes *target scoping changes attribution* common. The
+   report lists the general question as open ("What share makes a §14.6
+   criterion common", `docs/implementation/CORPUS-RESULTS.md:#`).
+3. §14.6's reconsideration conditions A and B, and "target scoping rarely
+   changes conclusions", are not evaluated: they need the same missing
+   measurements and a definition of "conclusions".
+
+**The continuation decision itself is not among them.** The report makes none
+("Nothing here makes the continuation decision",
+`docs/implementation/CORPUS-RESULTS.md:#`). The owner made it on the
+co-ownership band finding, recorded on 2026-10-23: development of the core
+analyzer continues ("The owner has directed that development of DepMag's core",
+`docs/implementation/CORPUS-CONCLUSION.md:#`). The owner confirmed on
+2026-12-24 that the decision was made then. It settles none of the three
+questions above.
