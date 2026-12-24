@@ -3079,8 +3079,10 @@ found the same attribution in a third comment, outside this entry as filed:
 the one above `TestErrorsAreSanitized` opened "§9.4 applies to failures"
 (`internal/gotool/gotool_test.go:59` at `4dc0844`). It was corrected in
 `080f24a` (`080f24a26ebc7a352ed1d4657447e91b4bc67e1a`), which changes comments
-only: it now says that removing the analysed root is DepMag's choice and that
-§9.4 permits an error message to show such a path. No test pins its wording.
+only, and its wording was made exact in `564a441`
+(`564a441d0f3a69d51cce851aec3a1c1fff8e838a`): it now says that removing `Root`, the
+directory the Go command ran in, is DepMag's choice and that §9.4 permits an
+error message to show it. No test pins its wording.
 
 A defect in source documentation, filed on the owner's brief of 2026-11-08
 (relayed), from the source and the specification read by this session. No

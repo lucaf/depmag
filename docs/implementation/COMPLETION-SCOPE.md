@@ -249,7 +249,8 @@ classification or baseline above.
   that was so on 2026-11-06. The owner's reading of 2026-10-07, described
   there, settled neither of O8's questions; ADR-0011 has since answered them.
 
-The rows and the passage above that make an entry wait or depend on O8, for
-D26, D27, D34, D43 and D49, are not brought up to date here, and this note
-does not say what O8's resolution means for them. Nor does it cover any other
-entry of the table: `DEFECTS.md` holds each one's present placement.
+The rows above that make D26, D27 and D43 wait or depend on O8, and the
+passage that sets D34 and D49 beside them, are not brought up to date here,
+and this note does not say what O8's resolution means for those entries. Nor
+does it cover any other entry of the table, some of which have also moved to
+*Fixed*: `DEFECTS.md` holds each one's present placement.

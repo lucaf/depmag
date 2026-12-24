@@ -2625,9 +2625,9 @@ questions above.
 
 ## O2 and D17, 2026-12-24
 
-Placed here, not in O2, so that no line cited by number moves. The header and
-O11 point to *O11, 2026-12-24*, "at the end": it is the section before this
-one.
+Placed here, not in O2, so that no line cited by number moves. The header, O9
+and O11 point to *O11, 2026-12-24*, "at the end": it is the section before
+this one.
 
 *Corrected, 2026-12-24 (records only).* Two passages of O2 speak of D17 as
 not repaired, in part or in whole. D17 is now under *Fixed* in
