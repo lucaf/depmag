@@ -255,20 +255,20 @@ classification or baseline above.
   configuration outside the analysis root is named by the digest of its bytes
   once they are read, and before that by the file name typed. Its row says
   that the locator hashes the path.
-- **D37.** Moved to *Fixed* on the owner's decision of 2026-11-30, by the
-  owner's specification commits `47610fe` and `0393107`. Its row says that one
-  row and two observations remain; the entry records them as disposed of.
+- **D37.** Fixed by the owner's specification commits `47610fe` and `0393107`,
+  and moved to *Fixed* on the owner's decision of 2026-11-30. Its row says that
+  one row and two observations remain; the entry records them as disposed of.
 - **D44.** Under *Fixed*, fixed narrowly on the owner's rulings of 2026-12-20:
   an `-overlay` that replaces or deletes the `-modfile` in effect is refused,
   and so is one with an entry at or below the analysis root's `vendor`
   directory. The entry records a part as remaining, "documented, not
   repaired": the digest covers the overlay's JSON alone, as §2.2.2 now says.
-- **D55.** Moved to *Fixed* on the owner's decision of 2026-11-30, by the
-  owner's specification commit `84af988`: §2.2.2 assigns the warning to
-  whoever holds two results. Its row says that the warning waits on §15; the
-  entry says that it no longer does.
-- **D61.** Moved to *Fixed* on the owner's decision of 2026-11-30, by
-  `e976653` and `783a4c5`. The refusal is kept, by the owner's ruling of
+- **D55.** Fixed by the owner's specification commit `84af988`, by which
+  §2.2.2 assigns the warning to whoever holds two results, and moved to
+  *Fixed* on the owner's decision of 2026-11-30. Its row says that the warning
+  waits on §15; the entry says that it no longer does.
+- **D61.** Fixed by `e976653` and `783a4c5`, and moved to *Fixed* on the
+  owner's decision of 2026-11-30. The refusal is kept, by the owner's ruling of
   2026-11-24, and its message no longer calls the layout an internal
   invariant. Its row says that it is deferred; that deferral was superseded.
 - **D26.** Its row says that the leak half waits on O8. Under *Fixed*: the

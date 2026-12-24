@@ -478,13 +478,13 @@ func (r ImpactResult) FullyRemovedModules() []ModuleID {
 // deriving S_X from R_X, so the branch is already an input-contract check on
 // any in-module caller that supplies a hand-built Attribution; "the present
 // pipeline" above scopes out only collect.go, today's single production
-// caller. AssertCountIdentity's comment below and the comment on collect.go's
-// call to reach.Impact - "any future producer of one is held to them, not
-// only this call site" - are where this repository states that
-// such a producer is held to these assertions - "any future producer of an
-// ImpactResult is held to it, not only the one in internal/reach" is written
-// on that method, not on this one - and MILESTONE-0007's "The assertions are
-// exported methods" note makes the point for both.
+// caller. AssertCountIdentity's comment below states that such a producer is
+// held to that assertion - "any future producer of an ImpactResult is held to
+// it, not only the one in internal/reach" is written on that method, not on
+// this one - and MILESTONE-0007's "The assertions are exported methods" note
+// makes the point for both. Nothing calls them on a producer's behalf:
+// reach.Impact, and collect's reportingView for the reported rows, each call
+// Assert on every row they build.
 //
 // The remaining two are weaker still: R_X ⊆ L_X ∪ S_X because S_X = R_X ∩ after
 // and every member of R_X is in `before`, and disjointness because a package is
