@@ -216,3 +216,40 @@ decision 4, describe both entries' recorded state at
 that carries that correction and its records in `DEFECTS.md` is
 `1fda48626247b0ee5e83b94a3192671db4db2cb9`. Both entries stay under *Open* in
 `DEFECTS.md`, with their move to *Fixed* deferred as those entries record.
+
+## Status note, 2026-12-24
+
+Records only. The text above stays as recorded on 2026-11-06, with its
+status note of that date. This note says what `DEFECTS.md` and
+`docs/decisions/PENDING-DECISIONS.md` record on 2026-12-24 about the entries
+it names and about O8. It rules on nothing and changes no decision,
+classification or baseline above.
+
+- **D17 and D18.** Both are under *Fixed* in `DEFECTS.md`, moved on the
+  owner's decision of 2026-12-24. Their rows, which say each stays under
+  *Open*, and the item "D17 and D18's move" under *Follow-ups outside this
+  milestone* describe the state before that move; it is no longer deferred.
+- **D51.** Fixed by `704e630aea81fadd91517fff74642d82d850e62e` and moved to
+  *Fixed* on the same decision. Its row, "Unfinished", and that row's basis
+  describe the defect before the repair.
+- **D63 and D64.** Both were corrected in
+  `6796392d41b45469fdc2ec04e17038e80cd85586`, as the note above records, and
+  moved to *Fixed* on the same decision. Their rows, the "not repaired" of
+  decision 4, and that note's last sentence, which says both stay under
+  *Open*, describe the state before.
+- **D1.** Under *Fixed* in `DEFECTS.md`, by an earlier move, which its entry
+  records. Its row says "Partly done" and that §9.4 leaves a pattern outside
+  the analysis root unsettled. §9.4 now states how such a pattern is
+  recorded, by ADR-0011 as ADR-0012 and ADR-0013 amend it.
+- ***Coverage limits*** says that the table above lists open defects. The six
+  entries D1, D17, D18, D51, D63 and D64 are no longer among them.
+- **O8.** Resolved by ADR-0011, as `PENDING-DECISIONS.md` records. Decision
+  5, the bullet listing O5 to O9 under *Pending questions and ADR-0008 S8*,
+  and the opening of *O8 and the path-policy entries* say that it is open;
+  that was so on 2026-11-06. The owner's reading of 2026-10-07, described
+  there, settled neither of O8's questions; ADR-0011 has since answered them.
+
+The rows and the passage above that make an entry wait or depend on O8, for
+D26, D27, D34, D43 and D49, are not brought up to date here, and this note
+does not say what O8's resolution means for them. Nor does it cover any other
+entry of the table: `DEFECTS.md` holds each one's present placement.

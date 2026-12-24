@@ -3074,10 +3074,13 @@ and both say that §9.4 permits one. `2ca518b`
 to the runs in that test. In Go files the two commits change comments only, so
 the sanitizer and every assertion are as they were, and no test pins the
 wording. What the text below says of the entry being open and of the comments
-being unrepaired describes them before `c2e7c87`. Not repaired, and outside
-this entry as filed: the comment above `TestErrorsAreSanitized` opens "§9.4
-applies to failures" (`internal/gotool/gotool_test.go:59` at `4dc0844`), the
-same attribution. The reviews of `d3cad30` found it.
+being unrepaired describes them before `c2e7c87`. The reviews of `d3cad30`
+found the same attribution in a third comment, outside this entry as filed:
+the one above `TestErrorsAreSanitized` opened "§9.4 applies to failures"
+(`internal/gotool/gotool_test.go:59` at `4dc0844`). It was corrected in
+`080f24a` (`080f24a26ebc7a352ed1d4657447e91b4bc67e1a`), which changes comments
+only: it now says that removing the analysed root is DepMag's choice and that
+§9.4 permits an error message to show such a path. No test pins its wording.
 
 A defect in source documentation, filed on the owner's brief of 2026-11-08
 (relayed), from the source and the specification read by this session. No

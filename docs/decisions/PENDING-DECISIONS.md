@@ -2622,3 +2622,35 @@ analyzer continues ("The owner has directed that development of DepMag's core",
 2026-12-24, relayed from the session of this correction, that the decision was
 made then. It settles none of the three
 questions above.
+
+## O2 and D17, 2026-12-24
+
+Placed here, not in O2, so that no line cited by number moves. The header and
+O11 point to *O11, 2026-12-24*, "at the end": it is the section before this
+one.
+
+*Corrected, 2026-12-24 (records only).* Two passages of O2 speak of D17 as
+not repaired, in part or in whole. D17 is now under *Fixed* in
+`docs/implementation/DEFECTS.md`, moved there on the owner's decision of
+2026-12-24.
+
+1. *Why it changed*, on the pilot's five, says that D17's `impact` and `who`
+   half stands as filed. It no longer does: that half was implemented in
+   `289c7ff` and accepted at `dd684ce` ("implemented `impact` and `who`;
+   accepted at `dd684ce`", `docs/implementation/DEFECTS.md:#`). What that
+   paragraph says of D16 and D17 when it was written is unchanged.
+2. The gates on collecting the twenty include, as the pilot record's own
+   inference, that §14.5 was blocked on D17 for every multi-target
+   repository. That is history and stays as reported. D17 no longer blocks
+   it: `surface`, which gives the repository aggregate, takes several target
+   patterns since `0d7d724`. The corpus analysis has been run and is
+   reported, the aggregates included, as *O11, 2026-12-24* says;
+   cert-manager has no conforming aggregate, under its §14.5 exception, for a
+   reason D17 does not settle (O11). The pilot's own §14.5 statistic stays
+   uncomputed.
+
+No other statement in this file was found to call D17 open or unfixed: O11
+and O13 name its `surface` half as repaired at `0d7d724`, and O11 says that
+`impact` and `who` take several patterns too. D18, D51, D63, D64, D65 and D66
+are named nowhere else in this file. The search was by those names, at
+`f758988`. This section answers no other point of O2.
