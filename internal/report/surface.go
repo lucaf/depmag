@@ -36,8 +36,8 @@ import (
 //   - §5.2 - `golang.org/x/*` grouped under the external-module and
 //     direct-root counts, see below.
 //
-// The error is §5.2's balance assertion (splitModules) and nothing else;
-// every other figure was asserted inside Collect.
+// The error is §5.2's balance assertion (splitModules) or the write's (§6.1,
+// writeResult); every other figure was asserted inside Collect.
 func Surface(out io.Writer, p Producer, r *collect.Result) error {
 	rep := r.Reported()
 	// Computed before anything is written, so a split that does not balance

@@ -160,6 +160,8 @@ result still exits 0 (§6.1).
 not a result, even where it parses as JSON: a document that lost only its last
 byte, the newline, still parses (§6.1, §8.4). Read the exit code before the
 output, and when you save a report to a file, keep the file only on exit 0.
+DepMag sees the errors of its writes: a failure the system reports only after
+the last one, as some network file systems do, is not detected.
 
 - When standard output is a pipe whose reader has gone, as in
   `depmag ... | head`, the run can be ended by SIGPIPE instead, and then it has

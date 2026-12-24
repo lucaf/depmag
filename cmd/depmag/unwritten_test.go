@@ -224,6 +224,8 @@ func eachFurtherScreen(t *testing.T, f func(t *testing.T, args []string, full st
 			t.Chdir(screenDir(t, c.fixture))
 			goflags := "-test"
 			if c.goflags != nil {
+				// It can run the Go command, so the control comes first too.
+				setGoEnv(t, "", "off", "", "")
 				goflags = c.goflags(t) + " -test"
 			}
 			setGoEnv(t, goflags, "off", "", goflags)
