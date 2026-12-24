@@ -2238,7 +2238,8 @@ reading, a signal stop, comparison of whole-load and per-pattern text, a
 GOROOT rewriting) are not carried, on the owner's brief of 2026-11-08
 (relayed), and its records' conclusions about its own commits are
 superseded by this entry. The entry stays under *Open* for the reason given
-for D51.
+for D51. (D51 was moved to *Fixed* on 2026-12-24. This entry was not, because
+its §9.2 question stays open.)
 
 **Corrected in `d651ffa62a2b0171b0a95c4498da82b755650793`, on the same
 candidate, 2026-11-08; not accepted on `main`.** The code review of
@@ -3068,10 +3069,15 @@ Not fixed here: no specification text, ADR, code or fixture was changed for it.
 *Moved here from *Open* on the owner's decision of 2026-12-24.* Fixed by
 `c2e7c87` (`c2e7c87eceb7ef34bdde98c5af611f9f0b7bb9e0`), which corrected both
 comments: neither now attributes to §9.4 a ban on paths in an error message,
-and both say that §9.4 permits one. It changes comments only, so the
-sanitizer and every assertion are as they were, and no test pins the wording.
-What the text below says of the entry being open and of the comments being
-unrepaired describes them before that commit.
+and both say that §9.4 permits one. `2ca518b`
+(`2ca518bd07a51ff210a494a584d6771ae1e16065`) then limited the test's comment
+to the runs in that test. In Go files the two commits change comments only, so
+the sanitizer and every assertion are as they were, and no test pins the
+wording. What the text below says of the entry being open and of the comments
+being unrepaired describes them before `c2e7c87`. Not repaired, and outside
+this entry as filed: the comment above `TestErrorsAreSanitized` opens "§9.4
+applies to failures" (`internal/gotool/gotool_test.go:59` at `4dc0844`), the
+same attribution. The reviews of `d3cad30` found it.
 
 A defect in source documentation, filed on the owner's brief of 2026-11-08
 (relayed), from the source and the specification read by this session. No

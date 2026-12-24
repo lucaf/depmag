@@ -2145,6 +2145,11 @@ measured, because §2.2's identity list does not name the host: two analyses on
 different hosts record the same `GOOS` and the same effective context, so the
 specification calls them comparable whether or not they are.
 
+*Corrected, 2026-12-24 (records only).* The paragraph above speaks of the
+corpus's measurement as still to come. The corpus has since been measured
+(*O11, 2026-12-24*, at the end). This entry has not been ruled, and whether
+that measurement forces it is the owner's question, not answered here.
+
 ### O11 — §14.5's repository aggregate for the multi-pattern repositories, and cert-manager's — Resolved (§§14.5–14.6)
 
 §14.5 requires "For multi-target repositories, record target-level and
@@ -2587,7 +2592,7 @@ criteria* measures two of the seven criteria:
   configured and 6 of 9 unconfigured changed. No threshold is applied, so
   whether that is common is not evaluated.
 
-**The continuation questions that remain.**
+**The continuation questions that remain,** among those the report addresses.
 
 1. Five criteria are not evaluated. Each lacks what the report's criteria
    table names:
@@ -2614,5 +2619,6 @@ criteria* measures two of the seven criteria:
 co-ownership band finding, recorded on 2026-10-23: development of the core
 analyzer continues ("The owner has directed that development of DepMag's core",
 `docs/implementation/CORPUS-CONCLUSION.md:#`). The owner confirmed on
-2026-12-24 that the decision was made then. It settles none of the three
+2026-12-24, relayed from the session of this correction, that the decision was
+made then. It settles none of the three
 questions above.
