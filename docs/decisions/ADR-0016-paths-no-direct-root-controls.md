@@ -1706,7 +1706,7 @@ Non-binding, except the acceptance criteria.
 6. The analysis writes nothing in the target and uses no network, and the refusals
    of overlays are unchanged.
 7. The manual, `docs/ARCHITECTURE.md`, the README of each baseline, and the
-   comments, the reading and the expected words in *Reach* are updated in the same
+   comments, the readings and the expected words in *Reach* are updated in the same
    candidate, and `make check` passes on its tip.
 
 ## The owner's answers
