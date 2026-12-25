@@ -99,13 +99,13 @@ edge and gives `e` an owner. It does nothing for `e/sub`.
 
 The choices of items 1 to 3 are the owner's directions of 2026-12-24 for this
 draft, with the owner's answers of the same day on eight points the directions had
-left open, and the corrections, the later answers and the last answers of
-2026-12-25 (*The owner's answers*, below). What none of these decides is this
-record's proposal, and that section lists it. None of this is the acceptance of
-the text. The ground is §1's: DepMag answers which direct dependencies own a
-target's third-party surface, what survives when one import is cut, and what must
-stop for a dependency to disappear. An answer that names the wrong cause, or hides
-code the target reaches, fails that question.
+left open, and the corrections and the later answers of 2026-12-25 (*The owner's
+answers*, below). What none of these decides is this record's proposal, and that
+section lists it. None of this is the acceptance of the text. The ground is §1's:
+DepMag answers which direct dependencies own a target's third-party surface, what
+survives when one import is cut, and what must stop for a dependency to disappear.
+An answer that names the wrong cause, or hides code the target reaches, fails that
+question.
 
 1. **Owner sets (O7).** `owners(p)` is defined for reachable external packages
    and for no others. An **ownerless** package is a reachable external package
@@ -265,8 +265,8 @@ owner decided more:
   root reaches this subject." and in the row of `who --packages`, where every
   origin is a `local` module as elsewhere; and the removal sentence says there
   that cutting the direct-root entry edges alone cannot remove the subject;
-- the last answers: the attribution block's heading says "Non-local origins", where
-  the wording of 2026-12-24 had "Other origins".
+- the answer on the heading: the attribution block's heading says "Non-local
+  origins", where the wording of 2026-12-24 had "Other origins".
 
 That the removal sentence of the later answers also serves where some origin is
 not a `local` module is this record's proposal.
@@ -600,10 +600,45 @@ numbers are of that file. The proposals do not overlap and apply together.
 > package reached from it is part of the target's surface. Where no direct root owns that
 > package, it is ownerless (§4.8).
 
-**S4. §4.8, the document example** (`spec/depmag_spec.md:1363-1369`).
+**S4. §4.8, the screen and document examples** (`spec/depmag_spec.md:1342-1369`).
+
+The screen prints the list that the document holds, in the same order
+(`internal/report/surface.go:176`), and that list is sorted
+(`internal/model/model.go:237-238`), so both examples list `example.com/bar` first.
+The count sentence takes the words and the line break of today's build
+(`internal/report/surface.go:184-186`), which stay where every origin is a `local`
+module, as here. Commit `d492fe4` replaced "the first-party closure" by "first-party
+code your target reaches on its own", the words of the legend on the same screen.
+Commit `a94066f` added the comma after "on its own" and put the line break before
+these words. Their messages call the two changes repairs of review findings that "the
+owner accepted" and "the owner selected". The legend's words are recorded in
+`docs/implementation/MILESTONE-0009.md:528-531`. No ADR, and no entry in
+`docs/decisions/PENDING-DECISIONS.md` or under `docs/implementation/`, records the
+count sentence's; the two messages are its record.
 
 *Current*
 
+> ```text
+> Third-party surface — ./cmd/server
+>   external packages:  80
+>   external modules:   12
+>
+> Ownership attribution
+>   INCOMPLETE
+>
+> Unresolved local boundaries
+>   example.com/foo      [go.work]
+>   example.com/bar      [replace -> ./third_party/bar]
+>
+> Ownerless external packages
+>   27  (every path to them leaves the first-party closure through a
+>        local module, so no direct root owns them)
+>
+> Resolve ownership in .depmag.json before relying on root-level rankings.
+> ```
+>
+> Machine-readable results carry the same fact:
+>
 > ```json
 > {
 >   "ownership_complete": false,
@@ -614,6 +649,27 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 *Proposed*
 
+> ```text
+> Third-party surface — ./cmd/server
+>   external packages:  80
+>   external modules:   12
+>
+> Ownership attribution
+>   INCOMPLETE
+>
+> Unresolved local boundaries
+>   example.com/bar      [replace -> ./third_party/bar]
+>   example.com/foo      [go.work]
+>
+> Ownerless external packages
+>   27  (every path to them leaves first-party code your target reaches
+>       on its own, through a local module, so no direct root owns them)
+>
+> Resolve ownership in .depmag.json before relying on root-level rankings.
+> ```
+>
+> Machine-readable results carry the same fact:
+>
 > ```json
 > {
 >   "ownership_complete": false,
@@ -1160,7 +1216,8 @@ numbers are of that file. The proposals do not overlap and apply together.
 |---|---|
 | §1's three questions; §2.6; §3.2 | direct roots, entry edges and target roots are what this record builds on |
 | §3.4's disjointness argument | it takes the crossing from `p ∈ L_A`, not from Lemma 3's first claim |
-| §4.8's opening example and screen (`:1319-1359`) | they show a target whose origins are `local` modules, and say "can" |
+| §4.8's opening example (`:1319-1340`) | it shows a target whose origins are `local` modules, and says "can" |
+| §4.8's screen example (`:1342-1359`), but for its boundaries and its count sentence | S4 amends those (`:1351-1352`, `:1355-1356`). The rest holds: every origin in the example is a `local` module |
 | §4.8's heading (`:1317`) | it stays true, of `local` boundaries, and the text under it gives the other causes |
 | §4.8's first display rule (`:1441-1442`) | with every `S_X^local` empty, another root owns each retained package, so the label is accurate, as S7 reads it |
 | §4.8's completeness rule and guard rule (`:1468-1474`) | they are stated on owner sets and on `S_X^local`, not on a cause |
@@ -1237,6 +1294,10 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > names. Where it says that "a package can have a root owner and" still survive that
 > root's removal, and is then owned by one, it speaks of a package with a single
 > root owner. The sets and the guard are as accepted.
+>
+> Where this record says that a report would print §4.8's ownerless gloss, "every
+> path to them leaves the first-party closure through a local module, so no direct
+> root owns them", it quotes §4.8 as it stood before ADR-0016.
 
 **A3. ADR-0005.** Appended, as a note:
 
@@ -1457,6 +1518,8 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   (`internal/report/attribution_test.go:145`) and a reading in the table of §11's
   tests (`internal/docs/matrix_test.go:146`) quote the sentence S12 rewords, and
   follow it;
+- the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
+  sentence of §4.8's screen example in the words S4 replaces, and follows S4;
 - `docs/ARCHITECTURE.md:220` lists the envelope's fields and gains one;
 - the root `README.md:361`, "Retention through an unresolved `local` boundary
   would not count.", stays true. Its `who` example has a `local` origin;
@@ -1774,8 +1837,8 @@ Non-binding, except the acceptance criteria.
 ## The owner's answers
 
 Given on 2026-12-24, on the eight points the directions of that day had left open,
-corrected on 2026-12-25, and added to twice by later answers of that day. They
-direct the revision of the Proposed text and do not accept it.
+corrected on 2026-12-25, and added to by later answers of that day. They direct
+the revision of the Proposed text and do not accept it.
 
 1. **Accepted:** the names `ownerless_origins`, `retained_origins`,
    `unowned_path_origins` and the three kinds.
@@ -1822,13 +1885,17 @@ remove the subject. Point 8 concerns the retention summaries of `surface` and
 `impact`, and not these. A4 states the exception for the recorded cases 09 and
 15.
 
-**Answered last on 2026-12-25:** the attribution block's heading reads "Non-local
+**Answered next on 2026-12-25:** the attribution block's heading reads "Non-local
 origins of paths no direct root controls", since it can open the block, where
 "Other" would refer to nothing above it. S6 also makes §4.8's sentences on
 variants say "package path", without changing the owner-set rule, since S5 uses
 "path" for a route in the graph. The implementation corrects the "about" text of
 the baseline's `cases.json`, which A6 and A7 allow, and names `target_locations`
 in the reading at `internal/docs/matrix_test.go:201`.
+
+**Directed after that, on 2026-12-25:** §4.8's screen example lists the boundaries
+in the order of its document example, and its count sentence has the words and the
+line break that the build prints today. S4 proposes both.
 
 **This record's proposals**, which the owner has not decided:
 
