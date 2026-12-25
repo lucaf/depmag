@@ -99,7 +99,7 @@ edge and gives `e` an owner. It does nothing for `e/sub`.
 
 The choices of items 1 to 3 are the owner's directions of 2026-12-24 for this
 draft, with the owner's answers of the same day on eight points the directions had
-left open, and the corrections and the later answers of 2026-12-25 (*The owner's
+left open, and the corrections, answers and directions of 2026-12-25 (*The owner's
 answers*, below). What none of these decides is this record's proposal, and that
 section lists it. None of this is the acceptance of the text. The ground is §1's:
 DepMag answers which direct dependencies own a target's third-party surface, what
@@ -261,15 +261,15 @@ owner decided more:
 - the corrections: where some origin is not a `local` module, `who`'s screen for a
   subject without an owner says "owns", not "reaches"; and which origins one list
   shows, and in what order;
-- the later answers: "owns" replaces "reaches" also in today's "none: no direct
-  root reaches this subject." and in the row of `who --packages`, where every
-  origin is a `local` module as elsewhere; and the removal sentence says there
-  that cutting the direct-root entry edges alone cannot remove the subject;
+- the answers on "reaches": "owns" replaces "reaches" also in today's "none: no
+  direct root reaches this subject." and in the row of `who --packages`, where
+  every origin is a `local` module as elsewhere; and the removal sentence says
+  there that cutting the direct-root entry edges alone cannot remove the subject;
 - the answer on the heading: the attribution block's heading says "Non-local
   origins", where the wording of 2026-12-24 had "Other origins".
 
-That the removal sentence of the later answers also serves where some origin is
-not a `local` module is this record's proposal.
+That this new removal sentence of `who` also serves where some origin is not a
+`local` module is this record's proposal.
 
 **A block for which every origin concerned is a `local` module keeps today's
 bytes**, and so does one that concerns no origin. The one exception is what `who`
@@ -602,19 +602,24 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 **S4. §4.8, the screen and document examples** (`spec/depmag_spec.md:1342-1369`).
 
-The screen prints the list that the document holds, in the same order
-(`internal/report/surface.go:176`), and that list is sorted
-(`internal/model/model.go:237-238`), so both examples list `example.com/bar` first.
-The count sentence takes the words and the line break of today's build
-(`internal/report/surface.go:184-186`), which stay where every origin is a `local`
-module, as here. Commit `d492fe4` replaced "the first-party closure" by "first-party
-code your target reaches on its own", the words of the legend on the same screen.
-Commit `a94066f` added the comma after "on its own" and put the line break before
-these words. Their messages call the two changes repairs of review findings that "the
-owner accepted" and "the owner selected". The legend's words are recorded in
-`docs/implementation/MILESTONE-0009.md:528-531`. No ADR, and no entry in
-`docs/decisions/PENDING-DECISIONS.md` or under `docs/implementation/`, records the
-count sentence's; the two messages are its record.
+The screen (`internal/report/surface.go:176`) and the document
+(`internal/report/document.go:570`) list the same boundaries, and both in sorted
+order (`internal/reach/owners.go:476-478`), so both examples list
+`example.com/bar` first. The count sentence takes the words and the line break of
+today's build (`internal/report/surface.go:184-186`), which stay where every
+origin is a `local` module, as here. Commit `d492fe4` replaced "the first-party
+closure" by "first-party code your target reaches on its own", the words of the
+legend that the build prints on the same screen. Commit `a94066f` added the comma
+after "on its own" and put the line break before these words. Their messages call
+the two changes repairs of review findings that "the owner accepted" and "the
+owner selected".
+
+The ADRs, `docs/decisions/PENDING-DECISIONS.md` and `docs/implementation/` were
+searched for the sentence and for both commits, with line breaks ignored. None
+records a decision on its words, so the two messages are the only record of one.
+`docs/implementation/DEFECTS.md:2636-2637` (D74) quotes the sentence as printed
+output, and `docs/implementation/MILESTONE-0009.md:528-531` records the legend's
+words.
 
 *Current*
 
@@ -1837,8 +1842,8 @@ Non-binding, except the acceptance criteria.
 ## The owner's answers
 
 Given on 2026-12-24, on the eight points the directions of that day had left open,
-corrected on 2026-12-25, and added to by later answers of that day. They direct
-the revision of the Proposed text and do not accept it.
+corrected on 2026-12-25, and added to by later answers and directions of that day.
+They direct the revision of the Proposed text and do not accept it.
 
 1. **Accepted:** the names `ownerless_origins`, `retained_origins`,
    `unowned_path_origins` and the three kinds.
