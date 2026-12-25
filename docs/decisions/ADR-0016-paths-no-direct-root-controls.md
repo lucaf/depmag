@@ -325,8 +325,8 @@ the test-only surface" under it, as "Unresolved local boundaries" has today, and
 the sentence that today says "The boundaries and the count below are for the
 test-only surface." says "The origins and the count".
 
-**The empty ranking** ends: "no direct root controls any path to it. The origins
-of those paths are named above."
+**The empty ranking**, where it says that external surface is reachable, ends: "no
+direct root controls any path to it. The origins of those paths are named above."
 
 **The table** calls its column for `S_X^local` `NO-ROOT`, "packages that remain
 reachable through no direct root", and the sums below name it so. After the
@@ -1429,7 +1429,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   `docs/implementation/FIRST-RELEASE-SCOPE.md:431-432` and `:943-945` keep the
   "historical baseline captures and their provenance", and name the directory.
   They stay: this text is no capture, and the file's other members and the README
-  record the provenance. So does `:1066`, a dated observation that "the
+  record the provenance. `:1066` stays too: it is a dated observation, that "the
   whobaseline captures keep their bytes";
 - comments that say which fields the comparisons insert, at
   `cmd/depmag/whobaseline_test.go:24-29`,
@@ -1522,6 +1522,7 @@ outerl    -> n
 projret   -> tools, e; its test -> testing, e/sub
 projmir   -> testing, e/sub; its test -> testing, tools, e
 projown   -> tools; its test -> testing
+projrev   -> testing; its test -> testing, tools
 noext     imports nothing
 corp.example/e: packages e and e/sub, neither importing the other
 corp.example/g: package g
@@ -1573,7 +1574,7 @@ counts, and stays wherever such a module is reached.
 | F25 | no overlay: `surface ./twice`, and `who --package` on `e` | row `k`: `R = {e, k}`, `L = {k}`, `S^root = ∅`, `S^local = {e}`, `retained_origins` `[tools]`; complete. `who`: owner `k`, `all_paths_root_owned` false, `[tools]`. `tools` is the origin of one path and downstream of the root `k` on another. Today's words | dropping from the origins a module that a direct root also reaches | `./behind`, without the import of `tools`: `L = {e, k}`, `[]`, and `who` root-owned, `[]` |
 | F26 | `testing → g`, `surface ./reenter`, and `who --packages --package` on `g` | row `m`: `R = L = {m}`; `g` ownerless, though `m` reaches it through `inner`, which is in `F0`; `[std:testing]`; incomplete. `who`: no owner, `[std:testing]`, with F1's words, and the row "ownerless: no direct root owns it" | an owner set by plain reachability, which calls `m` the owner and attribution complete; a screen that says no root reaches `g` | `./outer`, without the import of `inner`: `inner` is not in `F0`, `m` owns `g`, `L = {g, m}`; complete, and `who` root-owned, `[]` |
 | F27 | no overlay: `surface ./reloc`, and `who --packages --package` on `e` | row `n`: `R = L = {n}`; `e` ownerless, though `n` reaches it through `innerl`, which is in `F0`; `[tools]`; incomplete. `who`: no owner, `[tools]`; the words are under the table | today's sentences kept where every origin is a `local` module; a condition that says "eliminating root paths"; the advice on `tools` lost with them; an owner set by plain reachability, as in F26 | `./outerl`, without the import of `innerl`: `n` owns `e`, `L = {e, n}`; complete, and `who` root-owned, `[]` |
-| F28 | `testing → e/sub`, `surface --tests=only ./projown` | projected ownerless `1`, `{e/sub}`; boundaries `[]`; `ownerless_origins` `[std:testing]`; `ownership_complete` false. Both kinds are concerned, so both headings are printed: "none on the test-only surface" under "Unresolved local boundaries", and `testing` under the other. "The origins and the count below are for the test-only surface.", and both of F7's closing sentences | "Unresolved local boundaries", or the advice, dropped because no boundary is on the test-only surface; that heading printed with nothing under it | `--tests=include`: ownerless `{e, e/sub}`, `[tools, std:testing]`, each under its heading, and no "none on the test-only surface". And `./mixed` under `only`: projected ownerless `0`, both lists `[]`, "none on the test-only surface" under each heading, and both closing sentences |
+| F28 | `testing → e/sub`, `surface --tests=only ./projown` | projected ownerless `1`, `{e/sub}`; boundaries `[]`; `ownerless_origins` `[std:testing]`; `ownership_complete` false. Both kinds are concerned, so both headings are printed: "none on the test-only surface" under "Unresolved local boundaries", and `testing` under the other. "The origins and the count below are for the test-only surface.", and both of F7's closing sentences. The count and the empty ranking, "Test-only external surface is reachable", have F1's words, "no direct root controls any path to", and neither has "through a local module" | "Unresolved local boundaries", or the advice, dropped because no boundary is on the test-only surface; that heading printed with nothing under it; today's words kept in the count or the empty ranking under `only` | `--tests=include`: ownerless `{e, e/sub}`, `[tools, std:testing]`, each under its heading, and no "none on the test-only surface". And `./mixed` under `only`: projected ownerless `0`, both lists `[]`, "none on the test-only surface" under each heading, both closing sentences, and "This target reaches no test-only external package" as today, as in F14. And the mirror, `./projrev` under `only`: projected ownerless `1`, `{e}`; boundaries and `ownerless_origins` `[tools]`; `tools` under the first heading, "none on the test-only surface" under the second, and both closing sentences. It catches that line printed only where `ownerless_origins` is empty |
 
 **F2's words.** `surface` prints the column `NO-ROOT`; "these roots have surface
 that survives only on paths no direct root controls:" with `corp.example/aaa`;
@@ -1589,14 +1590,14 @@ split. A test looks for each phrase in its block: "Still reachable through" and
 attribution block prints "Non-local origins of paths no direct root controls"
 above those origins. Where a `local` module is concerned as well, it is the second
 heading under `INCOMPLETE`, after "Unresolved local boundaries": so in the runs of
-F7, F17, F23 and F28 and in F28's counterexamples. Where none is, it is the first,
-and no heading or list of `local` boundaries stands before it: so in the runs of
-F1, F4, F6, F11, F13, F14, F18 and F26, and in these counterexamples: F7's and
-F11's with `tools` first-party, F12's `testing ./noext`, F13's `./shared`, F18's
-`./stdlocal` and F20's `./both`. In F14 "none on the test-only surface" stands
-under it. Where every origin is a `local` module, as in F16's controls, F20's
-first run, F27 and F11's `./mixed` without an overlay, it is not printed. No
-screen prints "Other origins".
+F7, F17, F23 and F28, in F28's counterexamples and in F17's first two. Where none
+is, it is the first, and no heading or list of `local` boundaries stands before
+it: so in the runs of F1, F4, F6, F11, F13, F14, F18 and F26, and in these
+counterexamples: F7's and F11's with `tools` first-party, F12's `testing ./noext`,
+F13's `./shared`, F18's `./stdlocal` and F20's `./both`. In F14 "none on the
+test-only surface" stands under it. Where every origin is a `local` module, as in
+F16's controls, F20's first run, F27 and F11's `./mixed` without an overlay, it is
+not printed. No screen prints "Other origins".
 
 **The other words.** On the screens listed below, "through a local module" and
 "through an unresolved" are not printed. This does not hold of the screens whose
