@@ -600,19 +600,30 @@ numbers are of that file. The proposals do not overlap and apply together.
 > package reached from it is part of the target's surface. Where no direct root owns that
 > package, it is ownerless (§4.8).
 
-**S4. §4.8, the screen and document examples** (`spec/depmag_spec.md:1342-1369`).
+**S4. §4.8, the screen and document examples** (`spec/depmag_spec.md:1339-1369`).
+
+The opening example above it has 80 external packages and no direct root, so all
+80 are ownerless, and both examples say 80. The screen example is an excerpt, the
+block that `attribution` prints (`internal/report/surface.go:149-188`). The title
+and the two counts that stood above it are not lines of the build's screen, and
+the build puts two spaces before each bracket (`internal/report/surface.go:177`,
+`:251`).
 
 The screen (`internal/report/surface.go:176`) and the document
 (`internal/report/document.go:570`) list the same boundaries, and both in sorted
 order (`internal/reach/owners.go:476-478`), so both examples list
-`example.com/bar` first. The count sentence takes the words and the line break of
-today's build (`internal/report/surface.go:184-186`), which stay where every
-origin is a `local` module, as here. Commit `d492fe4` replaced "the first-party
-closure" by "first-party code your target reaches on its own", the words of the
-legend that the build prints on the same screen. Commit `a94066f` added the comma
-after "on its own" and put the line break before these words. Their messages call
-the two changes repairs of review findings that "the owner accepted" and "the
-owner selected".
+`example.com/bar` first.
+
+The count sentence takes the words and the line break of today's build
+(`internal/report/surface.go:184-186`), which stay where every origin is a `local`
+module, as here. Commit `d492fe4` replaced "the first-party closure" by
+"first-party code your target reaches on its own", the words of the legend of
+`REACH` (`internal/report/surface.go:361-364`). That legend is printed with a
+ranking (`internal/report/surface.go:490`) and with `impact`'s split
+(`internal/report/impact.go:161`). A target without a direct root has neither.
+Commit `a94066f` added the comma after "on its own" and put the line break before
+these words. Their messages call the two changes repairs of review findings that
+"the owner accepted" and "the owner selected".
 
 The ADRs, `docs/decisions/PENDING-DECISIONS.md` and `docs/implementation/` were
 searched for the sentence and for both commits, with line breaks ignored. None
@@ -623,6 +634,9 @@ words.
 
 *Current*
 
+> DepMag must not present root-level ranking as complete in this state. It
+> reports the condition explicitly:
+>
 > ```text
 > Third-party surface — ./cmd/server
 >   external packages:  80
@@ -654,24 +668,28 @@ words.
 
 *Proposed*
 
-> ```text
-> Third-party surface — ./cmd/server
->   external packages:  80
->   external modules:   12
+> DepMag must not present root-level ranking as complete in this state. It
+> reports the condition explicitly. For the target above, this is an excerpt of
+> `surface`'s screen, the attribution block alone:
 >
+> ```text
 > Ownership attribution
 >   INCOMPLETE
 >
 > Unresolved local boundaries
->   example.com/bar      [replace -> ./third_party/bar]
->   example.com/foo      [go.work]
+>   example.com/bar  [replace -> ./third_party/bar]
+>   example.com/foo  [go.work]
 >
 > Ownerless external packages
->   27  (every path to them leaves first-party code your target reaches
+>   80  (every path to them leaves first-party code your target reaches
 >       on its own, through a local module, so no direct root owns them)
 >
 > Resolve ownership in .depmag.json before relying on root-level rankings.
 > ```
+>
+> "First-party code your target reaches on its own" is `F0`, as §2.4 defines it.
+> The words are those of the legend that DepMag prints for a ranking's `REACH`,
+> where §6.2's example says "the first-party closure".
 >
 > Machine-readable results carry the same fact:
 >
@@ -679,7 +697,7 @@ words.
 > {
 >   "ownership_complete": false,
 >   "unresolved_local_boundaries": ["example.com/bar", "example.com/foo"],
->   "ownerless_external_packages": 27,
+>   "ownerless_external_packages": 80,
 >   "ownerless_origins": [
 >     {"kind": "local_module", "path": "example.com/bar"},
 >     {"kind": "local_module", "path": "example.com/foo"}
@@ -952,13 +970,14 @@ words.
 
 *Proposed*
 
-> The retained figure is always shown as its split (§4.8). When the part retained
-> through no other direct root is zero — the common case — a reporter may
-> collapse the two lines into a single `Shared packages` row using the "through
-> other roots" wording. It may not do so when that part is non-zero. The line
-> reads `via unresolved local` only where every origin of the unowned paths to every
-> root's reported `S_X^local` is a `local` module, or where that part is zero for
-> every root (§4.8).
+> The retained figure is always shown as its split (§4.8). When the part
+> retained through no other direct root is zero — the common case — a reporter
+> may collapse the two lines into a single `Shared packages` row using the
+> "through other roots" wording. It may not do so when that part is non-zero.
+> Where that part is zero for every root of the target, the split has the labels
+> of the example above. Where it is not, that part's line blames a local
+> boundary only where every origin of the unowned paths to every root's reported
+> `S_X^local` is a `local` module (§4.8).
 >
 > Under incomplete attribution `impact` runs normally and states the condition,
 > because the marginal effect of cutting this root's entry edges is still
@@ -1171,6 +1190,15 @@ words.
 
 **S26. §6.3, the example under incomplete attribution** (`spec/depmag_spec.md:1683-1698`).
 
+`impact` prints the attribution block that `surface` prints
+(`internal/report/impact.go:94`), then the direct import edges, then the split.
+The split's labels are those of `internal/report/impact.go:133-139` where some
+root of the target retains through no other direct root, and every origin is a
+`local` module. *Measured* on `impactlocal`, `impact` on `corp.example/x`: the
+same lines in the same layout, with the counts 1 ownerless, and 3, 1, 2, 1 and 1
+in the split. The example's title line, and its statement of the condition in one
+sentence, are not the build's.
+
 *Current*
 
 > ```text
@@ -1193,18 +1221,36 @@ words.
 *Proposed*
 
 > ```text
-> google.golang.org/grpc
->
 > Ownership attribution
->   INCOMPLETE — 9 external packages of the target have no owner: every path to
->   them passes through an unresolved local boundary (example.com/foo)
+>   INCOMPLETE
 >
->   Reachable packages   111
->   Packages lost         71
->   Retained              40
->     through other roots 28
->     via unresolved local 12
+> Unresolved local boundaries
+>   example.com/foo  [go.work]
+>
+> Ownerless external packages
+>   9  (every path to them leaves first-party code your target reaches
+>       on its own, through a local module, so no direct root owns them)
+>
+> Resolve ownership in .depmag.json before relying on root-level rankings.
 > ```
+>
+> This is an excerpt of the screen for `google.golang.org/grpc`: the attribution
+> block, which `surface` prints for the same target too (§4.8). Below the direct
+> import edges, the same screen has the split:
+>
+> ```text
+> After removing those direct-import edges
+>
+>   Reachable packages                  111
+>   Packages lost                        71
+>   Retained                             40
+>     through another direct root        28
+>     via an unresolved local boundary   12
+> ```
+>
+> The split has these two labels where some root of the target retains packages
+> through no other direct root and every origin concerned is a `local` module.
+> Where no root does, it has the labels of the first example.
 >
 > The 9 and the 12 are different packages. The 9 have no owner in the target, so
 > they are in no root's `R_X` and in no part of this split. The 12 are in this
@@ -1221,12 +1267,11 @@ words.
 |---|---|
 | §1's three questions; §2.6; §3.2 | direct roots, entry edges and target roots are what this record builds on |
 | §3.4's disjointness argument | it takes the crossing from `p ∈ L_A`, not from Lemma 3's first claim |
-| §4.8's opening example (`:1319-1340`) | it shows a target whose origins are `local` modules, and says "can" |
-| §4.8's screen example (`:1342-1359`), but for its boundaries and its count sentence | S4 amends those (`:1351-1352`, `:1355-1356`). The rest holds: every origin in the example is a `local` module |
+| §4.8's opening example (`:1319-1337`) | it shows a target whose origins are `local` modules, and says "can". Its 80 packages without a root are ownerless. The screen and document examples after it are amended, by S4 |
 | §4.8's heading (`:1317`) | it stays true, of `local` boundaries, and the text under it gives the other causes |
 | §4.8's first display rule (`:1441-1442`) | with every `S_X^local` empty, another root owns each retained package, so the label is accurate, as S7 reads it |
 | §4.8's completeness rule and guard rule (`:1468-1474`) | they are stated on owner sets and on `S_X^local`, not on a cause |
-| §6.3's first example (`:1652-1658`) | the part retained through no other root is zero |
+| §6.3's first example (`:1652-1658`) | the part retained through no other root is zero, and its two labels are the build's where that holds of every root. The example under incomplete attribution is amended, by S26 |
 | §6.4, but for S24's sentence | its forms are chosen by whether every path is root-owned |
 | §7.2 (`:1958-1961`) | disjointness of the `S_X^local` sets needs no cause. "Any other root reaches" is `R_Y` there |
 | §8.4's join (`:2454`) and `SharedPackages()` (`:2482-2483`) | the field keeps its set |
@@ -1518,13 +1563,22 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   `internal/report/who.go:298-299`. It stays, and two recorded outputs hold it,
   `whobaseline/16.text.stdout` and `heuristiccues/B4.stdout`;
 - the comment at `internal/report/surface.go:205-206` cites §6.3's example, which
-  "names the module". Under S26 that name belongs to the ownerless packages, and
-  the comment is corrected. A test's comment
-  (`internal/report/attribution_test.go:145`) and a reading in the table of §11's
-  tests (`internal/docs/matrix_test.go:146`) quote the sentence S12 rewords, and
-  follow it;
+  "names the module", as "(example.com/foo)". Under S26 the example names it in
+  the attribution block, for the ownerless packages, and the comment is corrected.
+  A test's comment (`internal/report/attribution_test.go:145`) and a reading in
+  the table of §11's tests (`internal/docs/matrix_test.go:146`) quote the sentence
+  S12 rewords, and follow it;
 - the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
   sentence of §4.8's screen example in the words S4 replaces, and follows S4;
+- three records under `docs/implementation/` quote lines or figures of the two
+  examples that S4 and S26 replace: `docs/implementation/DEFECTS.md:2772-2776` and
+  `:2787-2790` (D74's lists), `docs/implementation/MILESTONE-0009.md:583-584`,
+  "(example.com/foo)", and `docs/implementation/MATRIX-READINGS.md:368-371`, "via
+  unresolved local 12". They stay, as records of what the examples said. The
+  reading in the last one holds: S12 still requires the split there, and S26 shows
+  it. The specification, the ADRs, `docs/` and the code's comments were searched
+  for the lines and the figures of both examples, with line breaks ignored, and
+  hold no other quotation but ADR-0004's (A2) and the comments named above;
 - `docs/ARCHITECTURE.md:220` lists the envelope's fields and gains one;
 - the root `README.md:361`, "Retention through an unresolved `local` boundary
   would not count.", stays true. Its `who` example has a `local` origin;
@@ -1548,7 +1602,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 `unowned_path_boundaries`, and a place here that relies on either assumption in
 words no search used.
 
-**Citations.** S1 to S26 lengthen the specification by 107 lines, so line
+**Citations.** S1 to S26 lengthen the specification by 127 lines, so line
 citations of it move. *Measured*: with them applied in a scratch clone, the
 citation check is the only test of `internal/docs` that fails. The accepting
 change updates the citations it reports.
@@ -1900,15 +1954,18 @@ in the reading at `internal/docs/matrix_test.go:201`.
 
 **Directed after that, on 2026-12-25:** §4.8's screen example lists the boundaries
 in the order of its document example, and its count sentence has the words and the
-line break that the build prints today. S4 proposes both.
+line break that the build prints today. S4 proposes both. Then: both examples of
+§4.8 show 80 ownerless packages, as its opening example implies; the screens of S4
+and S26 are excerpts in the build's lines, labels and spacing; and S4 says what
+"first-party code your target reaches on its own" means.
 
 **This record's proposals**, which the owner has not decided:
 
 - the wording of S1 to S26 and of A1 to A7, but for the content the directions and
   the answers give them;
 - the correction of §6.3's example (S26), which the owner directed this record to
-  propose. Today's example ties `INCOMPLETE` to retained packages, and each of
-  those has an owner;
+  propose, but for the content that the directions above give it. Today's example
+  ties `INCOMPLETE` to retained packages, and each of those has an owner;
 - the same removal sentence of `who` where some origin is not a `local` module,
   so that the screens share one;
 - leaving "reaches" in §7.2, where it is read as `R_Y`;
