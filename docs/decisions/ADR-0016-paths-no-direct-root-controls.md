@@ -1390,13 +1390,22 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 - comments that say which fields the comparisons insert, at
   `cmd/depmag/whobaseline_test.go:24-29`,
   `cmd/depmag/heuristiccues_test.go:98-103` and `:301-305`, and
-  `cmd/depmag/allpaths_test.go:477-482`, gain the fields inserted there;
+  `cmd/depmag/allpaths_test.go:477-482`, gain the fields inserted there. So does
+  the reading at `internal/docs/matrix_test.go:201`, which says how a document is
+  compared with `whobaseline/12.json.stdout`;
 - the comments that count the removal conditions, "Four shapes" at
   `internal/report/who.go:135` and "The four removal-condition sentences the
   reporter can print" at `internal/report/who_test.go:26`, gain the one that says
   "necessary but not sufficient". So does the list of them at
   `cmd/depmag/main_test.go:766-768`, by which a test checks that a subject that is
   not external gets none;
+- comments that say O7 is open, or leave a sentence unpinned for it, at
+  `internal/report/who.go:275-277`, `internal/report/who_test.go:162-163` and
+  `cmd/depmag/main_test.go:774-777` and `:783-785`, are corrected, since item 1
+  answers O7. The sentence that the comments at `who_test.go:162-163` and
+  `main_test.go:783-785` leave unpinned is the one at
+  `internal/report/who.go:298-299`. It stays, and two recorded outputs hold it,
+  `whobaseline/16.text.stdout` and `heuristiccues/B4.stdout`;
 - the comment at `internal/report/surface.go:205-206` cites §6.3's example, which
   "names the module". Under S26 that name belongs to the ownerless packages, and
   the comment is corrected. A test's comment
@@ -1497,7 +1506,7 @@ counts, and stays wherever such a module is reached.
 | F4 | case 3: `testing → aaa`, `surface testing ./lone`, `who --module` on `aaa` | ownerless `{aaa}`; `[matched:testing]` in both; no direct root; `testing` in no external count; `who` exits 0 with no owner. The words are under the table | seeding only from `F0`; skipping matched packages without a module | without the overlay: nothing external, and `who` exits 2 |
 | F5 | case 3: `testing → aaa`, `surface testing ./app`, `impact` on `aaa` | `L = ∅`, `S^local = {aaa}`; `[matched:testing]`; complete; `aaa` still reachable, by no root. The words are under the table | cutting the import and calling `aaa` lost; new words for one kind of origin only | without the overlay: `L = {aaa}` |
 | F6 | F4's `surface` with `--tests=include` | `[matched:testing, matched:testing_test, std:testing]`, in that order; F4's words, with the three named; no advice | one entry per path for two kinds; a kind decided by the `standard` flag, which `testing_test` lacks; order by path; advice given for want of an owner alone | F4 |
-| F7 | `testing → e/sub`, `surface ./mixed`, and `who` as given | ownerless `{e, e/sub}`; boundaries `[tools]`; origins `[tools, std:testing]`; `who --package` on `e` gives `[tools]`, on `e/sub` `[std:testing]`; `who --module` on `corp.example/e` gives both, and with `--all-paths` the same screen and the same origins. The words are under the table | "some `local` module exists" used as the cause of all; today's block with a sentence added; origins dropped or recomputed under `--all-paths`, or a path listed for an owner that does not exist | with `tools` first-party: `e` owned, `{e/sub}` ownerless, `[std:testing]`, no advice |
+| F7 | `testing → e/sub`, `surface ./mixed`, and `who` as given | ownerless `{e, e/sub}`; boundaries `[tools]`; origins `[tools, std:testing]`; `who --package` on `e` gives `[tools]`, on `e/sub` `[std:testing]`; `who --module` on `corp.example/e` gives both, and with `--all-paths` the same screen and the same origins. The words are under the table | "some `local` module exists" used as the cause of all; today's block with a sentence added; origins dropped or changed under `--all-paths`, or a path listed for an owner that does not exist | with `tools` first-party: `e` owned, `{e/sub}` ownerless, `[std:testing]`, no advice |
 | F8 | `testing → e`, `./both`, `surface`, `impact`, and `who --package` on `e` | `S^local = {e}`; `retained_origins` and `who`'s origins `[tools, std:testing]`; boundaries of `who` `[tools]` | stopping at the first origin found | with `tools` first-party: `[std:testing]`, `S^local` still `{e}` |
 | F9 | F2, with the guard's second clause removed: once in `internal/reach/impact.go`, once in `internal/collect/reported.go` | each mutant exits 2 on the identity; the unchanged build exits 0 | the guard on one set only | `localboundary`, where the same mutants fail through a `local` module |
 | F10 | `testing → e/sub`, `surface ./twopk`, `impact` on `e`, and `who` as given | row `e`: `S^local = {e, e/sub}`, `[tools, std:testing]`; `who --package` on `e/sub` gives `[std:testing]` | origins by module where `who` asks by package | without the overlay: `L = {e/sub}`, `S^local = {e}`, `[tools]` |
