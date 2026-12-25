@@ -256,10 +256,11 @@ The specification would fix what a report says. The wording of the screens here 
 accepted by the owner's answer on point 4.
 
 **A block for which every origin concerned is a `local` module keeps today's
-bytes**, and so does one that concerns no origin. In the summaries of what a
-root retains, which are `surface`'s rows and cross-check and `impact`'s split
-and retained modules, "via an unresolved local boundary" is then true. They do
-not say which `local` module retains a root's packages; the document's
+bytes**, and so does one that concerns no origin. The one exception is what
+`who` says where there is no owner, below. In the summaries of what a root
+retains, which are `surface`'s rows and cross-check and `impact`'s split and
+retained modules, "an unresolved local boundary" is then true. They do not say
+which `local` module retains a root's packages; the document's
 `retained_origins` and `who` do. The attribution block names the local
 boundaries of ownerless packages, and keeps its wording. What follows is for the
 other blocks.
@@ -334,12 +335,29 @@ Removal condition
   may remain.
 ```
 
-Without an owner, "Direct-root owners" says "none: no direct root owns this
-subject.", and the condition begins "No direct root owns this subject, so
-eliminating root paths cannot remove it. Every path through the origins above
-must be eliminated." A matched package reads `from matched package testing,
-which belongs to no module`. The last sentence appears only where a `local`
-module is an origin.
+A matched package reads `from matched package testing, which belongs to no
+module`. The last sentence appears only where a `local` module is an origin.
+
+**`who`, for a subject without an owner**, changes two sentences whatever the
+origins are, and `who --packages` a third, the row of a package without an owner.
+Each says today that no direct root "reaches" it, and one can, by re-entering
+`F0` (F26, F27). Where every origin is a `local` module, the rest of the screen is
+today's:
+
+```text
+Direct-root owners
+  none: no direct root owns this subject. Every path to it leaves
+  first-party code your target reaches on its own through a local module.
+
+Removal condition
+  No direct root owns this subject, so cutting the direct-root entry edges alone
+  cannot remove it.
+  Resolve ownership of example.com/ol/tools to determine the removal condition.
+```
+
+Where some origin is not one, "Every path to it leaves ..." is left out, and the
+condition goes on "Every path through the origins above must be eliminated." The
+row reads "ownerless: no direct root owns it" on every screen that has one.
 
 `surface`, `impact` and `who` print the origins of one list in the document's
 order: every `local` module, and the first ten of the others, then "... and N
@@ -451,6 +469,7 @@ such edges on it. The `surface` document's `packages` holds every import.
 - `retained_via_local` and `S_X^local` keep names that do not say what they hold.
 - Every document grows by at least one list, `[]` on ordinary targets, and every
   recorded document is compared through one more insertion.
+- Lines of two recorded screens, cases 09 and 15 of the `who` baseline, are edited.
 - One more table shape exists, with `NO-ROOT`, for graphs that are rare.
 - `surface` and `impact` do not say that a package another root owns has an
   unowned path as well. Only `who` on it does.
@@ -1188,9 +1207,26 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > document carries `ownerless_origins`, and `who`'s `"owners"` answer carries
 > `unowned_path_origins`. `surface` rows and the `impact` payload carry
 > `retained_origins`. A screen changes only where some origin of the paths §4.8
-> calls concerned is not a `local` module. No screen of condition D's baseline is
-> such a one, and no expected file is edited: the comparison inserts
-> `ownerless_origins` and `unowned_path_origins`, as it inserts
+> calls concerned is not a `local` module, and, whatever the origins, in two
+> sentences of `who` about a subject without an owner:
+>
+> - "none: no direct root reaches this subject." reads "none: no direct root owns
+>   this subject.";
+> - "No direct root's path reaches this subject, so eliminating root paths cannot
+>   remove it." reads "No direct root owns this subject, so cutting the
+>   direct-root entry edges alone cannot remove it."
+>
+> A root can reach such a subject by re-entering `F0`, and does not own it. For
+> the same reason the row of `--packages`, in the layout above, reads "ownerless:
+> no direct root owns it" in place of "ownerless: no direct root reaches it".
+>
+> Condition D's baseline holds the two sentences in cases 09 and 15: lines 18, 27
+> and 28 of `09.text.stdout`, and lines 28, 37 and 38 of `15.text.stdout`. They
+> are edited on the owner's decision, as
+> `cmd/depmag/testdata/whobaseline/README.md` records. So the statements above
+> that the other expected files are as captured no longer hold of these two. No
+> other line of an expected file is edited for this record: the comparison
+> inserts `ownerless_origins` and `unowned_path_origins`, as it inserts
 > `target_locations`.
 >
 > Step 3 of A3's derivation quotes §4.8's former definition. It now reads: by
@@ -1219,8 +1255,9 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 >
 > Every document carries `ownerless_origins`, and each `surface` row
 > `retained_origins`. The comparisons of the recorded documents insert both, as
-> they insert `target_locations`. No recorded file is edited and no recorded
-> screen changes.
+> they insert `target_locations`. No recording of
+> `heuristiccues` is edited, and no screen there changes. Of the `who` baseline,
+> lines of cases 09 and 15 are edited, as ADR-0007's exception for ADR-0016 says.
 
 **A7. ADR-0010.** Appended, as a note:
 
@@ -1228,6 +1265,13 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 >
 > The comparisons this record describes insert the fields ADR-0016 adds beside
 > `producer`. Nothing about the producer changes.
+>
+> *The who-baseline captures and their provenance* says the 36 files and
+> `cases.json` are not edited or regenerated. On the owner's decision, lines 18,
+> 27 and 28 of `whobaseline/09.text.stdout` and lines 28, 37 and 38 of
+> `whobaseline/15.text.stdout` are. The baseline's README records the edit in a
+> dated section, which is the provenance of those lines. No `heuristiccues`
+> recording is edited for it.
 
 ADR-0015 needs none: its fixture of case 2's `who` requires the run to have a
 result, which it still has.
@@ -1245,7 +1289,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 |---|---|
 | `internal/report/surface.go`: `attribution` (`:149-187`), `identityStatement` (`:296`), `table` and its comment (`:392-395`, `:476`, `:494-495`), `emptyTable` (`:564-565`, `:588-589`) | changed as *Reports* says; today's text stays for `local` origins alone |
 | `internal/report/impact.go`: the split (`:135`, `:138`), `anyRetainedViaLocal` (`:179`), `retainedModules` (`:292-293`, `:344`), and the attribution block it shares with `surface` (`:94`) | the same |
-| `internal/report/who.go`: no owner (`:74`), `removalCondition` (`:146-157`), and the `INCOMPLETE` line | the same. "has no owner set, which is not the same as having no owner" (`:299`) stays: item 1 makes it the rule |
+| `internal/report/who.go`: no owner (`:73-74`), `removalCondition` (`:146-157`), and the `INCOMPLETE` line | the same, but for the sentences at `:73` and `:152-153`, which change whatever the origins are. "has no owner set, which is not the same as having no owner" (`:299`) stays: item 1 makes it the rule |
 | `internal/report/document.go` (`:59`, `:203`, `:304`) | the three fields are added beside these |
 | `internal/reach/owners.go`: `unresolvedBoundaries`' comment (`:424-462`), `LocalBoundariesReaching` (`:476-478`), `frontierExits` (`:505-507`) | `other` is split by kind; the comments' claims about the standard library go |
 | `internal/reach/owners.go:103-104`, `:271-272` | hold: the first is true of its graph, the second builds the set |
@@ -1267,24 +1311,23 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   the specification, the ADRs, `docs/`, the code and its comments, with line
   breaks ignored, found no other statement of that rule. The reports and
   `retained_by_root` already follow the one that replaces it;
-- today's `who` says "no direct root reaches this subject"
-  (`internal/report/who.go:73`) and "No direct root's path reaches this subject"
-  (`:152`), and `who --packages` says "ownerless: no direct root reaches it"
-  (`internal/report/packages.go:73`; the layout is at
-  `docs/decisions/ADR-0007-who-packages.md:774`). "Reaches" is loose: *measured*
-  on F26's graph, all three are printed of a package that `corp.example/m` does
-  reach, by re-entering `F0`; and so they are where a `local` module takes the
-  place of `testing` there. This record changes `who`'s two where some origin is
-  not a `local` module. It leaves them where every origin is one, which the
-  recorded `whobaseline` cases 09 and 15 hold. It leaves the line of `who
-  --packages` everywhere, so on F26's graph that screen would say both that no
-  direct root owns the subject and that none reaches it. No recorded output
-  holds that line;
+- `who` says "no direct root reaches this subject" (`internal/report/who.go:73`)
+  and "No direct root's path reaches this subject, so eliminating root paths
+  cannot remove it." (`:152-153`), and `who --packages` says "ownerless: no direct
+  root reaches it" (`internal/report/packages.go:73`; the layout is at
+  `docs/decisions/ADR-0007-who-packages.md:774`). *Measured* on F26's and F27's
+  graphs, all three are printed of a package that a direct root does reach, by
+  re-entering `F0`. All three are corrected, whatever the origins (*Reports*, A4).
+  With them go the comment at `internal/report/who.go:143-144`, "no root path
+  reaches the subject, so no root path's elimination can remove it", and the
+  tests' expected words at `internal/report/who_test.go:31` and
+  `internal/report/packages_test.go:150`;
 - the comment at `internal/report/surface.go:205-206` cites §6.3's example, which
   "names the module". Under S26 that name belongs to the ownerless packages, and
-  the comment is corrected. Two test comments
-  (`internal/docs/matrix_test.go:146`, `internal/report/attribution_test.go:145`)
-  quote the sentence S12 rewords;
+  the comment is corrected. A test's comment
+  (`internal/report/attribution_test.go:145`) and a reading in the table of §11's
+  tests (`internal/docs/matrix_test.go:146`) quote the sentence S12 rewords, and
+  follow it;
 - `docs/ARCHITECTURE.md:220` lists the envelope's fields and gains one;
 - `README.md:361`, "Retention through an unresolved `local` boundary would not
   count.", stays true. Its `who` example has a `local` origin;
@@ -1343,6 +1386,9 @@ behind    -> k
 inner     -> testing
 reenter   -> m, inner                m imports inner
 outer     -> m
+innerl    -> tools
+reloc     -> n, innerl               n imports innerl
+outerl    -> n
 projret   -> tools, e; its test -> testing, e/sub
 projmir   -> testing, e/sub; its test -> testing, tools, e
 noext     imports nothing
@@ -1351,10 +1397,11 @@ corp.example/g: package g
 corp.example/h: package h, importing g
 corp.example/k: package k, importing tools
 corp.example/m: package m, importing example.com/mx/inner
+corp.example/n: package n, importing example.com/mx/innerl
 ```
 
-`tools` and the five `corp.example` modules are vendored, those five required at
-a version. By a directory `replace` they would be `local`, and nothing would be
+`tools` and the six `corp.example` modules are vendored, those six required at a
+version. By a directory `replace` they would be `local`, and nothing would be
 external.
 
 An overlay adds one file to `testing` in a temporary directory, as
@@ -1384,7 +1431,7 @@ the counts, and stays wherever such a module is reached.
 | F14 | F4's `surface` with `--tests=only` | projected ownerless `0`; `ownerless_origins` `[]`; `ownership_complete` false; the block says that there is nothing on the test-only surface, and names no origin; no "The boundaries and the count below"; neither "Unresolved local boundaries" nor "through a local module"; no advice. `who --tests=only --module testing ./lone corp.example/aaa`: 0 packages on the test-only surface, no owner, `unowned_path_origins` `[matched:testing, matched:testing_test, std:testing]`, and no "through a local module" | the unprojected origins listed beside a count of 0; words chosen by the projected list; `who`'s origins projected; advice given whenever attribution is incomplete | `ownerless`, `./cmd/app`, in the same mode: projected ownerless `0` and boundaries `[]` too, and today's screen with its advice. It catches advice judged on the projected origins |
 | F15 | F2's `surface` document as §14.6's aggregate, against itself as the target | `unscored`, exit 3, with the new fields and with them removed; `corpusownership` and `corpusreport` read both the same | a reader that takes the new list's kinds for a reason to score | the same pair with the aggregate's `retained_via_local` emptied: `unchanged`, exit 0 |
 | F16 | the controls under the table, without an overlay | every screen byte for byte as at the base; every origin `local_module`; the values under the table | new words where the old ones are true | F7, F8 |
-| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, given 13 origins in shuffled order: 2 `local`, 6 `matched_package` and 5 `standard_package`. One matched path sorts after every standard one. One standard path has an upper-case letter that puts it first by bytes and last when case is ignored | exactly this sequence: both `local` modules; the 6 matched packages; the first 4 of the 5 standard ones, each kind by path byte by byte; then "... and 1 more". The one omitted is the last standard one by bytes. The document lists 13, in S18's order | a silent cut; the first ten as given; ten chosen by path alone, or with case ignored; `local` origins counted toward the ten, or cut at ten themselves; the limit on one screen only; one limit shared by all the lists of a screen | without the fifth standard one: all 12, and no such line. 11 `local` and one other: all 12, and no such line. `surface` with two roots of six origins each that are not `local`: all twelve, since each root has its own list |
+| F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, given 13 origins in shuffled order: 2 `local`, 6 `matched_package` and 5 `standard_package`. The last standard one by bytes is not the last given of the 11 that are not `local`. One matched path sorts after every standard one. One standard path has an upper-case letter that puts it first by bytes and last when case is ignored | exactly this sequence: both `local` modules; the 6 matched packages; the first 4 of the 5 standard ones, each kind by path byte by byte; then "... and 1 more". The one omitted is the last standard one by bytes. The document lists 13, in S18's order | a silent cut; the first ten as given, sorted afterwards or not; ten chosen by path alone, or with case ignored; `local` origins counted toward the ten, or cut at ten themselves; the limit on one screen only; one limit shared by all the lists of a screen | without the fifth standard one: all 12, and no such line. 11 `local` and one other: all 12, and no such line. `surface` with two roots of six origins each that are not `local`: all twelve, since each root has its own list |
 | F18 | `testing → e/sub`, `surface ./viaslog` | ownerless `{e/sub}`; `[std:testing/slogtest]`, and `testing` nowhere in it | naming the standard-library package next to the external code, or every one on the path | `./stdlocal`: `[std:testing]` |
 | F19 | `testing → e/sub`, `surface --tests=only ./projret` | row `e`: `S^local = {e/sub}`, `retained_origins` `[std:testing]` | origins of the unprojected row | `--tests=include`: `S^local = {e, e/sub}`, `[tools, std:testing]`. And `./projmir` under `only`: `S^local = {e}`, `[tools]`, so the table keeps today's words; it catches words chosen by the unprojected rows |
 | F20 | `testing → e/sub`, `surface ./mixed ./fpdown` | `ownerless_origins` `[tools]`; row `e`: `S^local = {e/sub}`, `[std:testing]`. The attribution block has today's words, and the table the new ones | one choice of words for the whole screen | `./mixed` alone (F7). And the reverse, `surface ./both`: `ownerless_origins` `[std:testing]`; row `e`: `S^local = {e}`, `[tools]`. The attribution block has the new words, no "Unresolved local boundaries" and no advice, and the table keeps `VIA-LOCAL` |
@@ -1393,7 +1440,8 @@ the counts, and stays wherever such a module is reached.
 | F23 | `testing → tools`, `surface ./mixed` | ownerless `{e}`; boundaries `[tools]`; origins `[tools, std:testing]`; no sentence says that classification settles only some paths | a stated limit on what classification settles | with `tools` first-party: complete, and `who` on `e` root-owned, `[]`. In F7 the same step leaves `e/sub` |
 | F24 | `testing → g`, `./shared`, `surface`, `impact` on `g`, and `who --package` on `g` | rows `g`: `R = {g}`, `L = ∅`, and `h`: `R = {g, h}`, `L = {h}`; in both `S^root = {g}`, `S^local = ∅`, `retained_origins` `[]`. `surface` has the one column `SHARED`, `impact` "through other roots" with 1, and neither names an origin. `who`: owners `g` and `h`, `all_paths_root_owned` false, `[std:testing]`; it names `testing`, its condition is "necessary but not sufficient", with no advice and no "through an unresolved" | moving `g` to `S^local`, or refusing the label, because an unowned path survives too; an origin in a row that `who` alone should show; `who` complete because there are two owners | `./single`, without `h`'s route: `g` still survives; row `g`: `S^root = ∅`, `S^local = {g}`, `[std:testing]`, with the new words. `who`: owner `g`, and `[std:testing]` still. Without the overlay: `./single` has `L = {g}`, and in `./shared` `who` is root-owned, `[]`. Owner sets and plain reachability agree here; `mixedreading`, in F16's controls, tells them apart |
 | F25 | no overlay: `surface ./twice`, and `who --package` on `e` | row `k`: `R = {e, k}`, `L = {k}`, `S^root = ∅`, `S^local = {e}`, `retained_origins` `[tools]`; complete. `who`: owner `k`, `all_paths_root_owned` false, `[tools]`. `tools` is the origin of one path and downstream of the root `k` on another. Today's words | dropping from the origins a module that a direct root also reaches | `./behind`, without the import of `tools`: `L = {e, k}`, `[]`, and `who` root-owned, `[]` |
-| F26 | `testing → g`, `surface ./reenter`, and `who --package` on `g` | row `m`: `R = L = {m}`; `g` ownerless, though `m` reaches it through `inner`, which is in `F0`; `[std:testing]`; incomplete. `who`: no owner, `[std:testing]`, with F1's words | an owner set by plain reachability, which calls `m` the owner and attribution complete; a screen that says no root reaches `g` | `./outer`, without the import of `inner`: `inner` is not in `F0`, `m` owns `g`, `L = {g, m}`; complete, and `who` root-owned, `[]` |
+| F26 | `testing → g`, `surface ./reenter`, and `who --packages --package` on `g` | row `m`: `R = L = {m}`; `g` ownerless, though `m` reaches it through `inner`, which is in `F0`; `[std:testing]`; incomplete. `who`: no owner, `[std:testing]`, with F1's words, and the row "ownerless: no direct root owns it" | an owner set by plain reachability, which calls `m` the owner and attribution complete; a screen that says no root reaches `g` | `./outer`, without the import of `inner`: `inner` is not in `F0`, `m` owns `g`, `L = {g, m}`; complete, and `who` root-owned, `[]` |
+| F27 | no overlay: `surface ./reloc`, and `who --packages --package` on `e` | row `n`: `R = L = {n}`; `e` ownerless, though `n` reaches it through `innerl`, which is in `F0`; `[tools]`; incomplete. `who`: no owner, `[tools]`; the words are under the table | today's sentences kept where every origin is a `local` module; a condition that says "eliminating root paths"; the advice on `tools` lost with them | `./outerl`, without the import of `innerl`: `n` owns `e`, `L = {e, n}`; complete, and `who` root-owned, `[]` |
 
 **F2's words.** `surface` prints the column `NO-ROOT`; "these roots have surface
 that survives only on paths no direct root controls:" with `corp.example/aaa`;
@@ -1405,29 +1453,34 @@ the same, and name `tools` as well, under the root after the table and below the
 split. A test looks for each phrase in its block: "Still reachable through" and
 "no direct root" already stand on two lines of today's `impact`.
 
-**The other words.** On the screens listed below, but for F7's `who --package` on
-`e`, "through a local module" and "through an unresolved" are not printed.
+**The other words.** On the screens listed below, but for F7's `who --package`
+on `e` and F27's, "through a local module" and "through an unresolved" are not
+printed.
 
 - *F1 and F4, `surface`:* no "Unresolved local boundaries", no "Resolve
   ownership". The attribution block and the empty ranking print "no direct root
   controls any path to". F1 names `standard-library package testing`, and F4
   `matched package testing, which belongs to no module`.
 - *F1 and F4, `who`:* "none: no direct root owns this subject." and "No direct
-  root owns this subject, so eliminating root paths cannot remove it.", and
-  nowhere that no root "reaches" it; "through standard-library package testing"
-  in F1, and "from matched package testing, which belongs to no module" in F4; a
-  condition that every path through those origins must be eliminated; no
-  "Resolve ownership".
+  root owns this subject, so cutting the direct-root entry edges alone cannot
+  remove it.", and nowhere that no root "reaches" it; "through standard-library
+  package testing" in F1, and "from matched package testing, which belongs to no
+  module" in F4; a condition that every path through those origins must be
+  eliminated; no "Resolve ownership".
 - *F5:* as F2's, with `matched package testing, which belongs to no module`.
 - *F7, `surface`:* both blocks, the first with `tools` alone and the second with
   `testing`; the count 2 with "no direct root controls any path to them";
   "Resolve ownership in .depmag.json" and "Paths from the other origins may still
   have no direct root."
 - *F7, `who`:* `--module` names both origins, says that every path through them
-  must be eliminated, and advises on `tools` alone, saying that other paths
-  may remain; `--package` on `e/sub` names `testing` under *Ownership*, names
-  `tools` in neither *Ownership* nor *Removal condition*, and advises
-  nothing. `--package` on `e` has only a `local` origin, so its screen is
+  must be eliminated, and advises on `tools` alone, saying that other paths may
+  remain; `--package` on `e/sub` names `testing` under *Ownership*, names
+  `tools` in neither *Ownership* nor *Removal condition*, and advises nothing.
+  `--package` on `e` has only a `local` origin, so its screen is today's but for
+  F27's words.
+- *F27, `who`, and the edited lines of `whobaseline` cases 09 and 15:* the
+  screen under *Reports* for a subject without an owner, with the fixture's own
+  module in the last sentence, and in F27 the row as in F26. Every other line is
   today's.
 - *F8, `who`:* both origins, "necessary but not sufficient", and the advice on
   `tools` with the sentence that other paths may remain.
@@ -1448,10 +1501,22 @@ split. A test looks for each phrase in its block: "Still reachable through" and
 F2 also compares its counts with the build at the base: nothing but the added
 fields and the words changes in cases 1 to 3.
 
-**Protected outputs.** No recorded file is edited. The comparisons of the `who`
-baseline and of `heuristiccues`, and ADR-0008's AC3, insert the fields into each
-expected document, as `insertTargetLocations` does, with these values, *measured*
-from the recorded documents' existing lists:
+**Protected outputs.** Two recorded files are edited, on the owner's answer of
+2026-12-25, and in these lines alone: `whobaseline/09.text.stdout`, lines 18, 27
+and 28, and `whobaseline/15.text.stdout`, lines 28, 37 and 38. In both they read:
+
+```text
+  none: no direct root owns this subject. Every path to it leaves
+  No direct root owns this subject, so cutting the direct-root entry edges alone
+  cannot remove it.
+```
+
+No other recorded file holds any of the three sentences (*measured*). The
+baseline's README records the edit in a dated section, as it does those of cases
+10, 11 and 14. The comparisons of the `who` baseline and of `heuristiccues`, and
+ADR-0008's AC3, insert the fields into each expected document, as
+`insertTargetLocations` does, with these values, *measured* from the recorded
+documents' existing lists:
 
 - `ownerless_origins`: `local_module` `example.com/or/tools` in cases 02, 03 and
   04, `example.com/ol/tools` in 09 and `example.com/oo/tt` in 15; `[]` elsewhere;
@@ -1483,20 +1548,21 @@ Non-binding, except the acceptance criteria.
 
 **Acceptance criteria for the implementation candidate.**
 
-1. F1 to F26 pass, each with its nearest counterexample; F9's mutants are shown to
+1. F1 to F27 pass, each with its nearest counterexample; F9's mutants are shown to
    fail and are not committed.
-2. On every target tested today without an overlay, every screen is byte-identical
-   to the base's, and every document differs by the three fields alone. The
-   candidate compares the two builds once and reports it. The producer line and
-   the document's `producer`, which name the build, are left out of both
-   comparisons. Committed expected screens keep the check after that, captured
-   from the base: `surface` on `ownerless` and on `localboundary`, `impact` on
-   `localboundary`, and `impact --tests=include ./lib2 corp.example/e` on
-   `onlyownerless`, which prints the attribution block. (`ownerless` has no direct
-   root to ask `impact` about.) They pin `--goos`, `--goarch` and `--cgo`,
-   substitute the Go version and the producer as the two existing baselines do,
-   and leave out the count of standard-library packages, which follows the
-   platform and the toolchain.
+2. On every target tested today without an overlay, every screen is
+   byte-identical to the base's, but for the three sentences of `who` for want
+   of an owner (*Reports*), and every document differs by the three fields
+   alone. The candidate compares the two builds once and reports it. The
+   producer line and the document's `producer`, which name the build, are left
+   out of both comparisons. Committed expected screens keep the check after
+   that, captured from the base: `surface` on `ownerless` and on
+   `localboundary`, `impact` on `localboundary`, and `impact --tests=include
+   ./lib2 corp.example/e` on `onlyownerless`, which prints the attribution
+   block. (`ownerless` has no direct root to ask `impact` about.) They pin
+   `--goos`, `--goarch` and `--cgo`, substitute the Go version and the producer
+   as the two existing baselines do, and leave out the count of standard-library
+   packages, which follows the platform and the toolchain.
 3. The run asserts, and stops with an internal error otherwise: the
    `local_module` entries of `ownerless_origins` and of `unowned_path_origins`
    equal `unresolved_local_boundaries` and `unowned_path_boundaries`;
@@ -1516,8 +1582,9 @@ Non-binding, except the acceptance criteria.
 5. The three readers' code is unchanged and F15 holds.
 6. The analysis writes nothing in the target and uses no network, and the refusals
    of overlays are unchanged.
-7. The manual, `docs/ARCHITECTURE.md` and the comments in *Reach* are updated in
-   the same candidate, and `make check` passes on its tip.
+7. The manual, `docs/ARCHITECTURE.md`, and the comments, the reading and the
+   expected words in *Reach* are updated in the same candidate, and `make check`
+   passes on its tip.
 
 ## The owner's answers
 
@@ -1560,6 +1627,15 @@ not accept it.
 absence of plain reachability, which is broader (`spec/depmag_spec.md:1430-1431`).
 So S3, item 3 of the Decision and the proposed `who` screen say "owns".
 
+**Answered on this record's question about today's "reaches", on the same day:**
+`who --packages` says that no direct root owns the package. `who`'s two sentences
+about a subject without an owner are corrected here too, and not in a separate
+change, where every origin is a `local` module as elsewhere: the first says
+"owns", and the second that cutting the direct-root entry edges alone cannot
+remove the subject. Point 8 concerns the retention summaries of `surface` and
+`impact`, and not these. A4 states the exception for the recorded cases 09 and
+15.
+
 **This record's proposals**, which the owner has not decided:
 
 - the wording of S1 to S26 and of A1 to A7, but for the content the directions and
@@ -1567,8 +1643,9 @@ So S3, item 3 of the Decision and the proposed `who` screen say "owns".
 - the correction of §6.3's example (S26), which the owner directed this record to
   propose. Today's example ties `INCOMPLETE` to retained packages, and each of
   those has an owner;
-- leaving "reaches" in the sentences of today's `who` and `who --packages` that
-  *Reach* names, and in §7.2, where it is read as `R_Y`;
+- the same removal sentence of `who` where some origin is not a `local` module,
+  so that the screens share one;
+- leaving "reaches" in §7.2, where it is read as `R_Y`;
 - which paths a block's words are chosen by, before or after the projection of
   `--tests=only` (S8, S12);
 - where the three fields stand, the order of their entries in the document, and
@@ -1582,4 +1659,4 @@ So S3, item 3 of the Decision and the proposed `who` screen say "owns".
 Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`: S1 to S26, A1 to A7 with their
 status lines, the citations the check reports, O7's closing, and the index
-row's status, in one change. The implementation and F1 to F26 follow it.
+row's status, in one change. The implementation and F1 to F27 follow it.
