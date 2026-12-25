@@ -1245,9 +1245,16 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > listed under no owner.
 >
 > **S10 and S12**, with their restatements, are excepted as C6 of ADR-0007 is
-> by its exception for ADR-0016, and no further. The origins are the same with
-> and without `--all-paths`. The passages of §6.4, §8.2, §8.4 and §10.2 quoted in
+> by its exception for ADR-0016, and for the row of `who --packages` that the same
+> section of ADR-0007 changes, and no further. The origins are the same with and
+> without `--all-paths`. The passages of §6.4, §8.2, §8.4 and §10.2 quoted in
 > this record are quoted as they stood before ADR-0016.
+>
+> **AC7** says `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected
+> files untouched. That no longer holds of `09.text.stdout`, whose lines 18, 27
+> and 28 are edited on the owner's decision, or of `15.text.stdout`, whose lines
+> 28, 37 and 38 are. So the statement above that it holds of the other 33 expected
+> files no longer holds of these two; it holds of the other 31.
 
 **A6. ADR-0009.** Appended, as a note:
 
@@ -1430,7 +1437,7 @@ the counts, and stays wherever such a module is reached.
 | F13 | `testing → e/sub`, `surface` and `impact ./direct`, root `e` | row `e`: `R = L = {e}`, `retained_origins` `[]`; `e/sub` ownerless, `[std:testing]`; the module is still reachable after the cut, by no root. `impact`'s attribution block is `surface`'s: it names `testing`, blames no `local` module and gives no advice. The table has the one column `SHARED`, and `impact` "through other roots" with 0, though attribution is incomplete | taking the row's origins from the module; choosing `impact`'s attribution words by the rows; splitting the column because attribution is incomplete | `testing → e`: `S^local = {e}`, and no such block. `testing → e/sub`, `./shared`: incomplete too, one column, and `SHARED` 1 in both rows |
 | F14 | F4's `surface` with `--tests=only` | projected ownerless `0`; `ownerless_origins` `[]`; `ownership_complete` false; the block says that there is nothing on the test-only surface, and names no origin; no "The boundaries and the count below"; neither "Unresolved local boundaries" nor "through a local module"; no advice. `who --tests=only --module testing ./lone corp.example/aaa`: 0 packages on the test-only surface, no owner, `unowned_path_origins` `[matched:testing, matched:testing_test, std:testing]`, and no "through a local module" | the unprojected origins listed beside a count of 0; words chosen by the projected list; `who`'s origins projected; advice given whenever attribution is incomplete | `ownerless`, `./cmd/app`, in the same mode: projected ownerless `0` and boundaries `[]` too, and today's screen with its advice. It catches advice judged on the projected origins |
 | F15 | F2's `surface` document as §14.6's aggregate, against itself as the target | `unscored`, exit 3, with the new fields and with them removed; `corpusownership` and `corpusreport` read both the same | a reader that takes the new list's kinds for a reason to score | the same pair with the aggregate's `retained_via_local` emptied: `unchanged`, exit 0 |
-| F16 | the controls under the table, without an overlay | every screen byte for byte as at the base; every origin `local_module`; the values under the table | new words where the old ones are true | F7, F8 |
+| F16 | the controls under the table, without an overlay | every screen byte for byte as at the base, but for the three sentences of `who` for want of an owner (*Reports*); every origin `local_module`; the values under the table | any other new words, where the old ones are true | F7, F8 |
 | F17 | a unit test of the renderer, once each for the attribution block, a root's origins after `surface`'s table and below `impact`'s split, and `who`, given 13 origins in shuffled order: 2 `local`, 6 `matched_package` and 5 `standard_package`. The last standard one by bytes is not the last given of the 11 that are not `local`. One matched path sorts after every standard one. One standard path has an upper-case letter that puts it first by bytes and last when case is ignored | exactly this sequence: both `local` modules; the 6 matched packages; the first 4 of the 5 standard ones, each kind by path byte by byte; then "... and 1 more". The one omitted is the last standard one by bytes. The document lists 13, in S18's order | a silent cut; the first ten as given, sorted afterwards or not; ten chosen by path alone, or with case ignored; `local` origins counted toward the ten, or cut at ten themselves; the limit on one screen only; one limit shared by all the lists of a screen | without the fifth standard one: all 12, and no such line. 11 `local` and one other: all 12, and no such line. `surface` with two roots of six origins each that are not `local`: all twelve, since each root has its own list |
 | F18 | `testing → e/sub`, `surface ./viaslog` | ownerless `{e/sub}`; `[std:testing/slogtest]`, and `testing` nowhere in it | naming the standard-library package next to the external code, or every one on the path | `./stdlocal`: `[std:testing]` |
 | F19 | `testing → e/sub`, `surface --tests=only ./projret` | row `e`: `S^local = {e/sub}`, `retained_origins` `[std:testing]` | origins of the unprojected row | `--tests=include`: `S^local = {e, e/sub}`, `[tools, std:testing]`. And `./projmir` under `only`: `S^local = {e}`, `[tools]`, so the table keeps today's words; it catches words chosen by the unprojected rows |
