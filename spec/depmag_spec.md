@@ -370,8 +370,9 @@ F0 = packages reachable from the target
 ```
 
 `F0` is the region of the graph the project itself controls. Traversal stops
-at the first edge leaving it, in either direction: an external package, or a
-`local` package whose ownership has not been established.
+at the first edge leaving it, whichever it enters: an external package, a
+`local` package whose ownership has not been established, or a
+standard-library package.
 
 The traversal is seeded by the target's **matched packages**: the packages
 `go list` reports as matched by the target's own patterns (§4.3.1, §8). It is
@@ -659,10 +660,10 @@ The identity assumes two things, and §4.8 states both as the condition for
 checking it. First, that every external package is attributable to at least
 one direct root — `ownership_complete`. Second, that every package a root
 retains is retained through another *root*, `S_X^local = ∅` for every `X`.
-The second does not follow from the first: a package can have a root owner and
-still survive that root's removal along a path through an unresolved `local`
-module, in which case it is lost by no root, owned by one, and the two sides
-of the identity differ by exactly the packages in that position. Both
+The second does not follow from the first: a package can have a single root
+owner and still survive that root's removal along a path that no direct root
+controls (§4.8), in which case it is lost by no root, owned by one, and the two
+sides of the identity differ by exactly the packages in that position. Both
 conditions are computed from the owner sets `R_Y`, whose walk stops at `F0`
 (§3.4), together with the post-removal reachability `S_X` is defined on; when
 either fails the identity is not asserted and the condition is reported
@@ -907,10 +908,12 @@ matched nothing, which would be factually false. Two species reach it:
   pattern: the Go command refuses to mix file arguments with package patterns.
 
 A no-module package **among** the matched packages of an otherwise valid
-anchored target is neither an error nor filtered out. It owns no module and
-contributes no external surface, and the block can be large — `cmd/...`
-resolves to hundreds of standard packages — but that is the user's own naming,
-recorded as such.
+anchored target is neither an error nor filtered out. It owns no module, is
+not itself third-party surface and is no direct root, and the block can be
+large — `cmd/...` resolves to hundreds of standard packages — but that is the
+user's own naming, recorded as such. It is a target root (§3.2), so an external
+package reached from it is part of the target's surface. Where no direct root owns that
+package, it is ownerless (§4.8).
 
 ### 4.4 The `local` bucket is always visible
 
@@ -1337,34 +1340,39 @@ This also breaks the target-level identity of §3.4, which assumes every
 external package is attributable to at least one root.
 
 DepMag must not present root-level ranking as complete in this state. It
-reports the condition explicitly:
+reports the condition explicitly. For the target above, this is an excerpt of
+`surface`'s screen, the attribution block alone:
 
 ```text
-Third-party surface — ./cmd/server
-  external packages:  80
-  external modules:   12
-
 Ownership attribution
   INCOMPLETE
 
 Unresolved local boundaries
-  example.com/foo      [go.work]
-  example.com/bar      [replace -> ./third_party/bar]
+  example.com/bar  [replace -> ./third_party/bar]
+  example.com/foo  [go.work]
 
 Ownerless external packages
-  27  (every path to them leaves the first-party closure through a
-       local module, so no direct root owns them)
+  80  (every path to them leaves first-party code your target reaches
+      on its own, through a local module, so no direct root owns them)
 
 Resolve ownership in .depmag.json before relying on root-level rankings.
 ```
+
+"First-party code your target reaches on its own" is `F0`, as §2.4 defines it.
+The words are those of the legend that DepMag prints for a ranking's `REACH`,
+where §6.2's example says "the first-party closure".
 
 Machine-readable results carry the same fact:
 
 ```json
 {
   "ownership_complete": false,
-  "unresolved_local_boundaries": ["example.com/foo", "example.com/bar"],
-  "ownerless_external_packages": 27
+  "unresolved_local_boundaries": ["example.com/bar", "example.com/foo"],
+  "ownerless_external_packages": 80,
+  "ownerless_origins": [
+    {"kind": "local_module", "path": "example.com/bar"},
+    {"kind": "local_module", "path": "example.com/foo"}
+  ]
 }
 ```
 
@@ -1394,55 +1402,114 @@ owners(p) = { X : p ∈ R_X }
 ownership_complete  ⟺  ∀ reachable external p : owners(p) ≠ ∅
 ```
 
-A package with no frontier-root owner is **ownerless**: every path to it
-leaves `F0` through an unresolved `local` module. Only the local boundaries
-lying on ownerless paths are reported as unresolved; a `local` module sitting
-downstream of a root is not a boundary and is not listed.
+Owner sets are defined for reachable external packages and for no others. An
+external package whose owner set is empty is **ownerless**. A package that is
+not external has no owner set, and is not ownerless.
+
+Take a path in the graph from a target root to an external package, and on it
+the first package after its last package in `F0`, or its first package where none
+is in `F0`. Where that package is external, the edge into it is an entry edge, and the
+rest of the path is that direct root's. Where it is not, no direct root controls
+the path: the path is **unowned**, and that package is its **origin**. An origin
+is of one of three kinds:
+
+```text
+local_module      a package of a `local` module; the module is what is named
+standard_package  a standard-library package that a package of F0 imports
+matched_package   a matched package that owns no module, first on the path
+```
+
+Every path to an ownerless package is unowned. A package that has an owner can
+have an unowned path as well. The standard library as distributed imports no
+external package; an `-overlay` in `GOFLAGS` can make it import one.
+
+`unresolved_local_boundaries` holds the `local_module` origins of the paths to
+ownerless packages, and no others. An origin is determined path by path: the
+same `local` module can be the origin of one path and lie downstream of a direct
+root, or of another origin, on another. One that is the origin of no path to an
+ownerless package is not listed. The list repeats entries of
+`ownerless_origins`, as `unowned_path_boundaries` does of `unowned_path_origins`
+(§8.4). They are kept for the readers of version 1, as an exception to §8.4's
+rule on views, since the document already carries what they hold, and to §16
+principle 24. The producer asserts that they agree.
 
 Under a test-aware load one package can be several variant nodes (§10.3), and
-`p` above is the package path, not the node. A path's owners are the union of
-the owners of its variants. A path is ownerless only when no variant of it has
-an owner, and `ownership_complete` is judged on those merged owner sets, one
-per reachable external package path. A variant reached only through a `local`
-module does not make its package ownerless when another variant of the same
-package has a root owner: that is the "too narrow" case above, with the two
-routes arriving at different variants of one package.
+`p` above is the package path, not the node. A package path's owners are the
+union of the owners of its variants. A package path is ownerless only when no
+variant of it has an owner, and `ownership_complete` is judged on those merged
+owner sets, one per reachable external package path. A variant reached only
+along unowned paths does not make its package ownerless when another variant of
+the same package has a root owner: that is the "too narrow" case above, with
+the two routes arriving at different variants of one package. The origins
+reported for a package are those of the unowned paths to any of its variants.
 
-#### `SHARED` is not "shared with other roots" when boundaries exist
+#### When `SHARED` is "shared with other roots"
 
 `S_X` is defined as `R_X ∩ after` — X's reachable surface that survives
 cutting `X`. The `surface` table labels it *packages that remain reachable
-through other roots*. That label is only true when every surviving path is
-itself root-owned.
+through other roots*. That label is true of a package exactly when another
+direct root owns it: `p ∈ R_Y` for some `Y ≠ X`, by §3.4's walk and not by plain
+reachability. Such a root supplies at least one path that survives the cut. The
+label does not say that every surviving path is root-owned, since the package can
+have an unowned path as well. `impact` answers what remains reachable through
+other dependencies (§1), and `surface` counts the same set: the package is in
+`S_X^root`. `who` answers what must be eliminated to remove it (§1): it says
+that an unowned path exists and names its origin.
 
-With an unresolved local boundary, a package can survive through
-`F0 -> L -> ...` rather than through another root. Reporting it as shared
-with other roots would be false.
+Where `X` is the only owner of a package that has an unowned path, the package
+survives along such paths alone, as `F0 -> L -> ...` through a `local` module, and
+through no other root. Reporting it as shared with other roots would be false.
 
 `S_X` is therefore split:
 
 ```text
 S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )              retained through another root
-S_X^local = S_X \ S_X^root                        retained only via an
-                                                   unresolved local boundary
+S_X^local = S_X \ S_X^root                        retained through no other
+                                                   direct root
 ```
+
+`S_X^local` is everything retained outside the other direct roots, whatever
+retains it. Neither its name nor that of `retained_via_local`, the field that
+carries it, says that a `local` module does. Each package in it has `X` as its
+only owner and has an unowned path, and the origins of those paths say what
+retains it.
 
 `S_X^root` is written on the owner sets rather than on a fresh reachability
 computation deliberately. `Reachable( ⋃_{Y ≠ X} E_Y )` read as plain graph
 reachability — the sense §3.2 uses — is not the same set: it follows paths
 that re-enter `F0` and leave again elsewhere, so a package retained only
-through an unresolved `local` boundary can appear inside it and be labelled
+along an unowned path can appear inside it and be labelled
 *retained through another root*, which is the false label this subsection
 exists to prevent. `R_Y` stops at `F0` (§3.4), and that is the traversal
 meant here.
 
 Display rules:
 
-- when `S_X^local` is empty for every root — the common case — the table shows
-  a single `SHARED` column and the "through other roots" label is accurate;
-- when any `S_X^local` is non-empty, the column is split, or `SHARED` is
-  relabelled `RETAINED` with the local portion reported separately. The
-  "through other roots" wording is never used over an unresolved boundary.
+- when the reported `S_X^local` of every root is empty — the common case — the
+  table shows a single `SHARED` column and the "through other roots" label is
+  accurate;
+- when any root's reported `S_X^local` is non-empty, the column is split, or
+  `SHARED` is relabelled `RETAINED` with the packages of `S_X^local` reported
+  separately. The "through other roots" wording is never used over them;
+- a report uses words that blame a `local` module alone, such as "only across
+  an unresolved local boundary", only where every origin of the paths concerned
+  is a `local` module, and advises classifying one to settle ownership only
+  where at least one is. The paths concerned are, for incomplete attribution,
+  on whichever screen states it, the paths to every ownerless package of the
+  target, before §10.2's projection; for what is retained, the unowned paths to
+  every root's reported `S_X^local`; for `who`, those to the subject;
+- where some origin of the paths concerned is not a `local` module, the report
+  names the reported origins of its own scope (§8.4), of every kind: for
+  incomplete attribution `ownerless_origins`, for what one root retains that
+  root's `retained_origins`, and for `who` `unowned_path_origins`. One list on a
+  screen shows its origins in §8.4's order, by `kind` and then `path`, each
+  compared byte by byte: every `local_module` one, and the first ten of the
+  others. Where it omits any, it says how many. The document lists every origin.
+  An empty list names none;
+- where every origin of the unowned paths to every root's reported `S_X^local` is
+  a `local` module, a summary of what a root retains may say that packages are
+  retained across an unresolved local boundary without saying which `local`
+  module retains them: `retained_origins` and `who` say it.
 
 #### `who` under incomplete attribution
 
@@ -1460,7 +1527,14 @@ Removal condition
   Resolve ownership of example.com/foo to determine the full condition.
 ```
 
-Reporting a removal condition as complete when an unresolved path exists would
+Where an origin is not a `local` module, `who` names it, within the limit of
+ten above, and says that the paths from it must be eliminated too. Where no
+origin is a `local` module, classifying `local` modules gives the subject no
+further direct root, and `who` does not advise it. Where one is, a
+classification can settle paths from other origins as well, or leave them, and
+no report says which.
+
+Reporting a removal condition as complete when an unowned path exists would
 be the same class of error as under-reporting surface.
 
 #### Rules
@@ -1478,8 +1552,8 @@ be the same class of error as under-reporting surface.
   (§14.4).
 
 Incomplete attribution is a reportable state, not an error. Refusing to run
-would be worse: the unresolved boundary is exactly what the user needs to be
-told about.
+would be worse: the origin of the paths no direct root controls is exactly what
+the user needs to be told about.
 
 ---
 
@@ -1615,8 +1689,8 @@ github.com/prometheus/client_golang        38      7      31     5     4
           first-party closure (§3.4)  (= LOST + SHARED)
   LOST    packages lost if this target's direct-import edges to the root are cut
   SHARED  packages that remain reachable through other roots
-          (label valid only while attribution is complete and no root has
-           retained-via-local surface; otherwise the column splits — §4.8)
+          (label valid only while the reported S_X^local is empty for
+           every root; otherwise the column splits — §4.8)
   AFF     modules losing at least one package
   FULL    modules losing every reachable package
 
@@ -1670,29 +1744,62 @@ Retained modules
       github.com/hashicorp/consul/api
 ```
 
-The retained figure is always shown as its split (§4.8). When
-`via unresolved local` is zero — the common case — a reporter may collapse the
+The retained figure is always shown as its split (§4.8). When this root's
+reported `S_X^local` is empty — the common case — a reporter may collapse the
 two lines into a single `Shared packages` row using the "through other roots"
-wording. It may not do so when the local portion is non-zero.
+wording. It may not do so when that set is not empty. Where the two lines are
+not collapsed, their labels depend on every root: where the reported
+`S_X^local` of every root of the target is empty, the split has the labels of
+the example above. Where some root's is not, the line of the part that another
+direct root owns reads `through another direct root`, whatever the origins,
+and the other line blames a local boundary only where every origin of the
+unowned paths to every root's reported `S_X^local` is a `local` module (§4.8).
 
 Under incomplete attribution `impact` runs normally and states the condition,
 because the marginal effect of cutting this root's entry edges is still
-exactly computable; what is not computable is whether the retained surface is
-owned by anything:
+exactly computable. So is which of the retained packages another direct root
+owns: the split shows it. The rest are retained only along unowned paths, which
+no direct root controls. With a `local` module as the only origin:
 
 ```text
-google.golang.org/grpc
-
 Ownership attribution
-  INCOMPLETE — 12 retained packages are reachable only through
-  an unresolved local boundary (example.com/foo)
+  INCOMPLETE
 
-  Reachable packages   111
-  Packages lost         71
-  Retained              40
-    through other roots 28
-    via unresolved local 12
+Unresolved local boundaries
+  example.com/foo  [go.work]
+
+Ownerless external packages
+  9  (every path to them leaves first-party code your target reaches
+      on its own, through a local module, so no direct root owns them)
+
+Resolve ownership in .depmag.json before relying on root-level rankings.
 ```
+
+This is an excerpt of the screen for `google.golang.org/grpc`: the attribution
+block, which `surface` prints for the same target too (§4.8). Below the direct
+import edges, the same screen has the split:
+
+```text
+After removing those direct-import edges
+
+  Reachable packages                  111
+  Packages lost                        71
+  Retained                             40
+    through another direct root        28
+    via an unresolved local boundary   12
+```
+
+Unless its two lines are collapsed, the split has these two labels where the
+reported `S_X^local` of some root of the target is not empty and every origin
+of the unowned paths to every root's reported `S_X^local` is a `local` module.
+Where the reported `S_X^local` of every root is empty, it has the labels of
+the example at the start of §6.3.
+
+The 9 and the 12 are different packages. The 9 have no owner in the target, so
+they are in no root's `R_X` and in no part of this split. The 12 are in this
+root's `R_X`: this root was their only owner before the cut, and they survive
+the cut along unowned paths. Each figure can be zero while the other is not
+(§4.8). The figures are illustrative.
 
 `LOST` remains valid in this state: it is derived from this root's entry edges
 alone and does not depend on who owns the remainder.
@@ -1837,7 +1944,8 @@ Exhaustive enumeration is available behind `--all-paths` and is never the
 default. The flag is accepted for a package or a module subject and selects
 no subject kind. It does not change subject resolution or ambiguity
 handling, the owners or their order, the package counts, ownership, or
-completeness and its boundaries: each is exactly as without the flag. A
+completeness, its boundaries and its origins: each is exactly as without the
+flag. A
 subject that is not external is answered exactly as without the flag, in
 both formats. A subject that no direct root owns has the same screen as
 without the flag: no path is listed for an owner that does not exist, and
@@ -2130,7 +2238,15 @@ type MatchedPackages []PackageID
 type Attribution struct {
     Complete                  bool         // no reachable external package is ownerless
     OwnerlessPackages         []PackageID
-    UnresolvedLocalBoundaries []ModuleID   // only boundaries on ownerless paths
+    UnresolvedLocalBoundaries []ModuleID   // the local_module entries of OwnerlessOrigins
+    OwnerlessOrigins          []Origin     // of the paths to OwnerlessPackages
+}
+
+// Origin is where a path that no direct root controls comes from (§4.8). Path
+// is a module path for local_module, and a package path otherwise.
+type Origin struct {
+    Kind string // "local_module", "matched_package" or "standard_package"
+    Path string
 }
 
 type DirectRoot struct {
@@ -2304,7 +2420,8 @@ type ImpactResult struct {
     ReachablePackages []PackageID   // R_X
     LostPackages      []PackageID   // L_X
     RetainedByRoot    []PackageID   // S_X^root
-    RetainedViaLocal  []PackageID   // S_X^local
+    RetainedViaLocal  []PackageID   // S_X^local: retained through no other direct root
+    RetainedOrigins   []Origin      // of the unowned paths to RetainedViaLocal (§4.8)
 
     // SharedPackages() = RetainedByRoot ∪ RetainedViaLocal = S_X
 
@@ -2346,7 +2463,8 @@ type OwnershipResult struct {
     RequiresAllOwnershipPaths bool
 
     Complete            bool         // no unowned path reaches the subject
-    UnresolvedBoundaries []ModuleID  // local boundaries on unowned paths
+    UnresolvedBoundaries []ModuleID  // the local_module entries of UnownedPathOrigins
+    UnownedPathOrigins   []Origin    // of the unowned paths to the subject (§4.8)
 }
 
 type OwnerResult struct {
@@ -2378,7 +2496,8 @@ every result carries: `schema_version`, `producer` (below), `target`, `target_lo
 §7.6), `config` (absent when none was selected, §8), `classification`,
 `findings` (§7.7), `matched_packages`, `first_party_modules` (§4.3.1's set, the
 modules owning a matched package), `modules`, and §4.8's `ownership_complete`,
-`unresolved_local_boundaries` and `ownerless_external_packages`. A module
+`unresolved_local_boundaries`, `ownerless_external_packages` and
+`ownerless_origins`. A module
 record carries §4.6's `module`, `class`, `decided_by` and `rules`, its
 `version`, and `replace`, which is `null` on a module that is not replaced
 and otherwise has `path`, `version`, `rel_dir` and `path_withheld`. A module
@@ -2408,7 +2527,10 @@ command. It says what shape a document has, and never that two results are
 comparable.
 Version 1 is the shape this section states. A version-1 document without
 `producer`, or without `target_locations`, has an earlier shape of version 1 and is not
-malformed, and a reader of version 1 requires neither.
+malformed, and a reader of version 1 requires neither. The same holds of one
+without `ownerless_origins`, `retained_origins` or `unowned_path_origins`: it
+leaves the origins (§4.8) unreported. Their absence does not say that there are
+none, or that a `local` module retains anything.
 
 `producer` reports the build information the Go toolchain recorded in the DepMag
 program that wrote the document: `version`, the DepMag module's version as
@@ -2434,7 +2556,8 @@ which §8 sets only on a module source, and `test_only` and `paths_reported`
 (below); a `not_third_party` answer carries only its own fields. Package
 lists are in canonical package order (§8), module lists in module-path
 order, `roots` and `owners` by root, module rows by module, edges by tail
-then head, and `shortest_path` and each path in `paths` in path order, from
+then head, origins by `kind` and then `path`, each compared byte by byte, and
+`shortest_path` and each path in `paths` in path order, from
 the head of an entry edge to the subject. The paths in one `paths` list are
 in ascending order: fewer package paths first, then, at the first position
 where two paths differ, by the package paths there, compared byte by byte.
@@ -2460,8 +2583,11 @@ The `surface` payload carries `packages`, §6.2's `external_modules` count
 under §14.4's name, and under `roots` one row per direct root, in `root`
 order (§6.2's ordering and §10.2's "sorted last" order the table): `root`,
 `reachable_packages`, `lost_packages`, `retained_by_root`,
-`retained_via_local`, `shared`, `affected_modules` and
-`fully_removed_modules`, the per-root quantities of §14.4. The `impact`
+`retained_via_local`, `retained_origins`, `shared`, `affected_modules` and
+`fully_removed_modules`, the per-root quantities of §14.4 and the origins (§4.8)
+of the unowned paths to the row's `retained_via_local`. An origin is
+`{ kind, path }`, and one list holds each once. The lists are per row and per
+target: which package an origin leads to is not in them. The `impact`
 payload is the same row for the named root, with what the table does not
 show: `entry_edges_removed`, each edge `{ from, to }` with its tail in `F0`
 (§2.6); §3.5's per-module accounting, §8.1's `Modules`, emitted as
@@ -2469,8 +2595,9 @@ show: `entry_edges_removed`, each edge `{ from, to }` with its tail in `F0`
 
 Under `--tests=only` the reported sets are projected (§10.2): the rows, the
 module rows, `external_modules`, `root_still_reachable`, `root_owners_after`
-and `ownerless_external_packages`, and `unresolved_local_boundaries` holds
-the boundaries on paths to the projected ownerless packages.
+and `ownerless_external_packages`. `ownerless_origins` and each row's
+`retained_origins` hold the origins of the unowned paths to the projected
+packages, and `unresolved_local_boundaries` the `local_module` ones of the first.
 `ownership_complete` is not projected; it is judged on everything the target
 reaches with its tests. Nor is `entry_edges_removed`: it names the cut, made
 in `G_test`, so a root can carry edges beside an empty projected
@@ -2522,11 +2649,13 @@ payload carries:
   each owner's `subject_packages_reached` are projected (§10.2), so an owner
   can reach 0, and `test_only` states whether no package of the subject is in
   `P_runtime`; in other modes `test_only` is omitted, as `effective_context`
-  determines. §8.2's `Complete` and `UnresolvedBoundaries` are emitted as
-  `all_paths_root_owned` and `unowned_path_boundaries`. They are about paths
-  to this subject, while §4.8's `ownership_complete` and
-  `unresolved_local_boundaries`, in the same envelope, are about ownerless
-  packages in the target. A subject with root owners can still be reachable
+  determines. §8.2's `Complete`, `UnresolvedBoundaries` and
+  `UnownedPathOrigins` are emitted as `all_paths_root_owned`,
+  `unowned_path_boundaries` and `unowned_path_origins`. They are about paths
+  to this subject, while §4.8's `ownership_complete`,
+  `unresolved_local_boundaries` and `ownerless_origins`, in the same envelope,
+  are about ownerless packages in the target. A subject with root owners can
+  still be reachable
   along a path no root controls (§4.8, "Too narrow"), so `all_paths_root_owned`
   can be false where `ownership_complete` is true.
   Each owner's `shortest_path` is its one shortest path (§6.4). With
@@ -2867,7 +2996,8 @@ Command semantics under `--tests=only`:
   which direct roots own the subject and what follows from that: the owners,
   one shortest path per owner or, with `--all-paths`, every path per owner
   (§6.4), the removal condition, and whether that
-  condition is complete, with the boundaries that make it incomplete. It does
+  condition is complete, with the origins of the paths that make it
+  incomplete (§4.8). It does
   not mean the package counts. Ownership in this sense is computed in `G_test`
   and is not projected, because a test-only route may pass through runtime
   packages and truncating those paths would produce false owners. The package
@@ -3275,7 +3405,8 @@ Retention has two causes, and the statistic must separate them:
 
 ```text
 retained through another root      the phenomenon of interest
-retained via an unresolved local   an artefact of incomplete ownership
+retained through no other root     only along paths no direct root controls:
+                                   an unresolved local, or another origin (§4.8)
 ```
 
 Only the first counts as co-ownership. Targets with
@@ -3684,8 +3815,9 @@ deferred for demand.
 12. Attribution is incomplete exactly when a reachable external package has no
     frontier-root owner — not merely because a `local` module exists somewhere
     in the graph. Incompleteness is reported, never hidden and never fatal.
-13. Retained surface is only called "shared with other roots" when every
-    surviving path is root-owned.
+13. Retained surface is only called "shared with other roots" when another
+    direct root owns it, and so supplies at least one surviving path. A path that
+    no direct root controls can survive as well, and `who` then names its origin.
 14. Target scoping is core semantics, not a filter.
 15. Per-root reachable and retained sets overlap across roots; never imply additivity.
 16. `who` accepts module and package subjects. For an external subject it

@@ -1,6 +1,6 @@
 # ADR-0016 — Owner sets, and where a path that no direct root controls comes from
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-24
 
 This record proposes specification text and appended amendments to ADR-0003,
@@ -2019,3 +2019,12 @@ Change to `Accepted` only after explicit human approval and a corresponding
 normative update to `spec/depmag_spec.md`: S1 to S26, A1 to A7 with their
 status lines, the citations the check reports, O7's closing, and the index
 row's status, in one change. The implementation and F1 to F28 follow it.
+
+## Owner acceptance
+
+The owner accepted this record as proposed on 2026-12-25 at
+`539f6a3b3eabd321e72a3004f1229f0ef2e7ba6f`, including the proposals in *The owner's
+answers*. The commit that sets this status applies S1 to S26 and A1 to A7,
+updates the affected specification citations, closes O7 and sets the index
+row to Accepted. The earlier passages describe the record while it was
+Proposed. The implementation and F1 to F28 follow in a candidate.

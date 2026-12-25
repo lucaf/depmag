@@ -1,6 +1,6 @@
 # ADR-0008 — `who --all-paths`: every path per owner
 
-**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015")
+**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015"); 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016")
 **Date:** 2026-11-01
 
 ## Owner acceptance
@@ -1851,3 +1851,30 @@ exit of 2. Where the run exits 2 because standard output did not take the
 document in full, standard output can hold a beginning of it, which is not
 a document (§8.4). The rest of D9 is unchanged: enumeration still completes
 before any byte is written.
+
+## Amended by ADR-0016
+
+**D1.** A route that no direct root controls leaves `F0` through a `local`
+module or through a standard-library package, or starts at a matched package
+outside `F0` and never enters it. `who` names its origin (§4.8). It is still
+listed under no owner.
+
+**S10 and S12**, with their restatements, are excepted for everything that
+ADR-0007's exception for ADR-0016 changes, with `--packages` as without it, and
+no further: the added fields, the screens where some origin is not a `local`
+module, `who`'s two sentences on a subject without an owner, and the row of
+`--packages`. The origins are the same with and without `--all-paths`.
+
+**S3** says that a subject with no owner "keeps its screen". That is said of the
+flag, and holds: the screen is the same with `--all-paths` as without it. The
+screen itself changes as S12's exception says.
+
+The passages of §6.4, §8.2, §8.4 and §10.2 quoted in this record are quoted as
+they stood before ADR-0016.
+
+**AC7** says `TestWhoDefaultOutputMatchesTheBaseline` passes with its expected
+files untouched. Once ADR-0016 is implemented, that does not hold of
+`09.text.stdout`, whose lines 18, 27 and 28 are edited on the owner's decision,
+or of `15.text.stdout`, whose lines 28, 37 and 38 are. So the statement above
+that it holds of the other 33 expected files does not then hold of these two; it
+holds of the other 31.

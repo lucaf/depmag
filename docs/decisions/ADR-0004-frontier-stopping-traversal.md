@@ -1,6 +1,6 @@
 # ADR-0004 — Frontier-stopping traversal, and the guard the §3.4 identity actually needs
 
-**Status:** Accepted
+**Status:** Accepted; **Amended:** 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016")
 **Date:** 2026-09-06
 
 Drafted by an agent. `Proposed` is the only status an agent may assign; only
@@ -876,3 +876,41 @@ closes on acceptance alone, because a defect in the specification is closed by
 the specification changing. Accepting Alternative D instead closes D8 by
 deleting the identity, and leaves D7 needing rules 1 and 5 and D9 needing
 rule 4 regardless.
+
+## Amended by ADR-0016
+
+**Lemma 3's first claim is withdrawn.** It said that a path `π` from a target
+root to an external package always has an edge whose tail is in `F0`, because a
+matched package owning no module reaches no external package. A path can start
+at such a package and never enter `F0`. The lemma now has that edge as a
+premise: *let `p` be external and `π` a path from a target root to `p` with at
+least one edge whose tail is in `F0`.* From "Let `(u → v)` be the **last** such
+edge" on, it reads as before.
+
+**Proposition 1.** In place of "Then `p ∈ before`, so some path `π` from a
+target root reaches it, and `π`'s first vertex is a matched package. Apply
+Lemma 3.", read: *Then `p ∈ before`; let `π` be any path from a target root to
+`p`. Since `p ∉ after_A`, `π` uses an edge of `E_A`, or it would survive the
+cut. That edge's tail is in `F0` (§2.6), so Lemma 3 applies to `π`.* The rest
+is unchanged.
+
+**Proposition 2.** `p ∈ L_A` gives the same premise for every path to `p`, so
+its argument stands with Proposition 1's.
+
+**Propositions 3 and 4** do not use the claim. Proposition 4 needs `S_X^local`
+to be all of `S_X \ S_X^root`, and it is.
+
+**A package with an unowned path** (§4.8) is in no `L_X`: such a path has no
+entry edge once its part before the origin is replaced by Lemma 2's, or has
+none to begin with, so it survives every cut.
+
+Where this record, its appendix included, says that `S_X^local` is retained
+only via an unresolved `local` boundary, or that a package survives a root's
+removal through an unresolved `local` module, the cause is one of those §4.8
+names. Where it says that "a package can have a root owner and" still survive that
+root's removal, and is then owned by one, it speaks of a package with a single
+root owner. The sets and the guard are as accepted.
+
+Where this record says that a report would print §4.8's ownerless gloss, "every
+path to them leaves the first-party closure through a local module, so no direct
+root owns them", it quotes §4.8 as it stood before ADR-0016.

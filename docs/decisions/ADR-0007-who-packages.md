@@ -1275,3 +1275,38 @@ inserts `"target_locations": [],` into each expected document. The expected
 files were not edited for it. `cmd/depmag/testdata/whobaseline/README.md`,
 *The target_locations insertion (2026-11-27, ADR-0011)*, gives the rule. No
 screen of the baseline changes with it.
+
+## Exception — origins of paths no direct root controls (ADR-0016)
+
+C6 is excepted for this and nothing else, beside the exceptions above. The
+implementation of ADR-0016 makes the changes. Every document carries
+`ownerless_origins`, and `who`'s `"owners"` answer carries
+`unowned_path_origins`. `surface` rows and the `impact` payload carry
+`retained_origins`. A screen changes only where some origin of the paths §4.8
+calls concerned is not a `local` module, and, whatever the origins, in the row
+of `--packages` named below and in two sentences of `who` about a subject
+without an owner:
+
+- "none: no direct root reaches this subject." reads "none: no direct root owns
+  this subject.";
+- "No direct root's path reaches this subject, so eliminating root paths cannot
+  remove it." reads "No direct root owns this subject, so cutting the
+  direct-root entry edges alone cannot remove it."
+
+A root can reach such a subject by re-entering `F0`, and does not own it. For
+the same reason the row of `--packages`, in the layout above, reads "ownerless:
+no direct root owns it" in place of "ownerless: no direct root reaches it".
+
+Condition D's baseline holds the two sentences in cases 09 and 15: lines 18, 27
+and 28 of `09.text.stdout`, and lines 28, 37 and 38 of `15.text.stdout`. The
+implementation of ADR-0016 edits them, on the owner's decision, and records the
+edit in `cmd/depmag/testdata/whobaseline/README.md`. From then on the statements
+above that the other expected files are as captured do not hold of these two. No
+other line of an expected file is edited for this record: the comparison then
+inserts `ownerless_origins` and `unowned_path_origins`, as it inserts
+`target_locations`.
+
+Step 3 of A3's derivation quotes §4.8's former definition. It now reads: by
+§4.8 every path to an ownerless package is unowned. Its conclusion, and A3,
+are unchanged. The other passages of §4.8, §8.2, §8.4 and §10.2 quoted in this
+record are quoted as they stood before ADR-0016.

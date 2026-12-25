@@ -1165,3 +1165,18 @@ insertion. The expected files were not edited for it.
 `cmd/depmag/testdata/whobaseline/README.md`, *The target_locations insertion
 (2026-11-27, ADR-0011)*, gives the rule. The comparison of the three
 `heuristiccues` documents, A2, B2 and C2, makes the same insertion.
+
+## Note — the recorded documents' comparisons since ADR-0016
+
+Once ADR-0016 is implemented, every document carries `ownerless_origins`, and
+each `surface` row `retained_origins`. The comparisons of the recorded documents
+then insert both, as they insert `target_locations`. No recording of
+`heuristiccues` is edited, and no screen there changes. Of the `who` baseline,
+the implementation of ADR-0016 edits lines of cases 09 and 15, as ADR-0007's
+exception for ADR-0016 says.
+
+The annotation made at ADR-0010's adoption to *Other first-release workstreams*
+says that the `who` baseline's files are kept as captured. Beside those lines and
+the ones the notes above except, the implementation of ADR-0016 corrects the
+"about" text of the baseline's `cases.json`, on the owner's decision, and no other
+member of that file.

@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-08-28
 **Revised:** 2026-08-30 (r12)
-**Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011); 2026-12-18 — when a pattern outside the analysis root stops a run instead of being recorded, and the cache stop (ADR-0013)
+**Accepted:** 2026-09-04; **Amended:** 2026-11-26 — sentences on a member outside the analysis root (ADR-0011); 2026-12-18 — when a pattern outside the analysis root stops a run instead of being recorded, and the cache stop (ADR-0013); 2026-12-25 — what rule 8's "contributes no external surface" means (ADR-0016)
 
 Accepted by the owner at r12, unchanged. The one genuinely semantic decision
 in this document — the §16 principle 8 qualification, and the same
@@ -1445,3 +1445,13 @@ conditions. A pattern that starts at the cache, as `./modcache/...`, is
 not ended by that stop and is a valid target with `./vendor/...`'s
 consequence. Rule 1's list of what is refused is §2.1's list as ADR-0013
 rewrites it.
+
+## Amended by ADR-0016
+
+Rule 8 says that a no-module package among the matched packages "contributes
+no external surface". It is read of the package itself: it is not third-party
+surface and is no direct root. It is a target root, so an external package
+reached from it is in the target's surface, and is ownerless where no direct
+root owns it. As accepted, the sentence rested on the standard library
+reaching no external package, which an `-overlay` in `GOFLAGS` can make false.
+The rest of rule 8 is unchanged.

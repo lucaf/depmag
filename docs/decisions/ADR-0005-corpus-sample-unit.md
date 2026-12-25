@@ -792,3 +792,14 @@ The owner accepted this record with the corresponding normative update to
 the corpus method before any corpus result is computed or seen. Acceptance
 does not waive the remaining admission, aggregate-acquisition or coverage
 requirements.
+
+## Note — ownerless packages and `retained_via_local` since ADR-0016
+
+The sentence of §4.8 quoted above, "every path to it leaves `F0` through an
+unresolved `local` module", is replaced: an ownerless package is an external
+one with an empty owner set, whatever its paths. `retained_via_local` keeps
+its set, so what the checker reads, counts and calls `unscored` is unchanged.
+An empty relation can likewise be the trace of another origin that §4.8 names.
+The checker ignores the three fields ADR-0016 adds. §2.4's sentence on where
+traversal stops, and §4.8's on a `local` module downstream of a root, are quoted
+above as they stood before ADR-0016.

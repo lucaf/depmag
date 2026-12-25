@@ -2739,3 +2739,22 @@ the `direct` fallback served the module. It does not cover any other platform,
 or the missing-dependency case with the installed binary. It does not cover
 `go run …@v0.1.0` from the public proxy either, which stays unmeasured. No
 decision of this record changes.
+
+## Note — inserted fields since ADR-0016
+
+Once ADR-0016 is implemented, the comparisons this record describes insert the
+fields ADR-0016 adds beside `producer`. Nothing about the producer changes.
+
+*The who-baseline captures and their provenance* says the 36 files and
+`cases.json` are not edited or regenerated. On the owner's decision, the
+implementation of ADR-0016 edits lines 18, 27 and 28 of
+`whobaseline/09.text.stdout` and lines 28, 37 and 38 of
+`whobaseline/15.text.stdout`. The baseline's README then records the edit in a
+dated section, which is from then on the provenance of those lines. The notes
+above give the provenance of the lines they name, and the capture remains the
+provenance of every other line. No `heuristiccues` recording is edited for it.
+
+In `cases.json` that implementation corrects one member, also on the owner's
+decision: the "about" text, which says that the output is "as the baseline build
+printed it" and is untrue of the edited lines. Every other member stays as it is,
+and nothing is regenerated. The README's dated section records this edit too.
