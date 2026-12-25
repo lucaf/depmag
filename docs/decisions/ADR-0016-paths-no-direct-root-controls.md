@@ -1588,14 +1588,16 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 - comments and test messages that quote or paraphrase the display rules S8 amends,
   or §6.3's rule that S12 rewords, are checked against the new words and follow
   them where they differ: `internal/report/surface.go:29` and `:390-391`,
-  `internal/report/impact.go:121-129` and `:179-180`,
-  `internal/report/render_test.go:818-820`, `:842-843` and `:863-865`,
-  `internal/report/attribution_test.go:68-72` and `:210-211`, and
-  `internal/reach/impact_test.go:444-446`. Three records quote or paraphrase them,
-  and stay: `docs/implementation/MILESTONE-0009.md:324-333`,
-  `docs/implementation/MATRIX-READINGS.md:363-369` and
-  `docs/implementation/DEFECTS.md:1375-1380`. A paraphrase in words no search used
-  may remain;
+  `internal/report/impact.go:121-129`, `:179-180` and `:196-199`,
+  `internal/report/render_test.go:818-820`, `:842-846` and `:863-865`,
+  `internal/report/attribution_test.go:68-72` and `:210-214`,
+  `internal/reach/impact.go:194-196`, and `internal/reach/impact_test.go:444-446`.
+  Records quote or paraphrase them too, and stay, listed here or not: among them
+  `docs/implementation/MILESTONE-0007.md:82-83`,
+  `docs/implementation/MILESTONE-0009.md:324-333`,
+  `docs/implementation/MATRIX-READINGS.md:364-369`, and
+  `docs/implementation/DEFECTS.md:1375-1380`, `:2782-2783` and `:2788-2789`. A
+  comment that the searches missed may remain;
 - the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
   sentence of §4.8's screen example in the words S4 replaces, and follows S4;
 - the comment at `internal/model/model.go:203-207` gives the field names of §4.8's
