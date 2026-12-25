@@ -847,7 +847,7 @@ words.
 **S8. §4.8, display rules** (`spec/depmag_spec.md:1441-1445`).
 
 The first two rules now say which sets they are judged on: the reported ones, as
-the rules after them do. `surface` chooses its columns so today
+the later rules do for what is retained. `surface` chooses its columns so today
 (`internal/report/surface.go:421`). *Measured* on
 `internal/collect/testdata/localboundary/app` in its own workspace, `surface
 ./cmd/app`: the split columns under `--tests=exclude`, and the one column `SHARED`
@@ -983,16 +983,16 @@ and that of the analysis is not.
 
 *Proposed*
 
-> The retained figure is always shown as its split (§4.8). When the part
-> retained through no other direct root is zero — the common case — a reporter
-> may collapse the two lines into a single `Shared packages` row using the
-> "through other roots" wording. It may not do so when that part is non-zero.
-> Where the reported `S_X^local` of every root of the target is empty, the split
-> has the labels of the example above. Where some root's is not, the line of the
-> part that another direct root owns reads `through another direct root`,
-> whatever the origins, and the other line blames a local boundary only where
-> every origin of the unowned paths to every root's reported `S_X^local` is a
-> `local` module (§4.8).
+> The retained figure is always shown as its split (§4.8). When this root's
+> reported `S_X^local` is empty — the common case — a reporter may collapse the
+> two lines into a single `Shared packages` row using the "through other roots"
+> wording. It may not do so when that set is not empty. Where the two lines are
+> not collapsed, their labels depend on every root: where the reported
+> `S_X^local` of every root of the target is empty, the split has the labels of
+> the example above. Where some root's is not, the line of the part that another
+> direct root owns reads `through another direct root`, whatever the origins,
+> and the other line blames a local boundary only where every origin of the
+> unowned paths to every root's reported `S_X^local` is a `local` module (§4.8).
 >
 > Under incomplete attribution `impact` runs normally and states the condition,
 > because the marginal effect of cutting this root's entry edges is still
@@ -1584,6 +1584,12 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   A test's comment (`internal/report/attribution_test.go:145`) and a reading in
   the table of §11's tests (`internal/docs/matrix_test.go:146`) quote the sentence
   S12 rewords, and follow it;
+- comments that quote or paraphrase the display rules S8 amends, or §6.3's rule
+  that S12 rewords, follow them: `internal/report/surface.go:29` and `:390-391`,
+  `internal/report/impact.go:121-129` and `:179-180`, and
+  `internal/report/render_test.go:818-820`.
+  `docs/implementation/MILESTONE-0009.md:324-333` quotes them as a record, and
+  stays;
 - the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
   sentence of §4.8's screen example in the words S4 replaces, and follows S4;
 - the comment at `internal/model/model.go:203-207` gives the field names of §4.8's
@@ -1724,10 +1730,10 @@ and, after the table, `corp.example/aaa` with `standard-library package testing`
 `impact` prints "through another direct root" with 0 and "through no direct root"
 with 1, names `testing` below the split, and says "also reachable on a path no
 direct root controls". Neither prints `VIA-LOCAL`, "unresolved local" or "local
-boundary". F8's and F10's screens meet the same, and name `tools` as well, under
-the root after the table and below the split. A test looks for each phrase in its
-block: "Still reachable through" and "no direct root" already stand on two lines
-of today's `impact`.
+boundary". F8's and F10's screens have the same words, F10's with 2 in place of 1,
+and name `tools` as well, under the root after the table and below the split. A
+test looks for each phrase in its block: "Still reachable through" and "no direct
+root" already stand on two lines of today's `impact`.
 
 **The heading.** Where an origin that is not a `local` module is concerned, the
 attribution block prints "Non-local origins of paths no direct root controls"
