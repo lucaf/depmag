@@ -1264,10 +1264,11 @@ sentence, are not the build's.
 >     via an unresolved local boundary   12
 > ```
 >
-> The split has these two labels where the reported `S_X^local` of some root of
-> the target is not empty and every origin of the unowned paths to every root's
-> reported `S_X^local` is a `local` module. Where the reported `S_X^local` of
-> every root is empty, it has the labels of the example at the start of §6.3.
+> Unless its two lines are collapsed, the split has these two labels where the
+> reported `S_X^local` of some root of the target is not empty and every origin
+> of the unowned paths to every root's reported `S_X^local` is a `local` module.
+> Where the reported `S_X^local` of every root is empty, it has the labels of
+> the example at the start of §6.3.
 >
 > The 9 and the 12 are different packages. The 9 have no owner in the target, so
 > they are in no root's `R_X` and in no part of this split. The 12 are in this
@@ -1584,12 +1585,17 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   A test's comment (`internal/report/attribution_test.go:145`) and a reading in
   the table of §11's tests (`internal/docs/matrix_test.go:146`) quote the sentence
   S12 rewords, and follow it;
-- comments that quote or paraphrase the display rules S8 amends, or §6.3's rule
-  that S12 rewords, follow them: `internal/report/surface.go:29` and `:390-391`,
-  `internal/report/impact.go:121-129` and `:179-180`, and
-  `internal/report/render_test.go:818-820`.
-  `docs/implementation/MILESTONE-0009.md:324-333` quotes them as a record, and
-  stays;
+- comments and test messages that quote or paraphrase the display rules S8 amends,
+  or §6.3's rule that S12 rewords, are checked against the new words and follow
+  them where they differ: `internal/report/surface.go:29` and `:390-391`,
+  `internal/report/impact.go:121-129` and `:179-180`,
+  `internal/report/render_test.go:818-820`, `:842-843` and `:863-865`,
+  `internal/report/attribution_test.go:68-72` and `:210-211`, and
+  `internal/reach/impact_test.go:444-446`. Three records quote or paraphrase them,
+  and stay: `docs/implementation/MILESTONE-0009.md:324-333`,
+  `docs/implementation/MATRIX-READINGS.md:363-369` and
+  `docs/implementation/DEFECTS.md:1375-1380`. A paraphrase in words no search used
+  may remain;
 - the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
   sentence of §4.8's screen example in the words S4 replaces, and follows S4;
 - the comment at `internal/model/model.go:203-207` gives the field names of §4.8's
@@ -1628,7 +1634,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 `unowned_path_boundaries`, and a place here that relies on either assumption in
 words no search used.
 
-**Citations.** S1 to S26 lengthen the specification by 131 lines, so line
+**Citations.** S1 to S26 lengthen the specification by 132 lines, so line
 citations of it move. *Measured*: with them applied in a scratch clone, the
 citation check is the only test of `internal/docs` that fails. The accepting
 change updates the citations it reports.
