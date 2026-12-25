@@ -604,7 +604,7 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 The opening example above it has 80 external packages and no direct root, so all
 80 are ownerless, and both examples say 80. The screen example is an excerpt, the
-block that `attribution` prints (`internal/report/surface.go:149-188`). The title
+block that `attribution` prints (`internal/report/surface.go:155-188`). The title
 and the two counts that stood above it are not lines of the build's screen, and
 the build puts two spaces before each bracket (`internal/report/surface.go:177`,
 `:251`).
@@ -974,10 +974,10 @@ words.
 > retained through no other direct root is zero — the common case — a reporter
 > may collapse the two lines into a single `Shared packages` row using the
 > "through other roots" wording. It may not do so when that part is non-zero.
-> Where that part is zero for every root of the target, the split has the labels
-> of the example above. Where it is not, that part's line blames a local
-> boundary only where every origin of the unowned paths to every root's reported
-> `S_X^local` is a `local` module (§4.8).
+> Where the reported `S_X^local` of every root of the target is empty, the split
+> has the labels of the example above. Where some root's is not, the line of
+> that part blames a local boundary only where every origin of the unowned paths
+> to every root's reported `S_X^local` is a `local` module (§4.8).
 >
 > Under incomplete attribution `impact` runs normally and states the condition,
 > because the marginal effect of cutting this root's entry edges is still
@@ -1192,9 +1192,10 @@ words.
 
 `impact` prints the attribution block that `surface` prints
 (`internal/report/impact.go:94`), then the direct import edges, then the split.
-The split's labels are those of `internal/report/impact.go:133-139` where some
-root of the target retains through no other direct root, and every origin is a
-`local` module. *Measured* on `impactlocal`, `impact` on `corp.example/x`: the
+The split's labels are those of `internal/report/impact.go:133-139` where the
+reported `S_X^local` of some root of the target is not empty, here with `local`
+origins alone. *Measured* on `internal/collect/testdata/impactlocal/app` in its
+own workspace, so without `GOWORK=off`, `impact ./cmd/app corp.example/x`: the
 same lines in the same layout, with the counts 1 ownerless, and 3, 1, 2, 1 and 1
 in the split. The example's title line, and its statement of the condition in one
 sentence, are not the build's.
@@ -1248,9 +1249,10 @@ sentence, are not the build's.
 >     via an unresolved local boundary   12
 > ```
 >
-> The split has these two labels where some root of the target retains packages
-> through no other direct root and every origin concerned is a `local` module.
-> Where no root does, it has the labels of the first example.
+> The split has these two labels where the reported `S_X^local` of some root of
+> the target is not empty and every origin of the unowned paths to every root's
+> reported `S_X^local` is a `local` module. Where the reported `S_X^local` of
+> every root is empty, it has the labels of the first example.
 >
 > The 9 and the 12 are different packages. The 9 have no owner in the target, so
 > they are in no root's `R_X` and in no part of this split. The 12 are in this
@@ -1271,7 +1273,7 @@ sentence, are not the build's.
 | §4.8's heading (`:1317`) | it stays true, of `local` boundaries, and the text under it gives the other causes |
 | §4.8's first display rule (`:1441-1442`) | with every `S_X^local` empty, another root owns each retained package, so the label is accurate, as S7 reads it |
 | §4.8's completeness rule and guard rule (`:1468-1474`) | they are stated on owner sets and on `S_X^local`, not on a cause |
-| §6.3's first example (`:1652-1658`) | the part retained through no other root is zero, and its two labels are the build's where that holds of every root. The example under incomplete attribution is amended, by S26 |
+| §6.3's first example (`:1652-1658`) | the part retained through no other root is zero, and its two labels are the build's where the reported `S_X^local` of every root is empty. The example under incomplete attribution is amended, by S26 |
 | §6.4, but for S24's sentence | its forms are chosen by whether every path is root-owned |
 | §7.2 (`:1958-1961`) | disjointness of the `S_X^local` sets needs no cause. "Any other root reaches" is `R_Y` there |
 | §8.4's join (`:2454`) and `SharedPackages()` (`:2482-2483`) | the field keeps its set |
@@ -1570,15 +1572,19 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   S12 rewords, and follow it;
 - the comment at `internal/collect/ownersets_test.go:402-404` quotes the count
   sentence of §4.8's screen example in the words S4 replaces, and follows S4;
+- the comment at `internal/model/model.go:203-208` gives the field names of §4.8's
+  document example, and says that no command writes them yet. S4 adds
+  `ownerless_origins` to that example, and the comment is corrected;
 - three records under `docs/implementation/` quote lines or figures of the two
-  examples that S4 and S26 replace: `docs/implementation/DEFECTS.md:2772-2776` and
+  examples that S4 and S26 replace: `docs/implementation/DEFECTS.md:2773-2776` and
   `:2787-2790` (D74's lists), `docs/implementation/MILESTONE-0009.md:583-584`,
-  "(example.com/foo)", and `docs/implementation/MATRIX-READINGS.md:368-371`, "via
+  "(example.com/foo)", and `docs/implementation/MATRIX-READINGS.md:369-370`, "via
   unresolved local 12". They stay, as records of what the examples said. The
   reading in the last one holds: S12 still requires the split there, and S26 shows
-  it. The specification, the ADRs, `docs/` and the code's comments were searched
-  for the lines and the figures of both examples, with line breaks ignored, and
-  hold no other quotation but ADR-0004's (A2) and the comments named above;
+  it. The specification, the ADRs, `docs/` and the code's comments were searched,
+  with line breaks ignored, for the lines and the figures of the two examples that
+  S4 and S26 replace, and hold no other quotation of those but ADR-0004's (A2) and
+  the comments named above;
 - `docs/ARCHITECTURE.md:220` lists the envelope's fields and gains one;
 - the root `README.md:361`, "Retention through an unresolved `local` boundary
   would not count.", stays true. Its `who` example has a `local` origin;
@@ -1602,7 +1608,7 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
 `unowned_path_boundaries`, and a place here that relies on either assumption in
 words no search used.
 
-**Citations.** S1 to S26 lengthen the specification by 127 lines, so line
+**Citations.** S1 to S26 lengthen the specification by 128 lines, so line
 citations of it move. *Measured*: with them applied in a scratch clone, the
 citation check is the only test of `internal/docs` that fails. The accepting
 change updates the citations it reports.
