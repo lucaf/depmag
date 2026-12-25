@@ -99,13 +99,13 @@ edge and gives `e` an owner. It does nothing for `e/sub`.
 
 The choices of items 1 to 3 are the owner's directions of 2026-12-24 for this
 draft, with the owner's answers of the same day on eight points the directions had
-left open, and the corrections and the later answers of 2026-12-25 (*The owner's
-answers*, below). What none of these decides is this record's proposal, and that
-section lists it. None of this is the acceptance of the text. The ground is §1's:
-DepMag answers which direct dependencies own a target's third-party surface, what
-survives when one import is cut, and what must stop for a dependency to disappear.
-An answer that names the wrong cause, or hides code the target reaches, fails that
-question.
+left open, and the corrections, the later answers and the last answers of
+2026-12-25 (*The owner's answers*, below). What none of these decides is this
+record's proposal, and that section lists it. None of this is the acceptance of
+the text. The ground is §1's: DepMag answers which direct dependencies own a
+target's third-party surface, what survives when one import is cut, and what must
+stop for a dependency to disappear. An answer that names the wrong cause, or hides
+code the target reaches, fails that question.
 
 1. **Owner sets (O7).** `owners(p)` is defined for reachable external packages
    and for no others. An **ownerless** package is a reachable external package
@@ -264,7 +264,9 @@ owner decided more:
 - the later answers: "owns" replaces "reaches" also in today's "none: no direct
   root reaches this subject." and in the row of `who --packages`, where every
   origin is a `local` module as elsewhere; and the removal sentence says there
-  that cutting the direct-root entry edges alone cannot remove the subject.
+  that cutting the direct-root entry edges alone cannot remove the subject;
+- the last answers: the attribution block's heading says "Non-local origins", where
+  the wording of 2026-12-24 had "Other origins".
 
 That this removal sentence also serves where some origin is not a `local` module
 is this record's proposal.
@@ -303,7 +305,7 @@ no direct root" with 0, and names no origin.
 Unresolved local boundaries
   example.com/mx/tools  [replace -> ./tools]
 
-Other origins of paths no direct root controls
+Non-local origins of paths no direct root controls
   standard-library package testing
 
 Ownerless external packages
@@ -314,11 +316,12 @@ Paths from the other origins may still have no direct root.
 ```
 
 A matched package reads `matched package testing, which belongs to no module`.
-The first block and the last paragraph are printed only where a `local` module is
-concerned. Without one, the block ends at the count. Under `--tests=only`, a
-block with nothing on the test-only surface says so, as the first one does today,
-and the sentence that today says "The boundaries and the count below are for the
-test-only surface." says "The origins and the count".
+The first heading with its list, and the last paragraph, are printed only where a
+`local` module is concerned. Without one, "Non-local origins of paths no direct
+root controls" is the first heading, and the block ends at the count. Under
+`--tests=only`, a block with nothing on the test-only surface says so, as the
+first one does today, and the sentence that today says "The boundaries and the
+count below are for the test-only surface." says "The origins and the count".
 
 **The empty ranking** ends: "no direct root controls any path to it. The origins
 of those paths are named above."
@@ -662,10 +665,13 @@ numbers are of that file. The proposals do not overlap and apply together.
 > rule on views, since the document already carries what they hold, and to §16
 > principle 24. The producer asserts that they agree.
 
-**S6. §4.8, variants** (`spec/depmag_spec.md:1406-1409`).
+**S6. §4.8, variants** (`spec/depmag_spec.md:1403-1409`).
 
 *Current*
 
+> `p` above is the package path, not the node. A path's owners are the union of
+> the owners of its variants. A path is ownerless only when no variant of it has
+> an owner, and `ownership_complete` is judged on those merged owner sets, one
 > per reachable external package path. A variant reached only through a `local`
 > module does not make its package ownerless when another variant of the same
 > package has a root owner: that is the "too narrow" case above, with the two
@@ -673,11 +679,14 @@ numbers are of that file. The proposals do not overlap and apply together.
 
 *Proposed*
 
-> per reachable external package path. A variant reached only along unowned
-> paths does not make its package ownerless when another variant of the same
-> package has a root owner: that is the "too narrow" case above, with the two
-> routes arriving at different variants of one package. The origins reported for a
-> package are those of the unowned paths to any of its variants.
+> `p` above is the package path, not the node. A package path's owners are the
+> union of the owners of its variants. A package path is ownerless only when no
+> variant of it has an owner, and `ownership_complete` is judged on those merged
+> owner sets, one per reachable external package path. A variant reached only
+> along unowned paths does not make its package ownerless when another variant of
+> the same package has a root owner: that is the "too narrow" case above, with
+> the two routes arriving at different variants of one package. The origins
+> reported for a package are those of the unowned paths to any of its variants.
 
 **S7. §4.8, the split** (`spec/depmag_spec.md:1411-1437`).
 
@@ -1315,6 +1324,12 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > `heuristiccues` is edited, and no screen there changes. Of the `who` baseline,
 > the implementation of ADR-0016 edits lines of cases 09 and 15, as ADR-0007's
 > exception for ADR-0016 says.
+>
+> The annotation made at ADR-0010's adoption to *Other first-release workstreams*
+> says that the `who` baseline's files are kept as captured. Beside those lines and
+> the ones the notes above except, the implementation of ADR-0016 corrects the
+> "about" text of the baseline's `cases.json`, on the owner's decision, and no other
+> member of that file.
 
 **A7. ADR-0010.** Appended, as a note:
 
@@ -1331,6 +1346,11 @@ DATE by ADR-0016 (the section "Amended by ADR-0016")". Appended:
 > dated section, which is from then on the provenance of those lines. The notes
 > above give the provenance of the lines they name, and the capture remains the
 > provenance of every other line. No `heuristiccues` recording is edited for it.
+>
+> In `cases.json` that implementation corrects one member, also on the owner's
+> decision: the "about" text, which says that the output is "as the baseline build
+> printed it" and is untrue of the edited lines. Every other member stays as it is,
+> and nothing is regenerated. The README's dated section records this edit too.
 
 ADR-0015 needs none: its fixture of case 2's `who` requires the run to have a
 result, which it still has.
@@ -1386,13 +1406,29 @@ to A7 and *Read and found to hold*, this table disposes of the lists.
   and D19". It gains cases 09 and 15, and this record as the ground of their edit;
 - `cmd/depmag/testdata/whobaseline/README.md` says that the files its sections do
   not name are as captured, last at `:155-158`. The dated section that records the
-  edit of cases 09 and 15 says that this no longer holds of these two;
+  edit of cases 09 and 15 says that this no longer holds of these two, or of the
+  "about" text of `cases.json`, below;
+- `cmd/depmag/testdata/whobaseline/cases.json:2`, the "about" text, says that the
+  files hold the output "as the baseline build printed it". That is untrue of the
+  edited lines of cases 10, 11 and 14, and will be of those of 09 and 15. The
+  implementation corrects this text, and nothing else in the file. No test reads
+  it (`cmd/depmag/whobaseline_test.go:38-65`). The records that keep the file as
+  it is were searched for by its name, by the directory's and by "files" with "as
+  captured", "edited" or "regenerated", with line breaks ignored, in `spec/`, the
+  ADRs, the rest of `docs/`, `ai-governance/`, the code and the READMEs of the
+  test data. ADR-0010 names it (A7), ADR-0009 covers it by "the `who` baseline's
+  files" (A6), and the baseline's README names it at `:81`, `:108`, `:138` and
+  `:158`. ADR-0007 and ADR-0008 keep the expected files, and not this one.
+  `docs/implementation/FIRST-RELEASE-SCOPE.md:430-431` and `:943-945` keep the
+  "historical baseline captures and their provenance". They stay: this text is no
+  capture, and the file's other members and the README record the provenance;
 - comments that say which fields the comparisons insert, at
   `cmd/depmag/whobaseline_test.go:24-29`,
   `cmd/depmag/heuristiccues_test.go:98-103` and `:301-305`, and
   `cmd/depmag/allpaths_test.go:477-482`, gain the fields inserted there. So does
   the reading at `internal/docs/matrix_test.go:201`, which says how a document is
-  compared with `whobaseline/12.json.stdout`;
+  compared with `whobaseline/12.json.stdout`. Its revision also names ADR-0011's
+  `target_locations`, which it omits today;
 - the comments that count the removal conditions, "Four shapes" at
   `internal/report/who.go:135` and "The four removal-condition sentences the
   reporter can print" at `internal/report/who_test.go:26`, gain the one that says
@@ -1538,6 +1574,15 @@ the same, and name `tools` as well, under the root after the table and below the
 split. A test looks for each phrase in its block: "Still reachable through" and
 "no direct root" already stand on two lines of today's `impact`.
 
+**The heading.** Where an origin that is not a `local` module is concerned, the
+attribution block prints "Non-local origins of paths no direct root controls"
+above those origins. In F7, F17 and F23 it is the second heading, after
+"Unresolved local boundaries". In F1, F4, F6, F11, F13, F14, F18, F26 and F20's
+`./both` it is the first, and no heading or list of `local` boundaries stands
+before it. In F14 "none on the test-only surface" stands under it. Where every
+origin is a `local` module, as in F16's controls, F20's first run and F27, it is
+not printed. No screen prints "Other origins".
+
 **The other words.** On the screens listed below, "through a local module" and
 "through an unresolved" are not printed. This does not hold of the screens whose
 origins are all `local` modules: F7's `who --package` on `e`, F27's `who`, and
@@ -1629,10 +1674,11 @@ and 28, and `whobaseline/15.text.stdout`, lines 28, 37 and 38. In both they read
 No other recorded output holds either sentence as it is today, and none holds the
 row of `who --packages` (*measured*). The baseline's README records the edit in a
 dated section, as it does those of cases 10, 11 and 14, and that section says
-which of the README's earlier statements no longer hold (*Reach*). The comparisons
-of the `who` baseline and of `heuristiccues`, and ADR-0008's AC3, insert the
-fields into each expected document, as `insertTargetLocations` does, with these
-values, *measured* from the recorded documents' existing lists:
+which of the README's earlier statements no longer hold (*Reach*). In `cases.json`
+the "about" text alone is corrected (A7). The comparisons of the `who` baseline
+and of `heuristiccues`, and ADR-0008's AC3, insert the fields into each expected
+document, as `insertTargetLocations` does, with these values, *measured* from the
+recorded documents' existing lists:
 
 - `ownerless_origins`: `local_module` `example.com/or/tools` in cases 02, 03 and
   04, `example.com/ol/tools` in 09 and `example.com/oo/tt` in 15; `[]` elsewhere;
@@ -1705,15 +1751,15 @@ Non-binding, except the acceptance criteria.
 5. The three readers' code is unchanged and F15 holds.
 6. The analysis writes nothing in the target and uses no network, and the refusals
    of overlays are unchanged.
-7. The manual, `docs/ARCHITECTURE.md`, the README of each baseline, and the
-   comments, the readings and the expected words in *Reach* are updated in the same
-   candidate, and `make check` passes on its tip.
+7. The manual, `docs/ARCHITECTURE.md`, the README of each baseline, the "about"
+   text of `cases.json`, and the comments, the readings and the expected words in
+   *Reach* are updated in the same candidate, and `make check` passes on its tip.
 
 ## The owner's answers
 
 Given on 2026-12-24, on the eight points the directions of that day had left open,
-corrected on 2026-12-25, and added to by later answers of that day. They direct
-the revision of the Proposed text and do not accept it.
+corrected on 2026-12-25, and added to twice by later answers of that day. They
+direct the revision of the Proposed text and do not accept it.
 
 1. **Accepted:** the names `ownerless_origins`, `retained_origins`,
    `unowned_path_origins` and the three kinds.
@@ -1759,6 +1805,14 @@ change, where every origin is a `local` module as elsewhere: the first says
 remove the subject. Point 8 concerns the retention summaries of `surface` and
 `impact`, and not these. A4 states the exception for the recorded cases 09 and
 15.
+
+**Answered last on 2026-12-25:** the attribution block's heading reads "Non-local
+origins of paths no direct root controls", since it can open the block, where
+"Other" would refer to nothing above it. S6 also makes §4.8's sentences on
+variants say "package path", without changing the owner-set rule, since S5 uses
+"path" for a route in the graph. The implementation corrects the "about" text of
+the baseline's `cases.json`, which A6 and A7 allow, and names `target_locations`
+in the reading at `internal/docs/matrix_test.go:201`.
 
 **This record's proposals**, which the owner has not decided:
 
