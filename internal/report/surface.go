@@ -147,13 +147,13 @@ func Surface(out io.Writer, p Producer, r *collect.Result) error {
 
 // attribution is §4.8's ownership-attribution state.
 //
-// When it is incomplete the report says so, names the origins of the paths to
-// the ownerless packages and how much surface has no root-level owner, and
-// still ranks the
-// roots it could attribute - §4.8's Rules: "when it is false, `surface` still
-// runs, still ranks the roots it can attribute, and states on the same screen
-// how much surface it could not". Incomplete attribution is a reportable
-// state, not an error.
+// When it is incomplete the report says so, names the origins of the paths
+// to the ownerless packages, says how much surface has no root-level owner,
+// and still ranks the roots it could attribute.
+// §4.8's Rules: "when it is false, `surface` still runs,
+// still ranks the roots it can attribute,
+// and states on the same screen how much surface it could not".
+// Incomplete attribution is a reportable state, not an error.
 //
 // Its words are chosen by the origins of the paths to EVERY ownerless package
 // of the target, before the projection of --tests=only, and it names those of

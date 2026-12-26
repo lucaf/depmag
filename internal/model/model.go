@@ -242,14 +242,14 @@ func CheckLocalOrigins(what string, origins []Origin, boundaries []ModuleID) err
 // type for that map; §8.2 does declare an Owners field and an OwnerResult,
 // but at SUBJECT scope, for one `who` query, which is a different thing.
 //
-// Roots carries the per-root sets. Four of RootAttribution's five fields are
-// §8.1's under §8.1's own names - ReachablePackages (R_X), RetainedByRoot
-// (S_X^root), RetainedViaLocal (S_X^local), RetainedOrigins.
-// The fifth, Module, is NOT: §8.1's ImpactResult spells that field Root, and
-// this type takes §8's DirectRoot.Module instead, because it is the same
-// identifier §2.6's entry edges are grouped by. Said here rather than left to
-// be noticed, which is the failure two rounds of review have already caught on
-// this type.
+// Roots carries the per-root sets. Four of RootAttribution's five fields
+// are §8.1's under §8.1's own names - ReachablePackages (R_X),
+// RetainedByRoot (S_X^root), RetainedViaLocal (S_X^local) and
+// RetainedOrigins. The fifth, Module, is NOT: §8.1's ImpactResult spells
+// that field Root, and this type takes §8's DirectRoot.Module instead,
+// because it is the same identifier §2.6's entry edges are grouped by.
+// Said here rather than left to be noticed, which is the failure two
+// rounds of review have already caught on this type.
 //
 // §8.1 also declares LostPackages, EntryEdgesRemoved, RootStillReachable and
 // RootOwnersAfter (step 8's), and Modules - §3.5's affected/fully-removed
@@ -290,12 +290,12 @@ func CheckLocalOrigins(what string, origins []Origin, boundaries []ModuleID) err
 // and §4.8 defines the retention split on S_X - but it computes nothing
 // else from it.
 //
-// Not emitted as it stands. §4.8's document example names the fields a document
-// carries for these quantities - `ownership_complete`,
+// Not emitted as it stands. §4.8's document example names the fields a
+// document carries for these quantities: `ownership_complete`,
 // `unresolved_local_boundaries`, `ownerless_external_packages` and
-// `ownerless_origins` - and every document carries them (§8.4), computed at the
-// reporting boundary (internal/collect's Reported), by package path and, under
-// --tests=only, projected.
+// `ownerless_origins`. Every document carries them (§8.4), computed by package
+// path at the reporting boundary (internal/collect's Reported). Under
+// --tests=only all of them but `ownership_complete` are projected (§10.2).
 type Attribution struct {
 	// Roots carries one entry per direct root, in Module order.
 	Roots []RootAttribution
@@ -377,8 +377,8 @@ func (a Attribution) AssertOrigins() error {
 // Three of the four package sets are NOT computed here. §8.1 opens with "One
 // source of truth per fact. Views are derived, never stored in parallel", and
 // ReachablePackages, RetainedByRoot and RetainedViaLocal, with RetainedOrigins,
-// are step 6's RootAttribution values carried through unchanged. LostPackages is
-// the one set this step measures.
+// are step 6's RootAttribution values carried through unchanged.
+// LostPackages is the one set this step measures.
 type ImpactResult struct {
 	// Root is X, the direct root whose entry edges were cut. §8.1's own field
 	// name; step 6's RootAttribution spells the same identifier Module, after
@@ -443,10 +443,10 @@ type ImpactResult struct {
 	// reachability computation, for ADR-0004 rule 2's reason.
 	//
 	// It can be EMPTY while RootStillReachable is true, and that is not a
-	// contradiction: X can survive along a path that no root controls (§4.8).
-	// §4.8 forbids describing that as retention "through
-	// other roots", so the two facts are reported separately rather than
-	// collapsed into one.
+	// contradiction: X can survive along a path that no root controls.
+	// §4.8 forbids describing that as retention "through other roots",
+	// so the two facts are reported separately
+	// rather than collapsed into one.
 	RootOwnersAfter []ModuleID
 }
 
@@ -705,14 +705,14 @@ func (r ImpactResult) Assert() error {
 // testdata/localboundary and testdata/mixedreading are both such graphs:
 // attribution is complete on each and the identity fails on each.
 //
-// When the guard refuses, the identity is not asserted and the condition is
-// reported instead - §4.8's Rules: "when either condition fails the identity is
-// not asserted, and the report states which one did". That is a reportable
+// When the guard refuses, the identity is not asserted. That is a reportable
 // state and not an error; refusing to produce a result would withhold exactly
-// the fact the user needs.
-//
-// Not emitted in canonical JSON as a value of its own. Where the guard refused,
-// `surface` states which clause did.
+// the fact the user needs. A collect.Result holds two of these values, and
+// neither is emitted in canonical JSON as a value of its own. The one over the
+// analysis' nodes, Result.TargetIdentity, is on no screen. The one over the
+// reported sets, Reported.Identity, is `surface`'s: where its guard refused,
+// that screen names each clause that did - §4.8's Rules: "when either condition
+// fails the identity is not asserted, and the report states which one did".
 type TargetIdentity struct {
 	// Checked is whether rule 3's guard admitted the identity. True means the
 	// identity was asserted at runtime and holds - a producer of this value
@@ -922,10 +922,10 @@ type OwnerResult struct {
 // path with its tail in F0 either enters an external package - and then the
 // subject package is in that module's R_X, so the subject has an owner - or
 // it does not, or there is no such edge, since the path starts at a matched
-// package outside F0 and never enters it, and then that path is unowned
-// (§4.8). A subject with no owner must
-// therefore be reported incomplete, and a producer that reported it complete
-// would be telling the user that eliminating zero root paths removes it.
+// package outside F0 and never enters it, and then that path is unowned (§4.8).
+// A subject with no owner must therefore be reported incomplete,
+// and a producer that reported it complete would be telling the user
+// that eliminating zero root paths removes it.
 func (r OwnershipResult) Assert() error {
 	if r.SubjectKind != SubjectModule && r.SubjectKind != SubjectPackage {
 		return fmt.Errorf("who result for %s: subject kind %q is neither %q nor %q (§8.2)",

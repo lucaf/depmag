@@ -183,9 +183,9 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	//
 	// Only "not external" is needed of v, which the definition of an entry
 	// edge gives outright. v need not be `local`: it can be a standard-library
-	// package (§4.8, ADR-0016).
-	// Conversely a package that DOES need an entry edge is owned by the
-	// module at its last crossing, so it is not ownerless either way.
+	// package (§4.8, ADR-0016). Conversely a package that DOES need an
+	// entry edge is owned by the module at its last crossing,
+	// so it is not ownerless either way.
 	//
 	// Measured as well as argued: zero differences over 40,000 random graphs
 	// whose F0 and roots were derived by FirstPartyClosure and DirectRoots,

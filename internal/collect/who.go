@@ -15,8 +15,8 @@ import (
 //
 // Its OwnershipResult is never projected. Under --tests=only the subject, its
 // owners, the paths, completeness with its boundaries and origins, and the
-// removal condition all come from G_test: §10.2's `who` bullet computes ownership
-// and the removal condition there, "because a test-only route may pass through
+// removal condition come from G_test: §10.2's `who` bullet computes ownership
+// and that condition there, "because a test-only route may pass through
 // runtime packages and truncating those paths would produce false owners".
 // That reason protects WHICH owners appear. It does not reach the counts, and
 // projecting a count cannot invent an owner, so the counts are projected: the
@@ -28,8 +28,8 @@ import (
 // reaches only its runtime package.
 //
 // The one other --tests=only addition is the statement §10.2's `who` bullet
-// requires: "The result states whether the subject is test-only or also
-// present in P_runtime." That is TestOnly.
+// requires for an external subject: "whether the subject is test-only or also
+// present in `P_runtime`". That is TestOnly.
 type WhoReport struct {
 	model.OwnershipResult
 
@@ -218,8 +218,8 @@ func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 // complete. Complete is reach.Who's, computed from the walks that leave F0
 // other than through an entry edge, or begin outside it, while the rows read
 // the owner sets built from the entry edges, so this is the one row property
-// with a second source. The converse does not hold - §4.8's "Too narrow" subject
-// is owned on every row and still incomplete - and is not checked.
+// with a second source. The converse does not hold - §4.8's "Too narrow"
+// subject is owned on every row and still incomplete - and is not checked.
 //
 // It is evaluated for the terminal `who --packages` screen only, the one
 // output that prints the rows (report.WhoPackages), by the owner's scope

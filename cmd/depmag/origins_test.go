@@ -29,8 +29,12 @@ import (
 // originRun is one run of the program, as a screen and as a document.
 type originRun struct {
 	name string
-	adds string // what the overlay makes the standard library's testing import, "" for no overlay
-	dir  string // a fixture, "mixed" when empty; "lone" is testmodes with the package lone
+	// adds is what the overlay makes the standard library's testing import,
+	// "" for no overlay.
+	adds string
+	// dir is a fixture, "mixed" when empty; "lone" is testmodes with the
+	// package lone.
+	dir  string
 	args string
 	// facts are the document's sets, as originFacts writes them. "" where the
 	// run is made for its screen alone.
@@ -543,12 +547,12 @@ func (r originRun) argv(doc bool) []string {
 
 // variantOnlyFiles are a module whose external test imports a `local` module l,
 // which imports corp.example/y, which imports the package under test. That
-// package has an in-package test file, so the go command recompiles l and y for
-// the test, and y is in the graph as that variant alone; with c, which imports y
-// through the `local` module l3, it is there as itself too. own and l2 stand to
-// corp.example/z as app and l do to y, but own's test imports z too, and b
-// imports z itself and through l1, so z is in the graph as itself and as a
-// variant, each with an owner and a `local` origin of its own.
+// package has an in-package test file, so the go command recompiles l and y
+// for the test, and y is in the graph as that variant alone; with c, which
+// imports y through the `local` module l3, it is there as itself too. own and
+// l2 stand to corp.example/z as app and l do to y, but own's test imports z
+// too, and b imports z itself and through l1, so z is in the graph as itself
+// and as a variant, each with an owner and a `local` origin of its own.
 var variantOnlyFiles = map[string]string{
 	"go.mod": "module example.com/vo\n\ngo 1.24\n\nrequire (\n\tcorp.example/y v1.0.0\n\tcorp.example/z v1.0.0\n" +
 		"\texample.com/vo/l v0.0.0\n\texample.com/vo/l1 v0.0.0\n\texample.com/vo/l2 v0.0.0\n\texample.com/vo/l3 v0.0.0\n)\n\n" +

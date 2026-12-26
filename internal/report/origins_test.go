@@ -58,8 +58,8 @@ func shuffled(o []model.Origin) []model.Origin {
 	}
 }
 
-// linesUnder is the lines of out from the one after heading to the next empty line,
-// without their indentation.
+// linesUnder is the lines of out from the one after heading to the next empty
+// line, without their indentation.
 func linesUnder(t *testing.T, out, heading string) []string {
 	t.Helper()
 	_, rest, ok := strings.Cut(out, heading+"\n")

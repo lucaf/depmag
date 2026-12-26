@@ -773,8 +773,8 @@ var (
 // wording its subject's class allows. A subject with a `local` reading has
 // ownership that is not established (§2.3), so its screen does not call it
 // third-party code or not third-party code: it is not external, and `who`
-// reports owners only for the external surface (DEFECTS.md D19). Every other non-external subject keeps the
-// third-party wording, word for word.
+// reports owners only for the external surface (DEFECTS.md D19). Every other
+// non-external subject keeps the third-party wording, word for word.
 func checkWhoNonExternalWording(t *testing.T, out string, local bool) {
 	t.Helper()
 	flat := strings.Join(strings.Fields(out), " ")

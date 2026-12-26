@@ -1,8 +1,8 @@
 // The module example.com/mx is ADR-0016's *mixed* layout: each package reaches
-// external code by its own set of routes, so that one -overlay, which makes the
-// standard library's testing import a package given below, separates the origins
-// (§4.8) of the paths no direct root controls. No package here is reached from
-// another except where the table says so.
+// external code by its own set of routes, so that one -overlay,
+// which makes the standard library's testing import a package given below,
+// separates the origins (§4.8) of the paths no direct root controls.
+// No package here is reached from another except where the table says so.
 //
 //	tools     -> e                       a module of its own, `local` by
 //	                                     replace => ./tools

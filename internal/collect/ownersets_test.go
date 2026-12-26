@@ -99,7 +99,7 @@ func assertSet(t *testing.T, what string, got, want []string) {
 // That pair of facts is D8: the state in which §3.4's target-level identity
 // fails while §4.8's pre-ADR guard (ownership_complete alone) says to check
 // it. ADR-0004 rule 3 adds the second clause - every S_X^local empty - and
-// this is the graph that made it necessary. Step 8 will gate the identity on
+// this is the graph that made it necessary. Step 8 gates the identity on
 // both; step 6's job is to produce the two facts, and this test pins that
 // they come out as D8 says.
 //
@@ -398,12 +398,12 @@ func TestOwnerSetsWalkStopsAtAReEnteredF0Member(t *testing.T) {
 // first-party and NOT in F0 - nothing reaches it by a first-party-only path -
 // so x's walk continues through it: R_x = {x, y, z}.
 //
-// Alternative C would give R_x = {x} and report y and z as ownerless on a
-// graph containing no `local` module at all, printing §4.8's ownerless gloss
-// ("every path to them leaves first-party code your target reaches on its own,
-// through a local module") over packages every path to which leaves F0 through an external
-// root. Both halves are asserted here: the owner set AND that nothing is
-// ownerless.
+// Alternative C would give R_x = {x} and make y and z ownerless on a graph
+// containing no `local` module at all. §4.8's ownerless gloss ("every path to
+// them leaves first-party code your target reaches on its own, through a local
+// module") would be false of them: every path to them leaves F0
+// through an external root.
+// Both halves are asserted here: the owner set AND that nothing is ownerless.
 func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/reentry"}})
 	assertReachable(t, res, "./cmd/reentry",

@@ -159,7 +159,7 @@ func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error 
 // on every root of the TARGET and not on this one alone (§6.3): on whether any
 // reported S_X^local is non-empty, and on the origins of all of them. So
 // `surface` and `impact` describe one target in one vocabulary, and a root
-// whose own second line is 0 has the labels of a root whose is not.
+// whose second line is 0 has the same labels as every other root.
 //
 // §6.3 permits collapsing the two lines where this root's S_X^local is empty.
 // It does not require it, and the two are always kept split, so one screen

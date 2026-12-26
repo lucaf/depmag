@@ -276,10 +276,10 @@ type comparison struct {
 // compare tests the two relations for a difference in both directions.
 //
 // A comparison in which either side's ownership is incomplete, or the
-// aggregate has a root that retains surface through no other direct root, is not
-// scored changed or unchanged (ADR-0005, *The boolean is not the ratio*; O11's
-// ruling 1 for the aggregate's ownership). Its pairs are still computed and
-// reported: they are what a reader needs to see why.
+// aggregate has a root that retains surface through no other direct root,
+// is not scored changed or unchanged (ADR-0005, *The boolean is not the ratio*;
+// O11's ruling 1 for the aggregate's ownership). Its pairs are still computed
+// and reported: they are what a reader needs to see why.
 func compare(target, aggregate *document) comparison {
 	c := comparison{
 		target:          target,

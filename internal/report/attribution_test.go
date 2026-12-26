@@ -66,10 +66,11 @@ func TestTheIdentityRefusalOnALocalBoundaryNamesOnlyItsOwnClause(t *testing.T) {
 // condition is still stated.
 //
 // The retained figure is zero here. §6.3 permits collapsing the split where
-// this root's reported S_X^local is empty, so the split lines asserted below pin this renderer's own choice
-// never to collapse (impact.go), not the row's "retained split shown". Its
-// case, a non-empty S_X^local under incomplete attribution, where §6.3
-// forbids the collapse, is impactlocal's, in the test below.
+// this root's reported S_X^local is empty, so the split lines asserted below
+// pin this renderer's own choice never to collapse (impact.go), not the row's
+// "retained split shown". The row's case, a non-empty S_X^local under
+// incomplete attribution, where §6.3 forbids the collapse, is impactlocal's,
+// in the test below.
 func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T) {
 	for _, c := range []struct {
 		tests    string

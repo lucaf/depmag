@@ -479,8 +479,8 @@ Direct-root owners
 // controls, its toolchain substitution and ADR-0010's producer inserted, read
 // from this binary's build information, and ADR-0011's empty target_locations
 // after its target (insertTargetLocations), and ADR-0016's two empty lists of
-// origins (insertOrigins); its paths are exactly the hand-derived
-// ones. The capture is the historical flag-off document, not this build's.
+// origins (insertOrigins); its paths are exactly the hand-derived ones.
+// The capture is the historical flag-off document, not this build's.
 func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 	inheritNoGoflags(t)
 	blob, err := os.ReadFile(filepath.Join("testdata", "whobaseline", "12.json.stdout"))

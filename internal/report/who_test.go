@@ -24,8 +24,8 @@ func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string 
 }
 
 // The five removal-condition sentences the reporter can print. Exactly one
-// appears on every `who` screen (§6.4: "Every who result states that
-// explicitly").
+// appears on every `who` screen of an external subject (§6.4: "Every `who`
+// result for an external subject states that explicitly").
 const (
 	condQualified = "Eliminating the listed root paths is necessary but may not be sufficient."
 	condNoOwner   = "No direct root owns this subject, so cutting the direct-root entry edges alone cannot remove it."
@@ -164,8 +164,8 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 // only for the external surface (DEFECTS.md D19). Every other subject keeps
 // the third-party sentence. The rider after that sentence, on a screen with no
 // `local` reading, is §4.8's rule that owner sets are defined for reachable
-// external packages and for no others; the recorded outputs that hold it are in
-// cmd/depmag's testdata, whobaseline/16.text.stdout and heuristiccues/B4.stdout.
+// external packages and for no others; two of cmd/depmag's recorded outputs
+// hold it, whobaseline/16.text.stdout and heuristiccues/B4.stdout.
 func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	t.Helper()
 	got := flatten(out)

@@ -303,10 +303,10 @@ func buildDepmag(t *testing.T, env []string) string {
 // placeholder replaced by the invoked toolchain's version and ADR-0010's
 // producer p inserted, below the title of a screen or after the
 // `"schema_version": 1,` of a document, and in a document ADR-0011's empty
-// target_locations after its target (insertTargetLocations) and ADR-0016's empty
-// ownerless_origins and retained_origins (insertOrigins). A file that does not hold the
-// placeholder exactly once, or that the insertion refuses, is itself a
-// failure. Nothing else is changed.
+// target_locations after its target (insertTargetLocations) and ADR-0016's
+// empty ownerless_origins and retained_origins (insertOrigins).
+// A file that does not hold the placeholder exactly once, or that an
+// insertion refuses, is itself a failure. Nothing else is changed.
 func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues) []byte {
 	t.Helper()
 	file := filepath.Join("testdata", "heuristiccues", inv.name+".stdout")

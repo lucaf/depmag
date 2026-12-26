@@ -85,9 +85,9 @@ func overlaidDocument(t *testing.T) []byte {
 	return b.Bytes()
 }
 
-// withAndWithoutOrigins is a document encoded again, and the same without the two
-// lists ADR-0016 added, which it must hold. Both are encoded alike, so that a
-// reader that keeps a value's bytes sees no other difference.
+// withAndWithoutOrigins is a document encoded again, and the same without the
+// two lists ADR-0016 added, which it must hold. Both are encoded alike, so that
+// a reader that keeps a value's bytes sees no other difference.
 func withAndWithoutOrigins(t *testing.T, blob []byte) (with, without []byte) {
 	t.Helper()
 	var doc map[string]any
