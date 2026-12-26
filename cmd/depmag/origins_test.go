@@ -490,6 +490,9 @@ var originRuns = []originRun{
 		facts: "ownerless 1 y; boundaries example.com/vo/l; origins local:example.com/vo/l; complete false"},
 	{name: "a package reached as a variant only, who", dir: "variantonly", args: "who --tests=include --package ./app corp.example/y",
 		facts: "y; owners -; rooted false; boundaries example.com/vo/l; origins local:example.com/vo/l"},
+	// y is reached in both nodes, from l3 as itself and from l as the variant.
+	{name: "an ownerless package with an origin for each variant", dir: "variantonly", args: "surface --tests=include ./app ./c",
+		facts: "ownerless 1 y; boundaries example.com/vo/l,example.com/vo/l3; origins local:example.com/vo/l,local:example.com/vo/l3; complete false"},
 	// z is reached in both nodes, from l1 as itself and from l2 as the variant.
 	{name: "a root's package with an origin for each variant", dir: "variantonly", args: "surface --tests=include ./own ./b",
 		facts: "ownerless 0 -; boundaries -; origins -; complete true" +
@@ -541,30 +544,35 @@ func (r originRun) argv(doc bool) []string {
 // variantOnlyFiles are a module whose external test imports a `local` module l,
 // which imports corp.example/y, which imports the package under test. That
 // package has an in-package test file, so the go command recompiles l and y for
-// the test, and y is in the graph as that variant alone. own and l2 stand to
+// the test, and y is in the graph as that variant alone; with c, which imports y
+// through the `local` module l3, it is there as itself too. own and l2 stand to
 // corp.example/z as app and l do to y, but own's test imports z too, and b
 // imports z itself and through l1, so z is in the graph as itself and as a
 // variant, each with an owner and a `local` origin of its own.
 var variantOnlyFiles = map[string]string{
 	"go.mod": "module example.com/vo\n\ngo 1.24\n\nrequire (\n\tcorp.example/y v1.0.0\n\tcorp.example/z v1.0.0\n" +
-		"\texample.com/vo/l v0.0.0\n\texample.com/vo/l1 v0.0.0\n\texample.com/vo/l2 v0.0.0\n)\n\n" +
-		"replace example.com/vo/l => ./l\n\nreplace example.com/vo/l1 => ./l1\n\nreplace example.com/vo/l2 => ./l2\n",
-	"app/app.go":      "package app\n",
-	"app/in_test.go":  "package app\n",
-	"app/ext_test.go": "package app_test\n\nimport _ \"example.com/vo/l\"\n",
-	"own/own.go":      "package own\n",
-	"own/in_test.go":  "package own\n",
-	"own/ext_test.go": "package own_test\n\nimport (\n\t_ \"corp.example/z\"\n\t_ \"example.com/vo/l2\"\n)\n",
-	"b/b.go":          "package b\n\nimport (\n\t_ \"corp.example/z\"\n\t_ \"example.com/vo/l1\"\n)\n",
-	"l/go.mod":        "module example.com/vo/l\n\ngo 1.24\n",
-	"l1/go.mod":       "module example.com/vo/l1\n\ngo 1.24\n",
-	"l2/go.mod":       "module example.com/vo/l2\n\ngo 1.24\n",
+		"\texample.com/vo/l v0.0.0\n\texample.com/vo/l1 v0.0.0\n\texample.com/vo/l2 v0.0.0\n\texample.com/vo/l3 v0.0.0\n)\n\n" +
+		"replace example.com/vo/l => ./l\n\nreplace example.com/vo/l1 => ./l1\n\nreplace example.com/vo/l2 => ./l2\n\nreplace example.com/vo/l3 => ./l3\n",
+	"app/app.go":                    "package app\n",
+	"app/in_test.go":                "package app\n",
+	"app/ext_test.go":               "package app_test\n\nimport _ \"example.com/vo/l\"\n",
+	"own/own.go":                    "package own\n",
+	"own/in_test.go":                "package own\n",
+	"own/ext_test.go":               "package own_test\n\nimport (\n\t_ \"corp.example/z\"\n\t_ \"example.com/vo/l2\"\n)\n",
+	"b/b.go":                        "package b\n\nimport (\n\t_ \"corp.example/z\"\n\t_ \"example.com/vo/l1\"\n)\n",
+	"c/c.go":                        "package c\n\nimport _ \"example.com/vo/l3\"\n",
+	"l3/go.mod":                     "module example.com/vo/l3\n\ngo 1.24\n",
+	"vendor/example.com/vo/l3/l.go": "package l3\n\nimport _ \"corp.example/y\"\n",
+	"l/go.mod":                      "module example.com/vo/l\n\ngo 1.24\n",
+	"l1/go.mod":                     "module example.com/vo/l1\n\ngo 1.24\n",
+	"l2/go.mod":                     "module example.com/vo/l2\n\ngo 1.24\n",
 	"vendor/modules.txt": "# corp.example/y v1.0.0\n## explicit; go 1.24\ncorp.example/y\n" +
 		"# corp.example/z v1.0.0\n## explicit; go 1.24\ncorp.example/z\n" +
 		"# example.com/vo/l v0.0.0 => ./l\n## explicit; go 1.24\nexample.com/vo/l\n" +
 		"# example.com/vo/l1 v0.0.0 => ./l1\n## explicit; go 1.24\nexample.com/vo/l1\n" +
 		"# example.com/vo/l2 v0.0.0 => ./l2\n## explicit; go 1.24\nexample.com/vo/l2\n" +
-		"# example.com/vo/l => ./l\n# example.com/vo/l1 => ./l1\n# example.com/vo/l2 => ./l2\n",
+		"# example.com/vo/l3 v0.0.0 => ./l3\n## explicit; go 1.24\nexample.com/vo/l3\n" +
+		"# example.com/vo/l => ./l\n# example.com/vo/l1 => ./l1\n# example.com/vo/l2 => ./l2\n# example.com/vo/l3 => ./l3\n",
 	"vendor/corp.example/y/y.go":    "package y\n\nimport _ \"example.com/vo/app\"\n",
 	"vendor/corp.example/z/z.go":    "package z\n\nimport _ \"example.com/vo/own\"\n",
 	"vendor/example.com/vo/l/l.go":  "package l\n\nimport _ \"corp.example/y\"\n",

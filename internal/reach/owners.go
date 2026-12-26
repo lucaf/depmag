@@ -441,8 +441,8 @@ func unresolvedBoundaries(
 // sorted. With targets = Attribution.OwnerlessPackages it is exactly
 // Attribution.UnresolvedLocalBoundaries (§4.8). internal/collect's reporting
 // view calls it with the ownerless packages it REPORTS, so that under
-// --tests=only the boundaries listed are the origins of paths to the projected
-// ownerless set (§10.2) - the module set derived from that package set.
+// --tests=only the boundaries listed are the `local` origins of the projected
+// ownerless set's paths (§10.2) - the module set derived from that package set.
 func LocalBoundariesReaching(in OwnerSetsInput, targets []model.PackageID) []model.ModuleID {
 	if len(targets) == 0 {
 		return nil

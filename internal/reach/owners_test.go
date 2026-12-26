@@ -410,8 +410,8 @@ func TestOwnerSetsOwnerlessThroughALocalBoundary(t *testing.T) {
 //	app -> a    a  -> q
 //
 // §4.8 lists as unresolved the `local` modules that are the origin of a path to
-// an ownerless package. l2's surface is entirely root-owned, so l2 is not listed even
-// though it is a `local` module sitting exactly on the frontier. An
+// an ownerless package. l2's surface is entirely root-owned, so l2 is not listed
+// even though it is a `local` module sitting exactly on the frontier. An
 // implementation that listed every `local` head of an F0 edge - the condition
 // §4.8's "The condition is computed from owner sets" subsection rejects as
 // too broad - would name both.

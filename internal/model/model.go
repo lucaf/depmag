@@ -235,8 +235,8 @@ func CheckLocalOrigins(what string, origins []Origin, boundaries []ModuleID) err
 //
 // §8 declares this type, and Complete, OwnerlessPackages,
 // UnresolvedLocalBoundaries and OwnerlessOrigins are its field names, kept
-// verbatim. Roots and
-// Owners are ADDITIONS to that sketch, not renamings of anything in it.
+// verbatim. Roots and Owners are ADDITIONS to that sketch, not renamings of
+// anything in it.
 //
 // Owners is §4.8's owners(p) as a map over the whole target. §8 declares no
 // type for that map; §8.2 does declare an Owners field and an OwnerResult,
@@ -244,12 +244,12 @@ func CheckLocalOrigins(what string, origins []Origin, boundaries []ModuleID) err
 //
 // Roots carries the per-root sets. Four of RootAttribution's five fields are
 // §8.1's under §8.1's own names - ReachablePackages (R_X), RetainedByRoot
-// (S_X^root), RetainedViaLocal (S_X^local), RetainedOrigins. The fifth, Module,
-// is NOT:
-// §8.1's ImpactResult spells that field Root, and this type takes §8's
-// DirectRoot.Module instead, because it is the same identifier §2.6's entry
-// edges are grouped by. Said here rather than left to be noticed, which is
-// the failure two rounds of review have already caught on this type.
+// (S_X^root), RetainedViaLocal (S_X^local), RetainedOrigins.
+// The fifth, Module, is NOT: §8.1's ImpactResult spells that field Root, and
+// this type takes §8's DirectRoot.Module instead, because it is the same
+// identifier §2.6's entry edges are grouped by. Said here rather than left to
+// be noticed, which is the failure two rounds of review have already caught on
+// this type.
 //
 // §8.1 also declares LostPackages, EntryEdgesRemoved, RootStillReachable and
 // RootOwnersAfter (step 8's), and Modules - §3.5's affected/fully-removed
@@ -711,8 +711,8 @@ func (r ImpactResult) Assert() error {
 // state and not an error; refusing to produce a result would withhold exactly
 // the fact the user needs.
 //
-// Not emitted in canonical JSON as it stands: §8 gives these quantities no
-// emission rule. The screens state them, as computed at the reporting boundary.
+// Not emitted in canonical JSON as a value of its own. Where the guard refused,
+// `surface` states which clause did.
 type TargetIdentity struct {
 	// Checked is whether rule 3's guard admitted the identity. True means the
 	// identity was asserted at runtime and holds - a producer of this value

@@ -218,8 +218,8 @@ func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 // complete. Complete is reach.Who's, computed from the walks that leave F0
 // other than through an entry edge, or begin outside it, while the rows read
 // the owner sets built from the entry edges, so this is the one row property
-// with a second source. The converse does not hold - §4.8's "Too narrow" subject is owned
-// on every row and still incomplete - and is not checked.
+// with a second source. The converse does not hold - §4.8's "Too narrow" subject
+// is owned on every row and still incomplete - and is not checked.
 //
 // It is evaluated for the terminal `who --packages` screen only, the one
 // output that prints the rows (report.WhoPackages), by the owner's scope
