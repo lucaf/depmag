@@ -81,8 +81,12 @@ printf 'module example.com/hello\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\
 printf 'module example.com/dep\n\ngo 1.24\n' > dep/go.mod
 printf 'package dep\n\nfunc Hello() string { return "hello" }\n' > dep/dep.go
 printf 'package main\n\nimport "example.com/dep"\n\nfunc main() { println(dep.Hello()) }\n' > cmd/hello/main.go
-depmag surface ./cmd/hello
+GOWORK=off depmag surface ./cmd/hello
 ```
+
+`GOWORK=off` keeps a `go.work` in a parent folder, if there is one, out of this
+example. In your own project, leave it out unless you want the project's
+`go.work` ignored.
 
 `example.com/dep` comes from a folder through `replace`, so DepMag does not
 know who owns it. It reports it as an unclassified `local` module, outside
@@ -99,7 +103,7 @@ Classify it as third-party and run again:
 
 ```sh
 echo '{"ownership": {"external": ["example.com/dep"]}}' > .depmag.json
-depmag surface ./cmd/hello
+GOWORK=off depmag surface ./cmd/hello
 ```
 
 Now it is a direct root of the target: a third-party module imported directly
@@ -126,9 +130,10 @@ depmag surface TARGET                    rank direct dependencies by the surface
                                          they own
 depmag impact  TARGET DIRECT_ROOT        what disappears, and what stays, if the
                                          target stops importing this dependency
-depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
-                                         module or package reachable, and what
-                                         would have to stop for it to disappear
+depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this third-party
+                                         module or package reachable, and the
+                                         condition, qualified where it has to be,
+                                         for it to disappear
 ```
 
 - **`TARGET` is a build target, not a repository:** one or more package
@@ -155,6 +160,14 @@ How to read the answers:
   that a dependency is free: something else is paying for it today.
 - **`AFF` and `FULL` count modules:** those that would lose at least one
   package, and those that would lose every one.
+- **`who` gives a removal condition only for a third-party module or package.**
+  It says which paths would have to go for the subject to disappear. Where some
+  path to the subject is controlled by no direct root, the condition is
+  qualified: eliminating the paths of the owners it lists may not be enough, and
+  `who` says where such a path comes from. Asked about anything else the target
+  reaches (your own code, a module whose owner is not established, or a
+  standard-library package), `who` says what the subject is, and gives no owners
+  and no condition.
 
 The [user manual](docs/USER-MANUAL.md) explains every flag, column and line,
 and [Measured examples](docs/EXAMPLES.md) has longer answers: the GitHub CLI's

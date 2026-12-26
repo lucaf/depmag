@@ -121,10 +121,12 @@ limits are described in [Validation](VALIDATION.md#the-pilot).
 
 ## When removing the owners is not enough
 
-`who` names the direct roots that keep a module or package reachable, and says
-what would have to stop for it to disappear. The example below is this
-repository's test fixture `internal/collect/testdata/whoincomplete`, not a real
-project. Run from its `app` directory:
+For a third-party module or package, `who` names the direct roots that keep it
+reachable and states a removal condition: what would have to stop for it to
+disappear. Where some path to it is controlled by no direct root, that condition
+is qualified. The example below shows such a case. It is this repository's test
+fixture `internal/collect/testdata/whoincomplete`, not a real project. Run from
+its `app` directory:
 
 ```
 depmag who ./cmd/app corp.example/y
@@ -162,7 +164,9 @@ Removal condition
 Two direct roots own `corp.example/y`. A third path reaches it through the
 workspace module `example.com/wi/tools`, whose ownership nothing has
 established, so no direct root controls that path. Cutting both roots' imports
-would leave the module reachable, and the removal condition says so.
+would leave the module reachable. The removal condition is qualified for that
+reason: it says that eliminating the listed paths may not be sufficient, and
+which module's ownership has to be settled to know the full condition.
 `depmag surface ./cmd/app` on the same fixture reports ownership attribution
 as complete, because every package there has at least one root owner. `who`
 therefore checks every path to its subject rather than relying on that

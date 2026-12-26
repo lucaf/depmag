@@ -186,9 +186,14 @@ the last one, as some network file systems do, is not detected.
 Every Go command DepMag runs uses `GOPROXY=off`, `GONOPROXY=none`,
 `GOSUMDB=off` and `GOTOOLCHAIN=local` (§9.2). The Go module cache must
 already hold the target's dependencies, or the folder must be vendored. If
-something is missing, DepMag exits 2 and names it. `--allow-download`
-restores your normal Go settings for that run. DepMag never writes `go.mod`
-or `go.sum` (§9.3).
+something is missing, DepMag exits 2, and the message should name it (§9.2). In a
+target of several patterns it does not always do so: a pattern that matches
+nothing can
+[hide why another one could not load](#a-pattern-that-matches-nothing-can-hide-another-failure).
+Run each pattern alone to see its own cause.
+
+`--allow-download` restores your normal Go settings for that run. DepMag never
+writes `go.mod` or `go.sum` (§9.3).
 
 ## `surface`
 
@@ -355,7 +360,8 @@ and there are two others (§4.8). Both need a standard-library package that reac
 external code, which none does in an unmodified Go toolchain; an `-overlay` in
 `GOFLAGS` can make one:
 
-- a **standard-library package** that your code imports;
+- a **standard-library package** that a package of your first-party closure
+  imports;
 - a **matched package that belongs to no module**, such as `testing` in
   `depmag surface testing ./...`: the path starts there.
 
@@ -826,6 +832,14 @@ Each of these ends the run with exit 2 and a message saying why.
   Go command would read a replaced or deleted `-modfile`. DepMag records the
   file on disk, so the record would name a file the graph was not built from
   (§2.2.1).
+- **An overlay that adds or deletes a `go.mod` or a `go.work`:** an `-overlay`
+  entry that adds one where there is none, or deletes one. DepMag finds the
+  module and the workspace without reading the overlay, so it could not follow
+  such a change. Replacing the contents of an existing `go.mod` is supported.
+  The check also refuses some harmless overlays, and it does not catch every
+  case: see the
+  [release notes](RELEASE-NOTES-v0.3.0.md#overlays-depmag-refuses)
+  (DEFECTS.md D46).
 - **An overlay in workspace mode:** an `-overlay` in `GOFLAGS` while a
   `go.work` is in use (DEFECTS.md D53).
 - **The workspace checksum file:** in workspace mode the Go command can add a
@@ -847,6 +861,17 @@ Each of these ends the run with exit 2 and a message saying why.
   two modules, so it stops with "a layout DepMag's reporting cannot
   represent". Some of these layouts build and test fine with the Go command.
   `--tests=exclude` analyses them (DEFECTS.md D61).
+
+### A pattern that matches nothing can hide another failure
+
+In a target of several patterns, such as `./nosuch ./broken`, one pattern can
+match nothing while another fails to load, for example because a module is
+missing from the module cache. The run exits 2 with no report, but its message
+can give only the pattern that matched nothing as the problem, and not explain
+why the other one could not load. A `go: downloading` line can still name the
+missing module. Run each pattern alone to see its own cause. The
+[release notes](RELEASE-NOTES-v0.3.0.md#a-pattern-that-matches-nothing-can-hide-why-another-one-failed)
+show both messages (DEFECTS.md D62).
 
 ### What a run can still write
 
