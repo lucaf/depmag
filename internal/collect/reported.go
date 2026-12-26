@@ -102,8 +102,8 @@ type Reported struct {
 
 	// OwnerlessPackages are the reachable external paths with no owner, none
 	// of whose variants has one, projected; UnresolvedLocalBoundaries are the
-	// `local` modules on paths to those packages (§4.8), the same list as
-	// Attribution's on a load with no test variant.
+	// `local` modules that are origins of paths to those packages (§4.8), the
+	// same list as Attribution's on a load with no test variant.
 	OwnerlessPackages         []model.PackageID
 	UnresolvedLocalBoundaries []model.ModuleID
 
@@ -318,8 +318,8 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	// Ownerless by path: a path is ownerless iff no variant of it has an
 	// owner, since its owner set is the union over its variants (§4.8, R1).
 	// Completeness is evaluated on the same quantity, over every reachable
-	// external path, and is not projected; the boundaries are those on paths
-	// to the reported ownerless packages.
+	// external path, and is not projected; the boundaries are the `local`
+	// origins of the paths to the reported ownerless packages.
 	ownerless := map[model.PackageID]bool{}
 	for p := range before {
 		if len(out.Owners[p]) == 0 {

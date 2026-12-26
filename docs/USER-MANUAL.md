@@ -342,8 +342,8 @@ DepMag then says so on the same screen, instead of presenting the ranking as
 complete.
 
 A `local` module is the usual **origin** of a path that no direct root controls,
-and there are two others (§4.8). Both need a standard-library package that imports
-external code, which an unmodified Go toolchain does not have; an `-overlay` in
+and there are two others (§4.8). Both need a standard-library package that reaches
+external code, which none does in an unmodified Go toolchain; an `-overlay` in
 `GOFLAGS` can make one:
 
 - a **standard-library package** that your code imports;

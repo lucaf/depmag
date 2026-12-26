@@ -470,7 +470,8 @@ type frontierExit struct {
 	// local groups by module the `local` heads of edges (u -> v) with u ∈ F0.
 	local map[model.ModuleID][]model.PackageID
 	// imported are the other heads of such edges that are neither in F0 nor
-	// external. Each owns no module, so it is a standard-library package.
+	// external. Each owns no module; one that reaches an external package is a
+	// standard-library package.
 	imported []model.PackageID
 	// matched are the seeds outside F0. Each owns no module, since a matched
 	// package that owns one is first-party (§4.3.1) and so in F0.

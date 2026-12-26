@@ -194,12 +194,14 @@ that say `cases.json` is as captured no longer hold of that one text.
 ADR-0016 also adds two lists to these documents: `ownerless_origins`, directly
 after `ownerless_external_packages`, and in an `"owners"` answer
 `unowned_path_origins`, directly after `unowned_path_boundaries`. No expected
-document is edited for it. After the insertions above, each gets the two lists
+document is edited for it. After the insertions above, each gets the first
+list, and the second where its answer is `"owners"`, as in all but cases 14 and 16
 (`insertOrigins`, `cmd/depmag/origins_test.go`), with the values
 `whoBaselineOrigins` in `cmd/depmag/whobaseline_test.go` states for its case,
 `[]` where it states none. They are written there, not computed from the document
 under test. `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline` does the same to
-`12.json.stdout` before decoding it. A capture that already carries either list,
-or lacks the member it follows, fails the insertion. "Every other byte is the
-capture's", above, excepts these two lists as well, and the program's output is
-still never altered.
+`12.json.stdout` before decoding it. A capture that already carries either list
+fails the insertion, and so does one without `ownerless_external_packages`, or,
+where an origin is stated for its answer, without `unowned_path_boundaries`.
+"Every other byte is the capture's", above, excepts these two lists as well, and
+the program's output is still never altered.

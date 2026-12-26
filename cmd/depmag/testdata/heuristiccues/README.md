@@ -175,10 +175,10 @@ come from (§4.8). No package of these recordings is ownerless or is retained
 outside the direct roots, so every such list is `[]`, and no screen changes. The
 files are kept as they are: none of the ten was edited or re-captured for it.
 
-After the insertions above, A2, B2 and C2 each get `"ownerless_origins": [],` and,
-in every row, `"retained_origins": [],` (`insertOrigins`,
+After the insertions above, A2, B2 and C2 each get `"ownerless_origins": [],`, and
+A2 and B2, in every row, `"retained_origins": [],` (`insertOrigins`,
 `cmd/depmag/origins_test.go`). The values are stated in the test and not computed
-from the document under test. A recording that already carries either list, or
-lacks the member it follows, fails the insertion. "Every other byte is the
-recording's", above, excepts these lists as well, and the program's output is
-still never altered.
+from the document under test. A recording that already carries either list,
+or lacks `ownerless_external_packages`, fails the insertion.
+"Every other byte is the recording's", above, excepts these lists as well, and
+the program's output is still never altered.

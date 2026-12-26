@@ -263,11 +263,10 @@ func TestWhoShortestPathStaysOnTheFrontierWalk(t *testing.T) {
 
 // TestWhoCompletenessFailsClosedOnAStartNoBoundaryNames: a seed outside F0
 // that reaches the subject is an unowned path with no `local` module on it to
-// name. Collect never produces one (a matched package outside F0 owns no
-// module, so it is the standard library), and step 6 documents the same shape
-// as a counterexample to naming a boundary for every ownerless package. `who`
-// must still report such a subject incomplete rather than read an empty
-// boundary list as "complete".
+// name. Collect produces one where a matched standard-library package imports
+// external code, as an overlay can make it (§4.8, ADR-0016's F5): the origin is
+// then the matched package. `who` must report such a subject incomplete, and
+// name that origin, rather than read an empty boundary list as "complete".
 func TestWhoCompletenessFailsClosedOnAStartNoBoundaryNames(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
@@ -291,6 +290,9 @@ func TestWhoCompletenessFailsClosedOnAStartNoBoundaryNames(t *testing.T) {
 	if o.Complete || len(o.UnresolvedBoundaries) != 0 {
 		t.Errorf("Complete = %v, boundaries = %v; want incomplete with no boundary to name",
 			o.Complete, o.UnresolvedBoundaries)
+	}
+	if want := []model.Origin{{Kind: model.OriginMatched, Path: "s"}}; !slices.Equal(o.UnownedPathOrigins, want) {
+		t.Errorf("origins = %v, want %v", o.UnownedPathOrigins, want)
 	}
 }
 

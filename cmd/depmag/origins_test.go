@@ -19,8 +19,8 @@ import (
 // ADR-0016's required fixtures on the built program: where a path that no
 // direct root controls comes from (§4.8), in the documents and on the screens.
 // F9's mutants are not committed; F15 is in the three readers' own tests, and
-// F17 in internal/report's. F16's screens are compared with the base's in
-// TestScreensWithLocalOriginsAreTheBase.
+// F17 in internal/report's. Four screens on three of F16's targets are compared
+// with the base's in TestScreensWithLocalOriginsAreTheBase.
 //
 // Every expected set below is written from the graph that
 // internal/collect/testdata/mixed/mixed/mixed.go draws, and from testmodes'.
@@ -37,6 +37,10 @@ type originRun struct {
 	// has are texts the screen holds, line breaks included, and hasNot texts it
 	// does not hold.
 	has, hasNot []string
+	// refused is the diagnostic of a run that exits 2, "" where it exits 0.
+	refused string
+	// sameScreen are other arguments that print the same screen, byte for byte.
+	sameScreen string
 }
 
 const (
@@ -149,6 +153,8 @@ var originRuns = []originRun{
 		hasNot: not(noAdvice, oldOwner)},
 	{name: "F4 without the overlay", dir: "lone", args: "surface testing ./lone",
 		facts: "ownerless 0 -; boundaries -; origins -; complete true"},
+	{name: "F4 who without the overlay", dir: "lone", args: "who --module testing ./lone corp.example/aaa",
+		refused: "no module named corp.example/aaa is reachable from ./lone testing"},
 
 	// F5: and the target imports aaa.
 	{name: "F5 surface", adds: "corp.example/aaa", dir: "lone", args: "surface testing ./app",
@@ -180,7 +186,8 @@ var originRuns = []originRun{
 		has: []string{noOwner + "Ownership\n  no direct-root owner\n" + controlledBy + "    through local module example.com/mx/tools\n    through " + stdTesting +
 			notRemoved + resolveTools}, hasNot: []string{localWay, localThrough, oldOwner}},
 	{name: "F7 who --all-paths", adds: "corp.example/e/sub", args: "who --all-paths --module ./mixed corp.example/e",
-		facts: "e,e/sub; owners -; rooted false; boundaries tools; origins local:tools,std:testing",
+		sameScreen: "who --module ./mixed corp.example/e",
+		facts:      "e,e/sub; owners -; rooted false; boundaries tools; origins local:tools,std:testing",
 		has: []string{noOwner + "Ownership\n  no direct-root owner\n" + controlledBy + "    through local module example.com/mx/tools\n    through " + stdTesting +
 			notRemoved + resolveTools}, hasNot: []string{localWay, localThrough, oldOwner, "every path:"}},
 	{name: "F7 who --package e", adds: "corp.example/e/sub", args: "who --package ./mixed corp.example/e",
@@ -466,7 +473,8 @@ var originRuns = []originRun{
 			" | x: R x/xa,x/xb,x/xc; L x/xa; root x/xc; local x/xb; origins local:example.com/il/tools | y: R x/xc,y; L y; root x/xc; local -; origins -"},
 	{name: "F16 impactlocal impact", dir: "impactlocal/app", args: "impact ./cmd/app corp.example/x",
 		facts: "x: R x/xa,x/xb,x/xc; L x/xa; root x/xc; local x/xb; origins local:example.com/il/tools; survives true by y; complete false"},
-	{name: "F16 localdownstream", dir: "localdownstream/app", args: "surface ./cmd/app", facts: ""},
+	{name: "F16 localdownstream", dir: "localdownstream/app", args: "surface ./cmd/app",
+		facts: "ownerless 0 -; boundaries -; origins -; complete true | x: R e,x; L e,x; root -; local -; origins -"},
 	{name: "F16 onlyownerless", dir: "onlyownerless/app", args: "surface --tests=only ./...",
 		facts: "ownerless 1; boundaries example.com/oo/tt; origins local:example.com/oo/tt; complete false | e: R e/et; L e/et; root -; local -; origins -"},
 	{name: "F16 onlyownerless lib2", dir: "onlyownerless/app", args: "surface --tests=only ./lib2",
@@ -474,6 +482,13 @@ var originRuns = []originRun{
 	{name: "F16 onlyownerless include", dir: "onlyownerless/app", args: "surface --tests=include ./...",
 		facts: "ownerless 2 e,t; boundaries example.com/oo/tools,example.com/oo/tt; origins local:example.com/oo/tools,local:example.com/oo/tt; complete false" +
 			" | e: R e/et; L e/et; root -; local -; origins -"},
+
+	// §4.8: the origins reported for a package are those of the unowned paths to
+	// any of its variants. y is reached only as y [example.com/vo/app.test].
+	{name: "a package reached as a variant only", dir: "variantonly", args: "surface --tests=include ./app",
+		facts: "ownerless 1 y; boundaries example.com/vo/l; origins local:example.com/vo/l; complete false"},
+	{name: "a package reached as a variant only, who", dir: "variantonly", args: "who --tests=include --package ./app corp.example/y",
+		facts: "y; owners -; rooted false; boundaries example.com/vo/l; origins local:example.com/vo/l"},
 
 	// F16: who --packages for want of an owner.
 	{name: "F16 who ownerless", dir: "ownerless/app", args: "who --packages --module ./cmd/app corp.example/e",
@@ -516,6 +531,23 @@ func (r originRun) argv(doc bool) []string {
 	return slices.Concat(fs[:1], flags, fs[1:])
 }
 
+// variantOnlyFiles are a module whose external test imports a `local` module l,
+// which imports corp.example/y, which imports the package under test. That
+// package has an in-package test file, so the go command recompiles l and y for
+// the test, and y is in the graph as that variant alone.
+var variantOnlyFiles = map[string]string{
+	"go.mod": "module example.com/vo\n\ngo 1.24\n\nrequire (\n\tcorp.example/y v1.0.0\n\texample.com/vo/l v0.0.0\n)\n\n" +
+		"replace example.com/vo/l => ./l\n",
+	"app/app.go":      "package app\n",
+	"app/in_test.go":  "package app\n",
+	"app/ext_test.go": "package app_test\n\nimport _ \"example.com/vo/l\"\n",
+	"l/go.mod":        "module example.com/vo/l\n\ngo 1.24\n",
+	"vendor/modules.txt": "# corp.example/y v1.0.0\n## explicit; go 1.24\ncorp.example/y\n" +
+		"# example.com/vo/l v0.0.0 => ./l\n## explicit; go 1.24\nexample.com/vo/l\n# example.com/vo/l => ./l\n",
+	"vendor/corp.example/y/y.go":   "package y\n\nimport _ \"example.com/vo/app\"\n",
+	"vendor/example.com/vo/l/l.go": "package l\n\nimport _ \"corp.example/y\"\n",
+}
+
 func TestOriginsOfUnownedPaths(t *testing.T) {
 	inheritNoGoflags(t)
 	env := os.Environ()
@@ -526,6 +558,10 @@ func TestOriginsOfUnownedPaths(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(lone, "lone", "lone.go"), "package lone\n")
 	writeFile(t, filepath.Join(lone, "lone", "lone_test.go"), "package lone\n\nimport _ \"testing\"\n")
+	variantOnly := filepath.Join(t.TempDir(), "variantonly")
+	for name, text := range variantOnlyFiles {
+		writeFile(t, filepath.Join(variantOnly, filepath.FromSlash(name)), text)
+	}
 	overlays := map[string]string{}
 	for _, r := range originRuns {
 		if r.adds != "" && overlays[r.adds] == "" {
@@ -541,13 +577,30 @@ func TestOriginsOfUnownedPaths(t *testing.T) {
 				t.Parallel()
 				slots <- struct{}{}
 				defer func() { <-slots }()
-				dir := lone
-				if r.dir != "lone" {
-					dir = fixtureDir(t, map[bool]string{true: "mixed", false: r.dir}[r.dir == ""])
+				var dir string
+				switch r.dir {
+				case "lone":
+					dir = lone
+				case "variantonly":
+					dir = variantOnly
+				case "":
+					dir = fixtureDir(t, "mixed")
+				default:
+					dir = fixtureDir(t, r.dir)
 				}
 				env := append(slices.Clone(env), gotool.Offline...)
 				if r.adds != "" {
 					env = append(env, "GOWORK=off", "GOFLAGS="+overlays[r.adds])
+				}
+				if r.refused != "" {
+					for _, doc := range []bool{true, false} {
+						res := runChild(t, bin, dir, env, r.argv(doc)...)
+						if res.exit != exitError || len(res.stdout) != 0 || !strings.Contains(string(res.stderr), r.refused) {
+							t.Errorf("depmag %q: exit %d, stdout:\n%s\nstderr:\n%s\nwant exit %d and %q",
+								r.argv(doc), res.exit, res.stdout, res.stderr, exitError, r.refused)
+						}
+					}
+					return
 				}
 				ask := func(args []string) string {
 					res := runChild(t, bin, dir, env, args...)
@@ -560,6 +613,11 @@ func TestOriginsOfUnownedPaths(t *testing.T) {
 					t.Errorf("the document says\n%s\nwant\n%s", got, r.facts)
 				}
 				screen := ask(r.argv(false))
+				if r.sameScreen != "" {
+					if other := ask(strings.Fields(r.sameScreen)); other != screen {
+						t.Errorf("the screen is\n%s\nand %q prints\n%s", screen, r.sameScreen, other)
+					}
+				}
 				for _, s := range r.has {
 					if !strings.Contains(screen, s) {
 						t.Errorf("the screen lacks\n%s\nscreen:\n%s", s, screen)

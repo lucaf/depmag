@@ -38,13 +38,19 @@ var (
 )
 
 // shuffled is origins in an order that is not theirs, in which the last given
-// is not the one the ten leave out.
+// of those that are not `local` is not the one the ten leave out.
 func shuffled(o []model.Origin) []model.Origin {
 	out := slices.Clone(o)
 	r := rand.New(rand.NewSource(16))
 	for {
 		r.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
-		if out[len(out)-1].Path != "testing" && !slices.Equal(out, o) {
+		last := ""
+		for _, g := range out {
+			if g.Kind != model.OriginLocal {
+				last = g.Path
+			}
+		}
+		if last != "testing" && !slices.Equal(out, o) {
 			return out
 		}
 	}
@@ -108,7 +114,7 @@ func originScreens(t *testing.T, o []model.Origin) (screens map[string]string, l
 	retainedSplit(&w, collect.Reported{Impact: []model.ImpactResult{im}}, &im, func(string, int) {})
 	lists["split"] = linesUnder(t, take("split"), "Origins of the paths no direct root controls")
 
-	who := model.OwnershipResult{Subject: "corp.example/r", UnownedPathOrigins: model.SortedOrigins(o),
+	who := model.OwnershipResult{Subject: "corp.example/r", UnownedPathOrigins: o,
 		UnresolvedBoundaries: model.LocalOrigins(model.SortedOrigins(o)), Owners: []model.OwnerResult{{Root: "corp.example/r"}}}
 	incompleteness(&w, who)
 	s = take("who")
