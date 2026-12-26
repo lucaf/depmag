@@ -763,8 +763,9 @@ var (
 		`[\w.-]+\.[\w.-]+/\S*\s+is\s+(its|the|this\s+subject's)\s+((sole|only|an?|shared)\s+)?owner\b|` +
 		`\b(its|the|this\s+subject's)\s+((sole|only|shared)\s+)?owner\s+is\s+[\w.-]+\.[\w.-]+/`)
 	whoZeroOwners = regexp.MustCompile(`(?i)\b(0|zero|no|none)\s+(direct[- ]root\s+)?owners\b|\bno\s+direct[- ]root\s+owner\b`)
-	// internal/report's condQualified, condNoOwner, condShared, condSole.
-	whoRemovalConditions = []string{"may not be sufficient", "cannot remove it",
+	// internal/report's condQualified, condNotSufficient, condNoOwner,
+	// condShared, condSole.
+	whoRemovalConditions = []string{"may not be sufficient", "necessary but not sufficient", "cannot remove it",
 		"No single root is sufficient", "makes it unreachable from"}
 )
 
@@ -772,17 +773,18 @@ var (
 // wording its subject's class allows. A subject with a `local` reading has
 // ownership that is not established (§2.3), so its screen does not call it
 // third-party code or not third-party code: it is not external, and `who`
-// reports owners only for the external surface, a sentence that does not say
-// whether the subject's owner set is undefined or empty (DEFECTS.md D19,
-// PENDING-DECISIONS O7). Every other non-external subject keeps the
+// reports owners only for the external surface (DEFECTS.md D19). Every other non-external subject keeps the
 // third-party wording, word for word.
 func checkWhoNonExternalWording(t *testing.T, out string, local bool) {
 	t.Helper()
 	flat := strings.Join(strings.Fields(out), " ")
 	//
 	// The rider on a screen without a `local` reading, "Direct-root
-	// ownership is defined only for third-party code, ...", stays unpinned,
-	// as PENDING-DECISIONS O7 leaves it; on a `local` screen it must be gone.
+	// ownership is defined only for third-party code, ...", is §4.8's rule
+	// that owner sets are defined for reachable external packages and for no
+	// others. It is not pinned here; two recorded outputs hold it,
+	// whobaseline/16.text.stdout and heuristiccues/B4.stdout. On a `local`
+	// screen it must be gone.
 	thirdParty := []string{"\nReachable, and not third-party code\n",
 		"This subject is not third-party code, so that question is not about it."}
 	external := []string{"\nReachable, and not external\n",

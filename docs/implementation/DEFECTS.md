@@ -690,7 +690,7 @@ fmt.Fprintf(w, "  %6d packages reachable\n", c.Packages)
 `Counts.Packages` once per entry appended to `Result.Packages` — the adjacent
 pair `res.Packages = append(res.Packages, *p)` / `res.Counts.Packages++`, lines
 618–619 at `c98835d` — so `Counts.Packages == len(Result.Packages)`: every
-package the collection carries. `internal/model/model.go:637-638` (`PROPER
+package the collection carries. `internal/model/model.go:755-756` (`PROPER
 superset of Reachable(T, G)`) — text this candidate wrote, and re-measured there
 against `testdata/matchednotreachable` — says so in as many words:
 
@@ -1002,7 +1002,7 @@ error, a stat permission error included, may still include the path.
 
 When the replaced directory is the analysis root itself, `filepath.Rel`
 gives `.`, `RelDir` records it, and the screen prefixes `./`:
-`"[replace -> ./" + m.Replace.RelDir + "]"` (`internal/report/surface.go:268`).
+`"[replace -> ./" + m.Replace.RelDir + "]"` (`internal/report/surface.go:312`).
 Older than D24's fix, by reading: `.` passed the prefix test before
 `cfe0bf4` and passes the component test after it.
 
@@ -2119,14 +2119,14 @@ specification, and fixes nothing.
 under D51; not accepted on `main` by this record.** The paragraphs above
 state the defect as filed, with its relayed measurements. Each pattern is
 classified from its own load (`probeUnresolved`,
-`internal/collect/target.go:1045`): matched nothing when that load succeeds
+`internal/collect/target.go:1048`): matched nothing when that load succeeds
 listing no record or fails in a form `PatternUnmatched` reads; matched when
 it succeeds listing records, a D60 conflict included; otherwise nothing is
 established and the pattern is not named. Every pattern so established is
 named, all of them included. The re-load of the patterns that matched keeps
 its condition and leaves out every pattern whose own load failed
 (`if conflict == nil && len(good) > 1 && len(good) < len(patterns) {`,
-`:1067`).
+`:1070`).
 
 *The owner's instruction of 2026-11-08 (relayed through the brief of that
 day), on the replacement diagnostic this entry left undecided:* when no
@@ -2272,7 +2272,7 @@ the existing `describe`, then any conflict the successful loads establish
 Where every failed pattern is established, the zero-match is reported
 alone; where none is, the original failure, as before. `probeUnresolved`
 reports only that such a failure occurred (`failed = true`,
-`internal/collect/target.go:1064`). Naming the established patterns is
+`internal/collect/target.go:1067`). Naming the established patterns is
 §4.3.1's; naming the unavailable source is §9.2's; this rule, its
 application to failures whose classification is open, and the order are the
 owner's instruction. §9.1.1's reporting of both configuration findings,
@@ -6344,7 +6344,7 @@ since accepted on `main`.** Only this guard's
 message changed: the refusal still exits 2 with nothing on standard output,
 and no other guard was changed. The message now says that DepMag "reports
 packages by path and cannot represent one path in two modules"
-(`internal/collect/reported.go:213`), and that for a package p's tests the
+(`internal/collect/reported.go:222`), and that for a package p's tests the
 Go command generates the paths `p_test` and `p.test`, which another package
 of that name can share. Measured on `xtpath` with a binary built from the
 candidate, `surface --json --tests=include ./p` prints this whole standard
@@ -7176,9 +7176,9 @@ alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
 under its ID belongs to one (`ownsNoModule`,
-`internal/collect/target.go:985`). The other case is a load that exits
+`internal/collect/target.go:988`). The other case is a load that exits
 non-zero with no match. There the per-pattern probe (`probeUnresolved`,
-`:1045`) counts a pattern whose own load holds a conflict as matched, keeps
+`:1048`) counts a pattern whose own load holds a conflict as matched, keeps
 the conflict, and returns it beside the patterns that matched nothing.
 Where no single pattern's load holds both records, it loads the matched
 patterns together once more, which is the load the target asked for less
@@ -10428,7 +10428,7 @@ behaviour already shipped, each confirmed in the code. Item 6 is also O4's
    *Two values for one field, and the half that bites.*
    `model.OwnershipResult.Assert` requires every owner's
    `SubjectPackagesReached` to be at least 1 (`SubjectPackagesReached < 1`,
-   `internal/model/model.go:814`), while E4 below permits a projected 0
+   `internal/model/model.go:943`), while E4 below permits a projected 0
    (`corp.example/r` above). The assertion cannot fire today: it runs on the
    unprojected `G_test` result, and the projected count travels separately, in
    `WhoReport.Reached` (`Reached map[model.ModuleID]int`,
@@ -10774,7 +10774,7 @@ that reading's `--package` or `--module` form is offered. When both are
   standard-library package has no class: §8 allows exactly three values,
   `"first-party" | "external" | "local"` (`spec/depmag_spec.md:2135`), and
   `reach.SubjectError.Class` is left empty for it (`Class`,
-  `internal/reach/who.go:70–72`). A name whose package and module readings
+  `internal/reach/who.go:71–73`). A name whose package and module readings
   differ in class has two classes, and "its kind" has the same problem. For a
   module the field would duplicate `Module.Ownership`
   (`spec/depmag_spec.md:2146`), against §8.1's "One source of truth per fact"
@@ -10833,7 +10833,7 @@ that reading's `--package` or `--module` form is offered. When both are
     qualifier, proves nothing either way: §6.3 labels `impact`'s figure
     "Reachable packages" too (`spec/depmag_spec.md:1728`), and that one is
     `R_X`, external by §3.4's definition (`:564`) — which
-    `internal/report/impact.go:155–160` (`Reachable packages is this root's
+    `internal/report/impact.go:135–140` (`Reachable packages is this root's
     REACH`) states where it prints the label.
   - A second rebuttal, that §4.4 has the specification print a count of
     non-external things, is dropped. It does not answer the objection: §4.4's
@@ -11017,7 +11017,7 @@ whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShap
 (`internal/reach/who_test.go:131`), `TestWhoAnswersThroughRun`
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
 `TestSubcommandsRenderThroughRun` (`:447`), `TestImpactHintRunsAsPrinted`
-(`:835`, its `edgeremoval` and `reentry` subtests),
+(`:837`, its `edgeremoval` and `reentry` subtests),
 `TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
 and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
@@ -11286,7 +11286,7 @@ be named: an explanatory path through it is not a listing.
 The two files do not draw the same boundary, and the record should not imply
 they do. `internal/report`'s `checkNotThirdParty` has the heading membership,
 the digit check and a literal forbidden-substring list of eight (`sole owner`,
-`internal/report/who_test.go:173–174`), among them "no direct-root owner", "sole
+`internal/report/who_test.go:178–179`), among them "no direct-root owner", "sole
 owner", "shared by", "INCOMPLETE" and "none", which does catch the shipped
 screen's own "sole owner:" form. What it lacks is `cmd/depmag`'s pattern shapes:
 an owner named in a sentence, "owned by", a spelled or numeric zero, and any
@@ -11318,7 +11318,7 @@ pass, and each is a stated limit rather than an oversight:
 
 The answer's affirmative marker is checked elsewhere, and this test does not
 repeat it: measured the same way, turning "Yes," into "No," at
-`internal/report/who.go:285` (`Yes, %s is reachable`) fails
+`internal/report/who.go:312` (`Yes, %s is reachable`) fails
 `TestWhoAnswersANonExternalSubjectEndToEnd`,
 `TestWhoAnswersANonExternalSubjectUnderTestsOnlyAndAssertions`,
 `TestWhoMixedClassNamesThroughRun` (its `mixedlocal` subtest) and, in
@@ -11435,7 +11435,7 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   of them dedicated to it. Recorded so the silence is not read later as an
   oversight; it is not a defect and nothing here asks for a row.
 - *N1: the E6 shape assertions never reach the both-readings screen.*
-  `internal/report/who.go:267–268` (`e.BothReadings`) renders the subject line
+  `internal/report/who.go:294–295` (`e.BothReadings`) renders the subject line
   for a name whose
   package and module readings are both non-external, and no test drives that
   screen through those assertions: `whoNonExternalHeadings` runs only on
@@ -11524,26 +11524,26 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
      `--tests=only` or with a configuration. Broken by writing "depmag: 0
      owners" to stderr whenever `--tests=only` or a configuration is in effect,
      for every subject.
-  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:822`
-     and `internal/report/who_test.go:254`), so a number in words passes. Broken
+  2. the check looks for digits only (`strings.ContainsAny`, `main_test.go:824`
+     and `internal/report/who_test.go:259`), so a number in words passes. Broken
      by appending "It has zero owners." to the answer. Since `6e4dcf1` the
      item-7 test catches that particular string, through the shapes E6 forbids;
      the digit check itself is unchanged.
-  3. the check starts at `"\nSubject\n"` (`main_test.go:812` and
-     `who_test.go:244`), so the title and the lines above it are unchecked.
+  3. the check starts at `"\nSubject\n"` (`main_test.go:814` and
+     `who_test.go:249`), so the title and the lines above it are unchecked.
      Broken by printing "(0 owners)" in the title, which the item-7 test now
      catches and the other answers' tests still do not.
   4. any line whose first field is `digest:` is skipped whole (`f[0] ==
-     "digest:"`, `main_test.go:819` and `who_test.go:251`). Broken by appending
+     "digest:"`, `main_test.go:821` and `who_test.go:256`). Broken by appending
      "(0 owners)" to the digest line.
 - *Stale comments.* `internal/report/who.go:22–23` ("the removal condition, on
   EVERY result"); `internal/report/who_test.go:26–28` ("on every `who` screen",
-  exactly one removal condition) and `:354–357` (`whoSubjects`, as "every
+  exactly one removal condition) and `:359–362` (`whoSubjects`, as "every
   subject `who` can answer", external only); `internal/collect/who_test.go:221`
   ("Refused, naming both"), `:163–165` (`TestWhoAmbiguousSubjectDemandsAKind`,
   §11's row and §6.4 rule 3 quoted unbounded), `:344–346` (`§4.8`, its 1255–1256
   quoted unbounded) and `:358` (`localboundary`, §11's row 2328 named
-  unbounded); `internal/report/who.go:256–257` ("names its class as §4.3
+  unbounded); `internal/report/who.go:283–284` ("names its class as §4.3
   classified it", with the standard-library problem E6 had).
   `docs/implementation/MILESTONE-0009.md:#` (`read by nothing`) says
   `--all-paths`, `--packages`, `--module` and `--package` are read by nothing;
@@ -11834,7 +11834,7 @@ that day, by `git log -S` on this file and on `internal/reach/impact.go`,
 that sentence was written at `0aef2f0` and step 8 landed after it at
 `c44df8d`, an ancestor of `e69cc09`, which corrected it (`git merge-base
 --is-ancestor`). Step 8 sets the guard from both clauses
-(`internal/reach/impact.go:267`, "identity.Checked = in.Attribution.Complete
+(`internal/reach/impact.go:270`, "identity.Checked = in.Attribution.Complete
 && len(identity.RootsRetainingViaLocal) == 0")
 and returns an error when the identity fails where the guard admits it.
 Run that day with `go test -run`, both passing:

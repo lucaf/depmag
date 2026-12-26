@@ -1,0 +1,48 @@
+DepMag surface
+
+Target
+  ./app/cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  workspace: example.com/lb/app, example.com/lb/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Distinct third-party surface
+  external packages:     1
+  external modules:      1
+    golang.org/x/*:      0
+    other external:      1
+  direct roots:          1
+    golang.org/x/*:      0
+    other external:      1
+
+  stdlib packages loaded: {{STDLIB}}   (not third-party surface)
+
+Ownership attribution
+  complete
+
+Unclassified local modules: 1     (not counted above)
+  example.com/lb/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.
+
+Totals cross-check not run, because:
+  these roots have surface that survives only across an unresolved local boundary:
+    corp.example/e
+
+DIRECT ROOT      REACH   LOST  RETAINED  VIA-LOCAL   AFF  FULL
+corp.example/e       1      0         0          1     0     0
+
+  REACH      external packages this root reaches, on routes that never pass
+             back into first-party code your target reaches on its own
+  LOST       packages lost if this target's direct-import edges to the root are cut
+  RETAINED   packages that remain reachable through another direct root
+  VIA-LOCAL  packages that remain reachable only across an unresolved local
+             boundary, which no direct root controls
+  AFF        modules losing at least one package
+  FULL       modules losing every reachable package
+
+  Every row satisfies REACH = LOST + RETAINED + VIA-LOCAL.
+  Rows overlap across roots; do not sum REACH, RETAINED or AFF down the columns.
+  LOST and VIA-LOCAL sets are each pairwise disjoint.

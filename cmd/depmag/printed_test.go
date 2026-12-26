@@ -62,7 +62,7 @@ var printedTargets = []struct{ dir, pattern string }{
 	{"matchednotreachable", "./cmd/app"},
 	{"mixedclass", "./cmd/app"},
 	{"mixedexternal/app", "./cmd/app"},
-	{"mixedlocal", "./cmd/app"},
+	{"mixedlocal", "./cmd/app"}, {"mixed", "./both"}, {"mixed", "./reloc"},
 	{"mixchain", "./..."},
 	{"mixchainboth", "./..."},
 	{"mixdirect", "./..."},

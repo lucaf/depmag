@@ -1810,8 +1810,8 @@ no owner set, which is not the same as having no owner."
 (`internal/report/who.go:257–261` at `a3ef2d5`, measured there on
 `localboundary/app` with `who --module ./cmd/app example.com/lb/tools`). That is
 the first reading, in user-visible text. The same reading is in code comments,
-`no owner set` (`internal/report/who.go:252–255` and
-`internal/reach/who.go:50–51`), which are not printed. Three tests asserted the
+`no owner set` (`internal/report/who.go:279–282` and
+`internal/reach/who.go:51–52`), which are not printed. Three tests asserted the
 printed wording, all written by this candidate at `8d5506a`:
 `cmd/depmag/main_test.go`'s non-external answer test,
 `internal/report/who_test.go`'s `checkNotThirdParty` and
@@ -1823,7 +1823,7 @@ and the comments are recorded, not changed. *Corrected, 2026-12-21: see the sect
 *The rider is deliberately unpinned.* The sentence that takes the side is the
 tail, "Direct-root ownership is defined only for third-party code, so this
 subject has no owner set, which is not the same as having no owner"
-(`internal/report/who.go:298–299`). Measured at `b997118` plus this round's
+(`internal/report/who.go:325–326`). Measured at `b997118` plus this round's
 test changes, with `go test -count=1 ./...`: deleting it leaves the suite
 green, and so does replacing it with the other reading, "Its owner set is
 empty, which is not the same as having no owner set." Nothing asks for it, and
@@ -2546,11 +2546,11 @@ screen, in `localboundary/app`, no longer shows the rider.
 2026-12-19 on `docs/implementation/DEFECTS.md` D19 a `local` subject's answer
 reads "This subject is not external, so that question is not about it." with
 no owner-set sentence ("This subject is not external",
-`internal/report/who.go:293`). Measured with a binary built from `dfd94df`,
+`internal/report/who.go:320`). Measured with a binary built from `dfd94df`,
 go1.27.1, `who --module ./cmd/app example.com/lb/tools` in `localboundary/app`
 prints that sentence and not the rider. The rider, and with it the first
 reading, is still printed for a first-party or standard-library subject
-("defined only for third-party code", `internal/report/who.go:298`): with the
+("defined only for third-party code", `internal/report/who.go:325`): with the
 same binary, `who --module ./cmd/app example.com/lb/app` there prints it. For
 a `local` subject the three tests O7 names (`cmd/depmag/main_test.go`'s
 non-external answer test, `internal/report/who_test.go`'s `checkNotThirdParty`

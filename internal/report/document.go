@@ -58,6 +58,30 @@ type envelope struct {
 	OwnershipComplete         bool             `json:"ownership_complete"`
 	UnresolvedLocalBoundaries []model.ModuleID `json:"unresolved_local_boundaries"`
 	OwnerlessExternalPackages int              `json:"ownerless_external_packages"`
+	// OwnerlessOrigins are the origins of the paths to the packages the count
+	// above counts. Its local_module entries repeat
+	// UnresolvedLocalBoundaries, which stays for the readers of version 1, a
+	// stated exception to §8.4's rule on views (§4.8).
+	OwnerlessOrigins []originDoc `json:"ownerless_origins"`
+}
+
+// originDoc is one origin (§4.8, §8.4): where a path that no direct root
+// controls comes from. Kind is local_module, matched_package or
+// standard_package, and Path a module path for the first and a package path
+// for the others.
+type originDoc struct {
+	Kind model.OriginKind `json:"kind"`
+	Path string           `json:"path"`
+}
+
+// originDocs is a list of origins in §8.4's order, each once, every one of
+// them: a screen's limit of ten is the screen's alone.
+func originDocs(origins []model.Origin) []originDoc {
+	out := make([]originDoc, 0, len(origins))
+	for _, o := range model.SortedOrigins(origins) {
+		out = append(out, originDoc{Kind: o.Kind, Path: o.Path})
+	}
+	return out
 }
 
 // targetLocationDoc is one object of `target_locations` (§9.4): a label in
@@ -195,12 +219,17 @@ type packageDoc struct {
 // union of the two retained lists (§8.4). The two module lists are §3.5's
 // predicates over the module accounting, emitted so a consumer does not
 // restate them.
+//
+// RetainedOrigins are the origins (§4.8) of the unowned paths to
+// RetainedViaLocal: per row, and not per package. RetainedViaLocal is what the
+// root retains through no other direct root, whatever retains it.
 type rootRow struct {
 	Root                model.ModuleID    `json:"root"`
 	ReachablePackages   []model.PackageID `json:"reachable_packages"`
 	LostPackages        []model.PackageID `json:"lost_packages"`
 	RetainedByRoot      []model.PackageID `json:"retained_by_root"`
 	RetainedViaLocal    []model.PackageID `json:"retained_via_local"`
+	RetainedOrigins     []originDoc       `json:"retained_origins"`
 	Shared              int               `json:"shared"`
 	AffectedModules     []model.ModuleID  `json:"affected_modules"`
 	FullyRemovedModules []model.ModuleID  `json:"fully_removed_modules"`
@@ -273,9 +302,10 @@ type impactDocument struct {
 // whoOwnersPayload is the `who` payload for an external subject: §8.2's
 // result as reported, under `answer: "owners"` (§8.4).
 //
-// AllPathsRootOwned and UnownedPathBoundaries are §8.2's Complete and
-// UnresolvedBoundaries. They are about paths to THIS SUBJECT. The envelope's
-// `ownership_complete` and `unresolved_local_boundaries` are about ownerless
+// AllPathsRootOwned, UnownedPathBoundaries and UnownedPathOrigins are §8.2's
+// Complete, UnresolvedBoundaries and UnownedPathOrigins. They are about paths
+// to THIS SUBJECT. The envelope's `ownership_complete`,
+// `unresolved_local_boundaries` and `ownerless_origins` are about ownerless
 // packages in the target, and the two can disagree: all_paths_root_owned can
 // be false where ownership_complete is true (testdata/whoincomplete). Neither
 // is computed from the other.
@@ -302,6 +332,7 @@ type whoOwnersPayload struct {
 	RequiresAllOwnershipPaths bool              `json:"requires_all_ownership_paths"`
 	AllPathsRootOwned         bool              `json:"all_paths_root_owned"`
 	UnownedPathBoundaries     []model.ModuleID  `json:"unowned_path_boundaries"`
+	UnownedPathOrigins        []originDoc       `json:"unowned_path_origins"`
 	TestOnly                  *bool             `json:"test_only,omitempty"`
 }
 
@@ -483,6 +514,7 @@ func newOwnersPayload(rep collect.WhoReport, allPaths bool) whoOwnersPayload {
 		RequiresAllOwnershipPaths: o.RequiresAllOwnershipPaths,
 		AllPathsRootOwned:         o.Complete,
 		UnownedPathBoundaries:     sortedCopy(o.UnresolvedBoundaries),
+		UnownedPathOrigins:        originDocs(o.UnownedPathOrigins),
 	}
 	if rep.Projected {
 		testOnly := rep.TestOnly
@@ -569,6 +601,7 @@ func newEnvelope(p Producer, r *collect.Result) (envelope, error) {
 		OwnershipComplete:         rep.Complete,
 		UnresolvedLocalBoundaries: sortedCopy(rep.UnresolvedLocalBoundaries),
 		OwnerlessExternalPackages: len(rep.OwnerlessPackages),
+		OwnerlessOrigins:          originDocs(rep.OwnerlessOrigins),
 	}
 	// Copied, not aliased: a reporter does not write into the Result (§8.3).
 	for _, o := range r.Findings.Overlapping {
@@ -718,6 +751,7 @@ func newRootRow(im model.ImpactResult) rootRow {
 		LostPackages:        sortedCopy(im.LostPackages),
 		RetainedByRoot:      sortedCopy(im.RetainedByRoot),
 		RetainedViaLocal:    sortedCopy(im.RetainedViaLocal),
+		RetainedOrigins:     originDocs(im.RetainedOrigins),
 		Shared:              len(im.RetainedByRoot) + len(im.RetainedViaLocal),
 		AffectedModules:     sortedCopy(im.AffectedModules()),
 		FullyRemovedModules: sortedCopy(im.FullyRemovedModules()),

@@ -155,7 +155,10 @@ func olderToolchainModfile(t *testing.T) string {
 
 // testingImportsAaa is -overlay naming a file, outside the tree, that adds to
 // the standard library's testing package a file importing corp.example/aaa.
-func testingImportsAaa(t *testing.T) string {
+func testingImportsAaa(t *testing.T) string { return testingImports(t, "corp.example/aaa") }
+
+// testingImports is testingImportsAaa for a package given by its import path.
+func testingImports(t *testing.T, path string) string {
 	t.Helper()
 	goroot, err := exec.Command("go", "env", "GOROOT").Output()
 	if err != nil {
@@ -163,7 +166,7 @@ func testingImportsAaa(t *testing.T) string {
 	}
 	dir := t.TempDir()
 	added, overlay := filepath.Join(dir, "zq.go"), filepath.Join(dir, "ov.json")
-	writeFile(t, added, "package testing\n\nimport _ \"corp.example/aaa\"\n")
+	writeFile(t, added, "package testing\n\nimport _ \""+path+"\"\n")
 	replace, err := json.Marshal(map[string]map[string]string{"Replace": {
 		filepath.Join(strings.TrimSpace(string(goroot)), "src", "testing", "zq.go"): added,
 	}})

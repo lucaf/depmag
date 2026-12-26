@@ -199,11 +199,11 @@ func wantKeys(t *testing.T, name, what string, raw json.RawMessage, want []strin
 
 var (
 	rowKeys = []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
-		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
+		"retained_via_local", "retained_origins", "shared", "affected_modules", "fully_removed_modules"}
 	impactKeys = append(append([]string{}, rowKeys...),
 		"entry_edges_removed", "module_impact", "root_still_reachable", "root_owners_after")
 	ownersKeys = []string{"answer", "subject_kind", "subject", "distinct_packages", "owners",
-		"requires_all_ownership_paths", "all_paths_root_owned", "unowned_path_boundaries"}
+		"requires_all_ownership_paths", "all_paths_root_owned", "unowned_path_boundaries", "unowned_path_origins"}
 	notThirdPartyKeys = []string{"answer", "subject", "readings"}
 )
 
@@ -413,10 +413,10 @@ func TestImpactPayloadIsTheSurfaceRowWithWhatTheTableDoesNotShow(t *testing.T) {
 func TestImpactAndWhoListsAreEmittedAndOrdered(t *testing.T) {
 	lists := map[string]bool{
 		"reachable_packages": true, "lost_packages": true, "retained_by_root": true,
-		"retained_via_local": true, "affected_modules": true, "fully_removed_modules": true,
+		"retained_via_local": true, "retained_origins": true, "affected_modules": true, "fully_removed_modules": true,
 		"entry_edges_removed": true, "module_impact": true, "root_owners_after": true,
 		"distinct_packages": true, "owners": true, "shortest_path": true,
-		"unowned_path_boundaries": true, "readings": true,
+		"unowned_path_boundaries": true, "unowned_path_origins": true, "readings": true,
 	}
 	var walk func(name, key string, v any)
 	walk = func(name, key string, v any) {

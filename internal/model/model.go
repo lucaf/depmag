@@ -7,7 +7,9 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -121,8 +123,12 @@ type RootAttribution struct {
 	// survives cutting X's entry edges.
 	//
 	//	S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )   retained through another root
-	//	S_X^local = S_X \ S_X^root            retained only via an
-	//	                                      unresolved local boundary
+	//	S_X^local = S_X \ S_X^root            retained through no other
+	//	                                      direct root
+	//
+	// S_X^local is everything retained outside the other direct roots, whatever
+	// retains it. Its name is no evidence of a `local` module (§4.8):
+	// RetainedOrigins says what retains it.
 	//
 	// S_X itself is not stored: it is exactly the union of these two, which
 	// partition it, and storing all three would let a future edit make them
@@ -132,29 +138,114 @@ type RootAttribution struct {
 	// reachability computation (ADR-0004 rule 2). Read as plain graph
 	// reachability from ⋃_{Y≠X} E_Y - the sense §3.2 uses the word - it is a
 	// different set: it follows paths that re-enter F0 and leave again
-	// elsewhere, so a package retained only through an unresolved `local`
-	// boundary lands in it and is labelled *retained through another root*,
-	// which is the false label §4.8 exists to prevent.
+	// elsewhere, so a package retained only along an unowned path lands in it
+	// and is labelled *retained through another root*, which is the false label
+	// §4.8 exists to prevent.
 	RetainedByRoot   []PackageID
 	RetainedViaLocal []PackageID
+
+	// RetainedOrigins are the origins (§4.8) of the unowned paths to
+	// RetainedViaLocal, sorted, each once. Empty exactly where that is.
+	RetainedOrigins []Origin
+}
+
+// OriginKind is what an Origin is: one of §4.8's three kinds.
+type OriginKind string
+
+const (
+	// OriginLocal is a package of a `local` module; the module is named.
+	OriginLocal OriginKind = "local_module"
+	// OriginMatched is a matched package that owns no module, first on the
+	// path. OriginStandard is a standard-library package that a package of F0
+	// imports. One package can be both, and is then two origins: the user ends
+	// the two differently.
+	OriginMatched  OriginKind = "matched_package"
+	OriginStandard OriginKind = "standard_package"
+)
+
+// Origin is where a path that no direct root controls comes from (§4.8): the
+// first package on it after its last package in F0, or its first package where
+// none is in F0. Path is a module path for OriginLocal, and a package path
+// otherwise.
+//
+// A Kind outside the three is a package the definition says cannot be an
+// origin. internal/reach records one with an empty Kind rather than drop it, so
+// that CheckOrigins stops the run.
+type Origin struct {
+	Kind OriginKind
+	Path string
+}
+
+// SortedOrigins returns the origins in §8.4's order, by kind and then path,
+// each compared byte by byte, and each once. The input is not changed.
+func SortedOrigins(origins []Origin) []Origin {
+	out := slices.Clone(origins)
+	slices.SortFunc(out, func(a, b Origin) int {
+		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Path, b.Path))
+	})
+	return slices.Compact(out)
+}
+
+// LocalOrigins are the modules of the OriginLocal entries, in list order.
+func LocalOrigins(origins []Origin) []ModuleID {
+	var out []ModuleID
+	for _, o := range origins {
+		if o.Kind == OriginLocal {
+			out = append(out, ModuleID(o.Path))
+		}
+	}
+	return out
+}
+
+// CheckOrigins checks one list of origins against what it is about: every
+// origin is of a known kind, and the list is empty exactly where wantNone says
+// that there is no unowned path to report. what names the list in the error.
+// A failure is an implementation fault, reported rather than emitted.
+func CheckOrigins(what string, origins []Origin, wantNone bool) error {
+	for _, o := range origins {
+		switch o.Kind {
+		case OriginLocal, OriginMatched, OriginStandard:
+		default:
+			return fmt.Errorf("internal invariant violated (not a user error): %s: %s is the "+
+				"origin of a path no direct root controls, and is neither in a `local` module nor "+
+				"without a module (§4.8)", what, o.Path)
+		}
+	}
+	if (len(origins) == 0) != wantNone {
+		return fmt.Errorf("internal invariant violated (not a user error): %s: %d origins, where "+
+			"the paths they are about exist: %v (§4.8)", what, len(origins), !wantNone)
+	}
+	return nil
+}
+
+// CheckLocalOrigins checks that the OriginLocal entries of origins are exactly
+// boundaries, the older list that repeats them (§4.8, §8.4). Both are sorted.
+func CheckLocalOrigins(what string, origins []Origin, boundaries []ModuleID) error {
+	if local := LocalOrigins(origins); !slices.Equal(local, boundaries) {
+		return fmt.Errorf("internal invariant violated (not a user error): %s: the local_module "+
+			"origins are %v and the local boundaries %v; they are one set (§4.8)", what, local, boundaries)
+	}
+	return nil
 }
 
 // Attribution is §13.1 step 6's result: who owns each external package, how
 // much surface has no root-level owner at all, and - per root - what survives
-// that root's removal through another root rather than through an unresolved
-// `local` boundary (§3.4, §4.8).
+// that root's removal through another root rather than along paths no direct
+// root controls (§3.4, §4.8).
 //
-// §8 declares this type, and Complete, OwnerlessPackages and
-// UnresolvedLocalBoundaries are its field names, kept verbatim. Roots and
+// §8 declares this type, and Complete, OwnerlessPackages,
+// UnresolvedLocalBoundaries and OwnerlessOrigins are its field names, kept
+// verbatim. Roots and
 // Owners are ADDITIONS to that sketch, not renamings of anything in it.
 //
 // Owners is §4.8's owners(p) as a map over the whole target. §8 declares no
 // type for that map; §8.2 does declare an Owners field and an OwnerResult,
 // but at SUBJECT scope, for one `who` query, which is a different thing.
 //
-// Roots carries the per-root sets. Three of RootAttribution's four fields are
+// Roots carries the per-root sets. Four of RootAttribution's five fields are
 // §8.1's under §8.1's own names - ReachablePackages (R_X), RetainedByRoot
-// (S_X^root), RetainedViaLocal (S_X^local). The fourth, Module, is NOT:
+// (S_X^root), RetainedViaLocal (S_X^local), RetainedOrigins. The fifth, Module,
+// is NOT:
 // §8.1's ImpactResult spells that field Root, and this type takes §8's
 // DirectRoot.Module instead, because it is the same identifier §2.6's entry
 // edges are grouped by. Said here rather than left to be noticed, which is
@@ -199,15 +290,12 @@ type RootAttribution struct {
 // and §4.8 defines the retention split on S_X - but it computes nothing
 // else from it.
 //
-// Not emitted in canonical JSON. §8 gives none of these quantities an
-// emission rule, and §4.8's illustrative JSON block is a report shape for a
-// command (§6.2) that does not exist yet; the field names a reporter will
-// need (`ownership_complete`, `unresolved_local_boundaries`,
-// `ownerless_external_packages`) are §4.8's, and the one §4.8 does not name -
-// the S_X^local condition - is RetainedViaLocal above. This follows
-// Graph.FirstPartyClosure and DirectRoot, which are also computed, stored
-// unexported on collect.Result and left unemitted until a consumer needs a
-// shape.
+// Not emitted as it stands. §4.8's document example names the fields a document
+// carries for these quantities - `ownership_complete`,
+// `unresolved_local_boundaries`, `ownerless_external_packages` and
+// `ownerless_origins` - and every document carries them (§8.4), computed at the
+// reporting boundary (internal/collect's Reported), by package path and, under
+// --tests=only, projected.
 type Attribution struct {
 	// Roots carries one entry per direct root, in Module order.
 	Roots []RootAttribution
@@ -227,20 +315,47 @@ type Attribution struct {
 	Complete bool
 
 	// OwnerlessPackages are the reachable EXTERNAL packages with an empty
-	// owner set: every path to them leaves F0 through an unresolved `local`
-	// module, so no direct root owns them. Sorted. §8's field name; §4.8's
+	// owner set (§4.8): no direct root controls any path to them. The definition
+	// gives no cause; OwnerlessOrigins does. Sorted. §8's field name; §4.8's
 	// JSON key spells the restriction out as `ownerless_external_packages`,
 	// and it is a restriction, not a widening - a first-party or `local`
 	// package is never a member.
 	OwnerlessPackages []PackageID
 
-	// UnresolvedLocalBoundaries are the `local` modules that lie on those
-	// ownerless paths (§4.8), sorted. A `local` module sitting downstream of
-	// a direct root is not a boundary and is not listed, and neither is one
-	// on the frontier whose surface is all root-owned - which is why this
-	// list can be empty while some RetainedViaLocal is not (§4.8's own rule
-	// that the two conditions are related but distinct).
+	// UnresolvedLocalBoundaries are the `local` modules that are the origin of
+	// a path to one of those packages (§4.8), sorted. A `local` module that is
+	// the origin of no such path is not listed: one downstream of a direct root
+	// or of another origin on every such path, and one on the frontier whose
+	// surface is all root-owned - which is why this list can be empty while
+	// some RetainedViaLocal is not (§4.8's own rule that the two conditions are
+	// related but distinct). It can also be empty while OwnerlessPackages is
+	// not, where no origin is in a `local` module.
 	UnresolvedLocalBoundaries []ModuleID
+
+	// OwnerlessOrigins are the origins of the paths to OwnerlessPackages
+	// (§4.8), sorted, each once. Its OriginLocal entries are
+	// UnresolvedLocalBoundaries.
+	OwnerlessOrigins []Origin
+}
+
+// AssertOrigins checks the origins against the sets they are about (§4.8).
+// It is separate from the identity checks and runs after them: OwnerSets
+// itself returns a result on an input with an origin of no kind.
+func (a Attribution) AssertOrigins() error {
+	const what = "the origins of the paths to ownerless packages"
+	if err := CheckOrigins(what, a.OwnerlessOrigins, len(a.OwnerlessPackages) == 0); err != nil {
+		return err
+	}
+	if err := CheckLocalOrigins(what, a.OwnerlessOrigins, a.UnresolvedLocalBoundaries); err != nil {
+		return err
+	}
+	for _, r := range a.Roots {
+		if err := CheckOrigins("the origins of what "+string(r.Module)+" retains through no other direct root",
+			r.RetainedOrigins, len(r.RetainedViaLocal) == 0); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ImpactResult is §8.1's edge-removal result for one direct root (§13.1
@@ -261,8 +376,8 @@ type Attribution struct {
 //
 // Three of the four package sets are NOT computed here. §8.1 opens with "One
 // source of truth per fact. Views are derived, never stored in parallel", and
-// ReachablePackages, RetainedByRoot and RetainedViaLocal are step 6's
-// RootAttribution values carried through unchanged. LostPackages is the one
+// ReachablePackages, RetainedByRoot and RetainedViaLocal, with
+// RetainedOrigins, are step 6's RootAttribution values carried through unchanged. LostPackages is the one
 // set this step measures.
 type ImpactResult struct {
 	// Root is X, the direct root whose entry edges were cut. §8.1's own field
@@ -293,8 +408,11 @@ type ImpactResult struct {
 	// RetainedByRoot is S_X^root and RetainedViaLocal is S_X^local (§4.8), the
 	// two halves of S_X = R_X ∩ after. SharedPackages() is their union; S_X
 	// itself is not stored, for the reason RootAttribution gives.
+	// RetainedOrigins are the origins of the unowned paths to RetainedViaLocal
+	// (§4.8).
 	RetainedByRoot   []PackageID
 	RetainedViaLocal []PackageID
+	RetainedOrigins  []Origin
 
 	// Modules is §3.5's affected/fully-removed module accounting (§13.1
 	// step 9): one ModuleImpact per external module with at least one
@@ -325,8 +443,8 @@ type ImpactResult struct {
 	// reachability computation, for ADR-0004 rule 2's reason.
 	//
 	// It can be EMPTY while RootStillReachable is true, and that is not a
-	// contradiction: X can survive through an unresolved `local` boundary that
-	// no root controls. §4.8 forbids describing that as retention "through
+	// contradiction: X can survive along a path that no root controls (§4.8).
+	// §4.8 forbids describing that as retention "through
 	// other roots", so the two facts are reported separately rather than
 	// collapsed into one.
 	RootOwnersAfter []ModuleID
@@ -580,9 +698,9 @@ func (r ImpactResult) Assert() error {
 //
 //	checked  ⟺  ownership_complete  AND  S_X^local = ∅ for every direct root X
 //
-// The second does not follow from the first. A package can have a root owner
-// and still survive that root's removal along a path through an unresolved
-// `local` module, in which case it is lost by no root, owned by one, and the
+// The second does not follow from the first. A package can have a single root
+// owner and still survive that root's removal along a path that no direct root
+// controls (§4.8), in which case it is lost by no root, owned by one, and the
 // two sides of the identity differ by exactly the packages in that position.
 // testdata/localboundary and testdata/mixedreading are both such graphs:
 // attribution is complete on each and the identity fails on each.
@@ -718,16 +836,20 @@ const (
 // UnresolvedLocalBoundaries, and must never be filled from them. §8 declares
 // the two pairs with different scopes on purpose:
 //
-//	Attribution.UnresolvedLocalBoundaries   only boundaries on OWNERLESS paths
-//	OwnershipResult.UnresolvedBoundaries    local boundaries on UNOWNED paths
+//	Attribution.UnresolvedLocalBoundaries   `local` origins of the paths to
+//	                                        OWNERLESS packages
+//	OwnershipResult.UnresolvedBoundaries    `local` origins of the UNOWNED
+//	                                        paths to the subject
+//
+// OwnerlessOrigins and UnownedPathOrigins differ in the same way.
 //
 // A subject can have root owners and still be reachable along a path no root
 // controls (§4.8, "Too narrow"): it is then not ownerless, so Attribution
 // lists no boundary for it and may well be Complete, while this result must be
 // incomplete and name the boundary. testdata/whoincomplete is that graph with
 // two root owners. There Attribution is complete, its
-// UnresolvedLocalBoundaries is empty and no root retains a package only via a
-// local boundary, and `who corp.example/y` is still incomplete. (`surface`
+// UnresolvedLocalBoundaries is empty and no root retains a package only along
+// an unowned path, and `who corp.example/y` is still incomplete. (`surface`
 // does still list example.com/wi/tools as an unclassified local module, as
 // §4.4 requires of every local module.)
 type OwnershipResult struct {
@@ -762,10 +884,15 @@ type OwnershipResult struct {
 	// condition is qualified (§4.8, "`who` under incomplete attribution").
 	Complete bool
 
-	// UnresolvedBoundaries are §8.2's "local boundaries on unowned paths": the
-	// `local` modules through which some path to the subject leaves F0 without
-	// crossing an entry edge. Sorted. Empty whenever Complete is true.
+	// UnresolvedBoundaries are the `local` modules through which some path to
+	// the subject leaves F0 without crossing an entry edge: the OriginLocal
+	// entries of UnownedPathOrigins (§8.2). Sorted. Empty whenever Complete is
+	// true, and also where no origin is in a `local` module.
 	UnresolvedBoundaries []ModuleID
+
+	// UnownedPathOrigins are the origins of the unowned paths to the subject
+	// (§4.8, §8.2), sorted, each once. Empty exactly when Complete is true.
+	UnownedPathOrigins []Origin
 }
 
 // OwnerResult is one direct-root owner of a `who` subject (§8.2).
@@ -794,7 +921,9 @@ type OwnerResult struct {
 // reachable, so some path reaches a subject package; the last edge of that
 // path with its tail in F0 either enters an external package - and then the
 // subject package is in that module's R_X, so the subject has an owner - or
-// it does not, and then that path is unowned. A subject with no owner must
+// it does not, or there is no such edge, since the path starts at a matched
+// package outside F0 and never enters it, and then that path is unowned
+// (§4.8). A subject with no owner must
 // therefore be reported incomplete, and a producer that reported it complete
 // would be telling the user that eliminating zero root paths removes it.
 func (r OwnershipResult) Assert() error {
@@ -832,7 +961,11 @@ func (r OwnershipResult) Assert() error {
 		return fmt.Errorf("who result for %s: complete, yet names unresolved boundaries %v",
 			r.Subject, r.UnresolvedBoundaries)
 	}
-	return nil
+	what := "who result for " + r.Subject + ": the origins of the unowned paths"
+	if err := CheckOrigins(what, r.UnownedPathOrigins, r.Complete); err != nil {
+		return err
+	}
+	return CheckLocalOrigins(what, r.UnownedPathOrigins, r.UnresolvedBoundaries)
 }
 
 // Package is one node.

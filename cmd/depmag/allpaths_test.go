@@ -478,7 +478,8 @@ Direct-root owners
 // committed flag-off capture whobaseline/12.json.stdout, with the file's
 // controls, its toolchain substitution and ADR-0010's producer inserted, read
 // from this binary's build information, and ADR-0011's empty target_locations
-// after its target (insertTargetLocations); its paths are exactly the hand-derived
+// after its target (insertTargetLocations), and ADR-0016's two empty lists of
+// origins (insertOrigins); its paths are exactly the hand-derived
 // ones. The capture is the historical flag-off document, not this build's.
 func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 	inheritNoGoflags(t)
@@ -493,8 +494,9 @@ func TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline(t *testing.T) {
 	if err != nil || version == "" {
 		t.Fatalf("go env GOVERSION = %q, %v", version, err)
 	}
-	baseline := decodeValue(t, mustInsertTargetLocations(t, "12.json.stdout", mustInsertProducer(t, "12.json.stdout",
-		strings.Replace(string(blob), "{{GOVERSION}}", version, 1), true, testBinaryProducer(t))))
+	baseline := decodeValue(t, mustInsertOrigins(t, "12.json.stdout", mustInsertTargetLocations(t, "12.json.stdout",
+		mustInsertProducer(t, "12.json.stdout", strings.Replace(string(blob), "{{GOVERSION}}", version, 1), true,
+			testBinaryProducer(t))), whoBaselineOrigins["12"]))
 
 	t.Chdir(fixtureDir(t, "onlysurvive"))
 	doc := decodeValue(t, runOK(t, "who", "--json", "--all-paths", "--tests=only",

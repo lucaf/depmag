@@ -36,11 +36,12 @@ import (
 //     retained sets with P_test_only, and the impact bullet projects "the
 //     reported package and module sets". Here that is R_X, L_X, S_X^root,
 //     S_X^local, the header's external packages and modules, the ownerless
-//     packages and the local boundaries on the paths to them. Module rows are
+//     packages, the local boundaries on the paths to them, and the origins
+//     (§4.8) of the paths to those packages and to each S_X^local. Module rows are
 //     recomputed from the projected package sets: they are views of them
 //     (§8.1: "Views are derived, never stored in parallel"; §3.1). So is the
-//     totals cross-check's list of roots retaining via a local boundary,
-//     read off the reported S_X^local. So are RootStillReachable and
+//     totals cross-check's list of roots retaining through no other direct
+//     root, read off the reported S_X^local. So are RootStillReachable and
 //     RootOwnersAfter (§3.3), computed over the projected `after` with owners
 //     by path: RootOwnersAfter is a module set the impact bullet projects, and
 //     §3.3 requires the fact to be reported without fixing its basis. That is
@@ -105,6 +106,14 @@ type Reported struct {
 	// Attribution's on a load with no test variant.
 	OwnerlessPackages         []model.PackageID
 	UnresolvedLocalBoundaries []model.ModuleID
+
+	// OwnerlessOrigins are the origins of the paths to OwnerlessPackages
+	// (§4.8), a package named by its path. AnalysedOwnerlessOrigins are those
+	// of the paths to every ownerless package of the target, before the
+	// projection: what §4.8's display rules choose a screen's words by, and
+	// never what it names. The two are equal outside --tests=only.
+	OwnerlessOrigins         []model.Origin
+	AnalysedOwnerlessOrigins []model.Origin
 
 	// Owners is owners(p) (§4.8) by underlying path: the union of the owner
 	// sets of every node with that path.
@@ -319,20 +328,35 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	}
 	out.Complete = len(ownerless) == 0
 	out.OwnerlessPackages = project(ownerless)
-	var nodes []model.PackageID
+	var nodes, reported []model.PackageID
 	for _, id := range res.attribution.OwnerlessPackages {
-		if p := pathOf[id]; ownerless[p] && keep(p) {
+		if p := pathOf[id]; ownerless[p] {
 			nodes = append(nodes, id)
+			if keep(p) {
+				reported = append(reported, id)
+			}
 		}
 	}
-	out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(reach.OwnerSetsInput{
+	in := reach.OwnerSetsInput{
 		F0:        res.graph.FirstPartyClosure,
 		Edges:     res.graph.Edges,
 		ModuleOf:  packageModules(res.Packages),
 		Ownership: moduleOwnership(res.Modules),
 		Roots:     res.directRoots,
 		Seeds:     res.MatchedPackages,
-	}, nodes)
+	}
+	out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(in, reported)
+	// §4.8: the origins reported for a package path are those of the unowned
+	// paths to any of its variants, so each query is over nodes and only its
+	// answer is by path.
+	finder := reach.NewOrigins(in)
+	origins := func(ids []model.PackageID) []model.Origin {
+		return originsByPath(finder.Reaching(ids), func(id model.PackageID) model.PackageID {
+			return pathOf[id]
+		})
+	}
+	out.OwnerlessOrigins = origins(reported)
+	out.AnalysedOwnerlessOrigins = origins(nodes)
 
 	beforeByModule := countByModule(project(before), moduleOf)
 	lostBy := map[model.PackageID]model.ModuleID{}
@@ -379,8 +403,8 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 
 		// §3.3's two facts over the reported `after` - projected under
 		// --tests=only - with owners by path. RootOwnersAfter can be empty
-		// while RootStillReachable is true: X can survive across a local
-		// boundary no root controls (testdata/onlylocal).
+		// while RootStillReachable is true: X can survive along a path no root
+		// controls (testdata/onlylocal).
 		stillReachable, ownersAfter := false, map[model.ModuleID]bool{}
 		for p := range after {
 			if !keep(p) || moduleOf[p] != im.Root {
@@ -404,6 +428,13 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			RootStillReachable: stillReachable,
 			RootOwnersAfter:    sortedModules(ownersAfter),
 		}
+		var retained []model.PackageID
+		for _, id := range analysed {
+			if p := pathOf[id]; viaLocal[p] && keep(p) {
+				retained = append(retained, id)
+			}
+		}
+		r.RetainedOrigins = origins(retained)
 		r.Modules = moduleRows(r.ReachablePackages, beforeByModule,
 			countByModule(project(after), moduleOf), moduleOf)
 
@@ -418,7 +449,7 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			ps   []model.PackageID
 			seen map[model.PackageID]model.ModuleID
 			what string
-		}{{r.LostPackages, lostBy, "lost"}, {r.RetainedViaLocal, localBy, "retained only via a local boundary"}} {
+		}{{r.LostPackages, lostBy, "lost"}, {r.RetainedViaLocal, localBy, "retained through no other direct root"}} {
 			for _, p := range set.ps {
 				if other, dup := set.seen[p]; dup {
 					return Reported{}, fmt.Errorf("internal invariant violated (not a user "+
@@ -458,7 +489,43 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			"lost, against %d with two or more owners", id.DistinctExternalPackages,
 			id.TotalLostPackages, id.CoOwnedPackages)
 	}
+
+	// §4.8's origins against the reported sets, after the identity as in
+	// reach.Impact, whose check is on the analysis' own.
+	reportedAttribution := model.Attribution{
+		OwnerlessPackages:         out.OwnerlessPackages,
+		UnresolvedLocalBoundaries: out.UnresolvedLocalBoundaries,
+		OwnerlessOrigins:          out.OwnerlessOrigins,
+	}
+	for _, r := range out.Impact {
+		reportedAttribution.Roots = append(reportedAttribution.Roots, model.RootAttribution{
+			Module: r.Root, RetainedViaLocal: r.RetainedViaLocal, RetainedOrigins: r.RetainedOrigins,
+		})
+	}
+	err := reportedAttribution.AssertOrigins()
+	if err == nil {
+		err = model.CheckOrigins("the origins of the paths to every ownerless package",
+			out.AnalysedOwnerlessOrigins, out.Complete)
+	}
+	if err != nil {
+		return Reported{}, fmt.Errorf("reporting by package path (§10.3): %w", err)
+	}
 	return out, nil
+}
+
+// originsByPath names each origin that is a package by its path (§10.3), in
+// §8.4's order and each once.
+func originsByPath(origins []model.Origin, path func(model.PackageID) model.PackageID) []model.Origin {
+	out := make([]model.Origin, 0, len(origins))
+	for _, o := range origins {
+		if o.Kind != model.OriginLocal {
+			if p := path(model.PackageID(o.Path)); p != "" {
+				o.Path = string(p)
+			}
+		}
+		out = append(out, o)
+	}
+	return model.SortedOrigins(out)
 }
 
 // aggregateEdges merges edges by the underlying paths of both ends.

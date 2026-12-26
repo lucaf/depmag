@@ -23,17 +23,20 @@ func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string 
 	return b.String()
 }
 
-// The four removal-condition sentences the reporter can print. Exactly one
+// The five removal-condition sentences the reporter can print. Exactly one
 // appears on every `who` screen (§6.4: "Every who result states that
 // explicitly").
 const (
 	condQualified = "Eliminating the listed root paths is necessary but may not be sufficient."
-	condNoOwner   = "No direct root's path reaches this subject, so eliminating root paths cannot remove it."
+	condNoOwner   = "No direct root owns this subject, so cutting the direct-root entry edges alone cannot remove it."
 	condShared    = "No single root is sufficient."
 	condSole      = "makes it unreachable from the selected target."
+	// Where some origin is not a `local` module (§4.8, ADR-0016).
+	condNotSufficient = "Eliminating the listed root paths is necessary but not sufficient: every path " +
+		"through the origins above must be eliminated as well."
 )
 
-var conditions = []string{condQualified, condNoOwner, condShared, condSole}
+var conditions = []string{condQualified, condNotSufficient, condNoOwner, condShared, condSole}
 
 // TestWhoScreensTakeTheSpecsShapes pins §6.4's shared and sole-owned shapes
 // and §4.8's qualified one, in the specification's words, on the fixtures
@@ -160,7 +163,9 @@ func TestWhoAnswersANonExternalSubjectWithoutANumber(t *testing.T) {
 // code nor not third-party code: it is not external, and `who` reports owners
 // only for the external surface (DEFECTS.md D19). Every other subject keeps
 // the third-party sentence. The rider after that sentence, on a screen with no
-// `local` reading, stays unpinned, as PENDING-DECISIONS O7 leaves it.
+// `local` reading, is §4.8's rule that owner sets are defined for reachable
+// external packages and for no others; the recorded outputs that hold it are in
+// cmd/depmag's testdata, whobaseline/16.text.stdout and heuristiccues/B4.stdout.
 func checkNotThirdParty(t *testing.T, subject, out, first string) {
 	t.Helper()
 	got := flatten(out)
@@ -447,6 +452,12 @@ func TestEveryWhoScreenStatesItsRemovalCondition(t *testing.T) {
 		shapes[want]++
 	}
 	for _, c := range conditions {
+		// No fixture gives an origin that is not a `local` module without an
+		// overlay: cmd/depmag's origins_test.go holds the screens that say
+		// "necessary but not sufficient", F3, F8 and F24 of ADR-0016.
+		if c == condNotSufficient {
+			continue
+		}
 		if shapes[c] == 0 {
 			t.Errorf("no `who` screen in the matrix takes the shape %q; that branch is unmeasured", c)
 		}

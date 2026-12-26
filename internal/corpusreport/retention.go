@@ -11,7 +11,7 @@ import "errors"
 // §14.1 defines retention as §3.3's RootStillReachable: "a direct root is
 // retained ⟺ after cutting its entry edges, at least one package of that
 // module is still reachable", with two causes, "retained through another
-// root" and "retained via an unresolved local", of which "Only the first
+// root" and "retained through no other root", of which "Only the first
 // counts as co-ownership". A surface document does not emit
 // root_still_reachable or root_owners_after (§8.4 puts them in the impact
 // payload), so they are read off what it does emit, the owner sets:
@@ -25,11 +25,12 @@ import "errors"
 // E_X removes none of it. So RootOwnersAfter is non-empty exactly when some
 // other root's reachable_packages hold a package of X's module.
 //
-// Via a local boundary only. With ownership complete every reachable external
+// Through no other root, which the reports label "via local". With ownership complete every reachable external
 // package has an owner. A package of X in `after` owned by no other root is
 // therefore owned by X alone, so it is in R_X ∩ after = S_X and not in
-// S_X^root: it is in X's retained_via_local. So X is retained only via a local
-// boundary exactly when X's retained_via_local holds a package of X's module
+// S_X^root: it is in X's retained_via_local. That field holds what X retains
+// through no other direct root, whatever retains it, and its name is no evidence
+// of a `local` module (§4.8). So X is retained through no other root exactly when X's retained_via_local holds a package of X's module
 // and no other root's reachable_packages do. With ownership incomplete an
 // ownerless package of X can survive without appearing in any row, so the
 // classification is refused there; §14.1 excludes such targets anyway.
@@ -44,8 +45,9 @@ type Retention struct {
 	Roots int
 	// ThroughAnotherRoot is the co-owned roots, §14.1's phenomenon.
 	ThroughAnotherRoot int
-	// LocalOnly is the roots retained only via an unresolved local
-	// boundary: an artefact, not co-ownership.
+	// LocalOnly is the roots retained through no other root, only along paths
+	// no direct root controls: an unresolved local, or another origin (§4.8,
+	// §14.1). Not co-ownership.
 	LocalOnly int
 	// NotRetained is the roots whose module is unreachable after the cut.
 	NotRetained int

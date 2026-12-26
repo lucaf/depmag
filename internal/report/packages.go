@@ -70,7 +70,7 @@ func packageRows(w *bytes.Buffer, rep collect.WhoReport, where string, perPackag
 	for _, row := range rep.Rows {
 		fmt.Fprintf(w, "  %s\n", row.Package)
 		if len(row.Owners) == 0 {
-			fmt.Fprintln(w, "    ownerless: no direct root reaches it")
+			fmt.Fprintln(w, "    ownerless: no direct root owns it")
 		}
 		for _, m := range row.Owners {
 			fmt.Fprintf(w, "    %s\n", m)

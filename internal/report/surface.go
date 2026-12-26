@@ -26,8 +26,9 @@ import (
 //   - §6.2 - header counts, attribution state, table, legend, ordering;
 //   - §4.4 - the unclassified `local` bucket on the same screen as the counts
 //     it is excluded from, saying so;
-//   - §4.8 - the SHARED/RETAINED relabelling when any S_X^local is non-empty,
-//     the incomplete-attribution block, and the §3.4 identity guard;
+//   - §4.8 - the SHARED/RETAINED relabelling when any reported S_X^local is
+//     non-empty, the incomplete-attribution block, the origins of the paths no
+//     direct root controls (origins.go), and the §3.4 identity guard;
 //   - §7.1 - LOST never without REACH and the retained side on the same row;
 //   - §7.2 - the overlap statement, UNCONDITIONALLY (see table below);
 //   - §7.3 - no score, grade, risk rating or efficiency percentage;
@@ -134,10 +135,10 @@ func Surface(out io.Writer, p Producer, r *collect.Result) error {
 	// for this particular count.
 	fmt.Fprintf(w, "\n  stdlib packages loaded: %d   (not third-party surface)\n", r.Counts.StandardPackages)
 
-	attribution(w, r)
+	attribution(w, rep, localBasisOf(r))
 	localBucket(w, r)
-	identityStatement(w, rep.Identity)
-	table(w, r)
+	identityStatement(w, rep)
+	table(w, rep)
 	configuration(w, r)
 	assertions(w, r)
 	findings(w, r)
@@ -146,45 +147,83 @@ func Surface(out io.Writer, p Producer, r *collect.Result) error {
 
 // attribution is §4.8's ownership-attribution state.
 //
-// When it is incomplete the report says so, names the unresolved local
-// boundaries and how much surface has no root-level owner, and still ranks the
+// When it is incomplete the report says so, names the origins of the paths to
+// the ownerless packages and how much surface has no root-level owner, and
+// still ranks the
 // roots it could attribute - §4.8's Rules: "when it is false, `surface` still
 // runs, still ranks the roots it can attribute, and states on the same screen
 // how much surface it could not". Incomplete attribution is a reportable
 // state, not an error.
-func attribution(w *bytes.Buffer, r *collect.Result) {
+//
+// Its words are chosen by the origins of the paths to EVERY ownerless package
+// of the target, before the projection of --tests=only, and it names those of
+// the reported ones (§4.8). So under --tests=only a heading can stand over
+// "none on the test-only surface". `impact` prints the same block, by the same
+// rule, and not by what the root it is asked about retains.
+func attribution(w *bytes.Buffer, rep collect.Reported, basis func(model.ModuleID) string) {
 	// Completeness is the reporting view's: ownership_complete evaluated per
 	// package path (§4.8 on owners(p), with owners by path, R1), which is the
-	// quantity the ownerless count and boundaries below are read from.
-	rep := r.Reported()
+	// quantity the ownerless count and origins below are read from.
 	fmt.Fprintln(w, "\nOwnership attribution")
 	if rep.Complete {
 		fmt.Fprintln(w, "  complete")
 		return
 	}
 	fmt.Fprintln(w, "  INCOMPLETE")
-	// Under --tests=only the ownerless packages and the boundaries on the
-	// paths to them are a reported set and are projected (§10.2), while
-	// completeness is §4.8's yes/no over reachable external packages and is
-	// not, so the block names the two bases.
+	concerned := rep.AnalysedOwnerlessOrigins
+	onlyLocal := blameLocal(concerned)
+	// Under --tests=only the ownerless packages and the origins of the paths
+	// to them are a reported set and are projected (§10.2), while completeness
+	// is §4.8's yes/no over reachable external packages and is not, so the
+	// block names the two bases.
 	if rep.Projected {
+		what := "origins"
+		if onlyLocal {
+			what = "boundaries"
+		}
 		para(w, "  ", "Completeness is stated for everything this target reaches with its "+
-			"tests. The boundaries and the count below are for the test-only surface.")
+			"tests. The "+what+" and the count below are for the test-only surface.")
 	}
 
-	fmt.Fprintln(w, "\nUnresolved local boundaries")
-	for _, m := range rep.UnresolvedLocalBoundaries {
-		fmt.Fprintf(w, "  %s%s\n", m, localBasis(r, m))
+	list := func(heading string, origins []model.Origin, name func(model.Origin) string) {
+		fmt.Fprintf(w, "\n%s\n", heading)
+		originLines(w, "  ", origins, name)
+		if rep.Projected && len(origins) == 0 {
+			fmt.Fprintln(w, "  none on the test-only surface")
+		}
 	}
-	if rep.Projected && len(rep.UnresolvedLocalBoundaries) == 0 {
-		fmt.Fprintln(w, "  none on the test-only surface")
+	var local, other []model.Origin
+	for _, o := range rep.OwnerlessOrigins {
+		if o.Kind == model.OriginLocal {
+			local = append(local, o)
+		} else {
+			other = append(other, o)
+		}
+	}
+	if onlyLocal || hasLocalOrigin(concerned) {
+		list("Unresolved local boundaries", local, func(o model.Origin) string {
+			return o.Path + basis(model.ModuleID(o.Path))
+		})
+	}
+	if !onlyLocal {
+		list("Non-local origins of paths no direct root controls", other, originName)
 	}
 
 	fmt.Fprintln(w, "\nOwnerless external packages")
-	fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches\n",
-		len(r.Reported().OwnerlessPackages))
-	fmt.Fprintln(w, "      on its own, through a local module, so no direct root owns them)")
+	if onlyLocal {
+		fmt.Fprintf(w, "  %d  (every path to them leaves first-party code your target reaches\n",
+			len(rep.OwnerlessPackages))
+		fmt.Fprintln(w, "      on its own, through a local module, so no direct root owns them)")
+	} else {
+		fmt.Fprintf(w, "  %d  (no direct root controls any path to them)\n", len(rep.OwnerlessPackages))
+		if !hasLocalOrigin(concerned) {
+			return // no classification can settle any of these paths (§4.8)
+		}
+	}
 	fmt.Fprintln(w, "\nResolve ownership in .depmag.json before relying on root-level rankings.")
+	if !onlyLocal {
+		fmt.Fprintln(w, "Paths from the other origins may still have no direct root.")
+	}
 }
 
 // localBucket is §4.4: `local` exists to be seen, and is rendered on the same
@@ -203,13 +242,13 @@ func attribution(w *bytes.Buffer, r *collect.Result) {
 // boundary 1" and never named example.com/lb/tools, so a reader on that screen
 // could not learn what to classify; `surface` on the same target named it.
 // Same on testdata/mixedreading/app. §6.3's own incomplete-attribution example
-// names the module - "(example.com/foo)".
+// names a module too, in its attribution block and for the ownerless packages,
+// which are not the ones a root retains.
 //
-// This is NOT a claim about WHICH boundary retains a given package. That
-// mapping is undecided: Attribution.UnresolvedLocalBoundaries is computed over
-// ownerless paths only and is empty on localboundary while RetainedViaLocal is
-// not. The bucket is the unclassified-local list, which is read straight off
-// r.Modules.
+// This is NOT a claim about WHICH boundary retains a given package. Where every
+// origin is a `local` module the summaries do not say it (§4.8): the document's
+// retained_origins and `who` do. The bucket is the unclassified-local list,
+// which is read straight off r.Modules.
 //
 // Nothing is printed when the bucket is empty. §8's "empty is stated, not
 // implied" governs six named JSON lists and no others, and §4.4's own
@@ -238,6 +277,11 @@ func localBucket(w *bytes.Buffer, r *collect.Result) {
 		fmt.Fprintf(w, "  %-*s  %s\n", width, m.ID, basisOf(&m))
 	}
 	fmt.Fprintln(w, "\n  Classify these in .depmag.json to include or exclude them.")
+}
+
+// localBasisOf is localBasis over r's modules.
+func localBasisOf(r *collect.Result) func(model.ModuleID) string {
+	return func(id model.ModuleID) string { return localBasis(r, id) }
 }
 
 // localBasis annotates one unresolved boundary with why it is `local`, looking
@@ -284,7 +328,11 @@ func basisOf(m *model.Module) string {
 //
 // This is an identity, not a score (§7.3): it is not ranked on, no root is
 // ordered by it, and it carries no judgement about whether any number is good.
-func identityStatement(w *bytes.Buffer, id model.TargetIdentity) {
+//
+// The second clause blames a local boundary only where every origin of every
+// root's reported S_X^local is one (§4.8), as the table below it does.
+func identityStatement(w *bytes.Buffer, rep collect.Reported) {
+	id := rep.Identity
 	if id.Checked {
 		return
 	}
@@ -293,7 +341,11 @@ func identityStatement(w *bytes.Buffer, id model.TargetIdentity) {
 		fmt.Fprintln(w, "  ownership attribution is incomplete")
 	}
 	if len(id.RootsRetainingViaLocal) > 0 {
-		fmt.Fprintln(w, "  these roots have surface that survives only across an unresolved local boundary:")
+		if blameLocal(retentionOrigins(rep)) {
+			fmt.Fprintln(w, "  these roots have surface that survives only across an unresolved local boundary:")
+		} else {
+			fmt.Fprintln(w, "  these roots have surface that survives only on paths no direct root controls:")
+		}
 		for _, m := range id.RootsRetainingViaLocal {
 			fmt.Fprintf(w, "    %s\n", m)
 		}
@@ -381,18 +433,25 @@ type row struct {
 	root                          model.ModuleID
 	reach, lost, byRoot, viaLocal int
 	affected, fullyRemoved        int
+	origins                       []model.Origin
 }
 
 // table renders §6.2's ranking, its legend, and §7.2's overlap statement.
 //
-// Two column shapes, and §4.8's display rules decide which:
+// Two column shapes, and §4.8's display rules decide which, on the reported
+// sets:
 //
-//   - every S_X^local empty - the common case - one SHARED column, and the
-//     "through other roots" label is accurate;
-//   - any S_X^local non-empty - SHARED is relabelled and the local portion is
-//     reported separately, in its own column. The "through other roots"
-//     wording is then never used anywhere on the screen, because over an
-//     unresolved boundary it would be false.
+//   - every S_X^local empty - the common case, and possible while attribution
+//     is incomplete - one SHARED column, and the "through other roots" label is
+//     accurate;
+//   - any S_X^local non-empty - SHARED is relabelled and the packages of
+//     S_X^local are reported separately, in their own column. The "through
+//     other roots" wording is then never used anywhere on the screen, because
+//     over them it would be false.
+//
+// That column is VIA-LOCAL where every origin of the paths to those packages is
+// a `local` module, for every root, and otherwise NO-ROOT. With NO-ROOT, each
+// root that has such packages is listed after the table with its own origins.
 //
 // §7.1 is satisfied in both shapes: LOST never appears without REACH and
 // without the whole retained side of the partition on the same row. In the
@@ -414,15 +473,20 @@ type row struct {
 // SHARED, and `impact` shows one root's figures as a list rather than a table
 // of rows that could be summed down a column. §6.2's example output carries
 // the statement and §6.3's omits it, and this reporter follows both.
-func table(w *bytes.Buffer, r *collect.Result) {
+func table(w *bytes.Buffer, rep collect.Reported) {
 	// The reported rows (§10.3, §10.2), not the analysed ones: aggregated by
 	// package path and, under --tests=only, projected. One row per direct
 	// root either way - §10.2 lists a root whose projected surface is empty.
-	impacts := r.Reported().Impact
-	projected := r.Reported().Projected
+	impacts := rep.Impact
+	projected := rep.Projected
 	if len(impacts) == 0 {
-		emptyTable(w, r)
+		emptyTable(w, rep)
 		return
+	}
+	outside := "VIA-LOCAL" // the column of S_X^local
+	onlyLocal := blameLocal(retentionOrigins(rep))
+	if !onlyLocal {
+		outside = "NO-ROOT"
 	}
 
 	split := false
@@ -437,6 +501,7 @@ func table(w *bytes.Buffer, r *collect.Result) {
 			lost:         len(im.LostPackages),
 			byRoot:       len(im.RetainedByRoot),
 			viaLocal:     len(im.RetainedViaLocal),
+			origins:      im.RetainedOrigins,
 			affected:     len(im.AffectedModules()),
 			fullyRemoved: len(im.FullyRemovedModules()),
 		})
@@ -473,7 +538,7 @@ func table(w *bytes.Buffer, r *collect.Result) {
 
 	fmt.Fprintln(w)
 	if split {
-		fmt.Fprintf(w, "%-*s   REACH   LOST  RETAINED  VIA-LOCAL   AFF  FULL\n", width, "DIRECT ROOT")
+		fmt.Fprintf(w, "%-*s   REACH   LOST  RETAINED  %9s   AFF  FULL\n", width, "DIRECT ROOT", outside)
 		for _, x := range rows {
 			fmt.Fprintf(w, "%-*s  %6d %6d  %8d  %9d  %4d  %4d\n",
 				width, x.root, x.reach, x.lost, x.byRoot, x.viaLocal, x.affected, x.fullyRemoved)
@@ -491,8 +556,12 @@ func table(w *bytes.Buffer, r *collect.Result) {
 	fmt.Fprintln(w, "  LOST       packages lost if this target's direct-import edges to the root are cut")
 	if split {
 		fmt.Fprintln(w, "  RETAINED   packages that remain reachable through another direct root")
-		fmt.Fprintln(w, "  VIA-LOCAL  packages that remain reachable only across an unresolved local")
-		fmt.Fprintln(w, "             boundary, which no direct root controls")
+		if onlyLocal {
+			fmt.Fprintln(w, "  VIA-LOCAL  packages that remain reachable only across an unresolved local")
+			fmt.Fprintln(w, "             boundary, which no direct root controls")
+		} else {
+			fmt.Fprintln(w, "  NO-ROOT    packages that remain reachable through no direct root")
+		}
 	} else {
 		fmt.Fprintln(w, "  SHARED     packages that remain reachable through other roots")
 	}
@@ -505,7 +574,7 @@ func table(w *bytes.Buffer, r *collect.Result) {
 	}
 	fmt.Fprintln(w)
 	if split {
-		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + RETAINED + VIA-LOCAL.")
+		fmt.Fprintf(w, "  Every row satisfies REACH = LOST + RETAINED + %s.\n", outside)
 	} else {
 		fmt.Fprintln(w, "  Every row satisfies REACH = LOST + SHARED.")
 	}
@@ -549,10 +618,21 @@ func table(w *bytes.Buffer, r *collect.Result) {
 	// The LOST half is measured: 17 packages across 6 multi-root screens.
 	if split {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH, RETAINED or AFF down the columns.")
-		fmt.Fprintln(w, "  LOST and VIA-LOCAL sets are each pairwise disjoint.")
+		fmt.Fprintf(w, "  LOST and %s sets are each pairwise disjoint.\n", outside)
 	} else {
 		fmt.Fprintln(w, "  Rows overlap across roots; do not sum REACH, SHARED or AFF down the columns.")
 		fmt.Fprintln(w, "  Only LOST sets are pairwise disjoint.")
+	}
+	if onlyLocal {
+		return
+	}
+	fmt.Fprintln(w, "\n  Origins of the paths that keep each root's NO-ROOT packages reachable")
+	for _, x := range rows {
+		if len(x.origins) == 0 {
+			continue
+		}
+		fmt.Fprintf(w, "    %s\n", x.root)
+		originLines(w, "      ", x.origins, originName)
 	}
 }
 
@@ -561,14 +641,14 @@ func table(w *bytes.Buffer, r *collect.Result) {
 //
 // Two different situations produce no rows, and they are not the same finding:
 // a target with no external surface at all has nothing to rank, while a target
-// whose every path to external code leaves the first-party closure through an
-// unresolved `local` module has surface that no root owns (§4.8). Printing one
-// message for both would report the second as the first.
-func emptyTable(w *bytes.Buffer, r *collect.Result) {
+// none of whose paths to external code a direct root controls has surface that
+// no root owns (§4.8). Printing one message for both would report the second as
+// the first. The second's words follow the attribution block's, which stands
+// above it on the same screen.
+func emptyTable(w *bytes.Buffer, rep collect.Reported) {
 	// The reported figures (§10.2), as on the rest of the screen: under
 	// --tests=only a target with external surface can have no test-only
 	// surface at all, and the wording follows the projected figure.
-	rep := r.Reported()
 	fmt.Fprintln(w, "\nDirect roots")
 	if len(rep.ExternalPackages) == 0 {
 		if rep.Projected {
@@ -585,6 +665,11 @@ func emptyTable(w *bytes.Buffer, r *collect.Result) {
 		what = "Test-only external surface"
 	}
 	fmt.Fprintf(w, "  none. %s is reachable, but no direct root owns any of it:\n", what)
+	if !blameLocal(rep.AnalysedOwnerlessOrigins) {
+		fmt.Fprintln(w, "  no direct root controls any path to it. The origins of those paths are")
+		fmt.Fprintln(w, "  named above.")
+		return
+	}
 	fmt.Fprintln(w, "  every path to it leaves first-party code your target reaches on its own,")
 	fmt.Fprintln(w, "  through a local module. The boundaries are named above.")
 }

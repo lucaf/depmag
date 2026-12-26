@@ -1,0 +1,23 @@
+# corp.example/e v1.0.0
+## explicit; go 1.24
+corp.example/e
+corp.example/e/sub
+# corp.example/g v1.0.0
+## explicit; go 1.24
+corp.example/g
+# corp.example/h v1.0.0
+## explicit; go 1.24
+corp.example/h
+# corp.example/k v1.0.0
+## explicit; go 1.24
+corp.example/k
+# corp.example/m v1.0.0
+## explicit; go 1.24
+corp.example/m
+# corp.example/n v1.0.0
+## explicit; go 1.24
+corp.example/n
+# example.com/mx/tools v0.0.0 => ./tools
+## explicit; go 1.24
+example.com/mx/tools
+# example.com/mx/tools => ./tools

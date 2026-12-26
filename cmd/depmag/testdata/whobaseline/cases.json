@@ -1,5 +1,5 @@
 {
- "about": "Condition D (ADR-0007): who's default output, without --packages, as the baseline build printed it. See README.md.",
+ "about": "Condition D (ADR-0007): who's default output, without --packages, as the baseline build printed it, but for the lines that README.md records as edited since. See README.md.",
  "baseline_commit": "46452cc20cca0de9c6b8a6704372008c121dddc7",
  "build": "git archive 46452cc20cca0de9c6b8a6704372008c121dddc7, then GOTOOLCHAIN=local go build -trimpath ./cmd/depmag, with go1.27.1 darwin/arm64",
  "fixtures": "internal/collect/testdata at 1606e6cd0bf327ee5e19bed02385e5bc4de48902, tree 1e8910e8d4602326432c9f19898581e3e5b13759",

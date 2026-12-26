@@ -160,3 +160,46 @@ That section's "the other 35 files" no longer holds of these two files.
 The JSON files do not change: no document holds these sentences. The text
 hashes that `original_context_check` records for these two invocations
 describe the 2,610-case comparison's output, as before, and not these files.
+
+## Cases 09 and 15, and the origins, on ADR-0016 (2026-12-26)
+
+`09.text.stdout` and `15.text.stdout` are no longer the captures throughout.
+Their subjects have no direct-root owner, and the captured screens said that no
+direct root "reaches" such a subject. A direct root can reach one, by re-entering
+the target's own first-party code, and does not own it. On the owner's decision
+of 2026-12-25, recorded in ADR-0016, both say "owns". Three lines changed in each
+file, lines 18, 27 and 28 of `09.text.stdout` and lines 28, 37 and 38 of
+`15.text.stdout`, and in both they now read:
+
+```text
+  none: no direct root owns this subject. Every path to it leaves
+  No direct root owns this subject, so cutting the direct-root entry edges alone
+  cannot remove it.
+```
+
+This too is the second case named under *Regenerating*: a decision that this
+baseline no longer describes, for those lines only. This section is their
+provenance. They are what a build of the commit that edits them prints. Every
+other line of the two files is as captured. The sections above say that the files
+they do not name are as captured; that no longer holds of these two. The text
+hashes that `original_context_check` records for these two invocations describe
+the 2,610-case comparison's output, as before, and not these files.
+
+The "about" text of `cases.json` said that the files hold the output "as the
+baseline build printed it", which is untrue of every line edited here or in the
+sections above. On the owner's decision it now excepts the lines this README
+records as edited. No other member of that file changed, and the sections above
+that say `cases.json` is as captured no longer hold of that one text.
+
+ADR-0016 also adds two lists to these documents: `ownerless_origins`, directly
+after `ownerless_external_packages`, and in an `"owners"` answer
+`unowned_path_origins`, directly after `unowned_path_boundaries`. No expected
+document is edited for it. After the insertions above, each gets the two lists
+(`insertOrigins`, `cmd/depmag/origins_test.go`), with the values
+`whoBaselineOrigins` in `cmd/depmag/whobaseline_test.go` states for its case,
+`[]` where it states none. They are written there, not computed from the document
+under test. `TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline` does the same to
+`12.json.stdout` before decoding it. A capture that already carries either list,
+or lacks the member it follows, fails the insertion. "Every other byte is the
+capture's", above, excepts these two lists as well, and the program's output is
+still never altered.

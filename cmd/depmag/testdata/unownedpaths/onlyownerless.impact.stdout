@@ -1,0 +1,65 @@
+DepMag impact — corp.example/e
+
+Target
+  ./app/lib2
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=include
+  workspace: example.com/oo/app, example.com/oo/tools, example.com/oo/tt
+  go 1.24, analysed with {{GOVERSION}}
+
+Ownership attribution
+  INCOMPLETE
+
+Unresolved local boundaries
+  example.com/oo/tools  [go.work]
+
+Ownerless external packages
+  1  (every path to them leaves first-party code your target reaches
+      on its own, through a local module, so no direct root owns them)
+
+Resolve ownership in .depmag.json before relying on root-level rankings.
+
+Direct import edges
+  1 first-party -> corp.example/e package edge cut
+    IMPORTING PACKAGE -> PACKAGE OF corp.example/e
+    example.com/oo/app/lib2_test -> corp.example/e/et
+
+After removing those direct-import edges
+
+  Reachable packages                    1
+  Packages lost                         1
+  Retained                              0
+    through other roots                 0
+    via unresolved local                0
+
+  Affected modules                      1
+    golang.org/x/*                      0
+    other external                      1
+  Modules fully removed                 0
+    golang.org/x/*                      0
+    other external                      0
+
+  Reachable packages is this root's REACH:
+    external packages this root reaches, on routes that never pass
+    back into first-party code your target reaches on its own
+
+Unclassified local modules: 1     (not counted above)
+  example.com/oo/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.
+
+  Root module still reachable
+    yes — cutting these edges does not remove the module from the target
+
+  Still reachable through
+    no direct root: it survives only across a path no direct root
+    controls
+
+Modules in this root's REACH
+  MODULE          BEFORE  AFTER  LOST  FULLY REMOVED
+  corp.example/e       2      1     1  no
+
+  BEFORE and AFTER count this TARGET's reachable external packages of the
+  module, not this root's own reach: a module can keep packages that are
+  reachable through another root.

@@ -2,6 +2,7 @@ package reach
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -682,10 +683,10 @@ func TestOwnerSetsBoundaryOrderIsSorted(t *testing.T) {
 //
 // The `before` half of the same rule is pinned by
 // TestOwnerSetsSeedsAreTargetRootsNotF0Members; review measured that the
-// `after` half was not, so seeding it from F0 passed the whole suite. Neither
-// half is reachable through Collect, for the reason DEFECTS.md D9 now records
-// (a moduleless matched package is stdlib, which reaches no external
-// package); both pin the definition §3.2 states.
+// `after` half was not, so seeding it from F0 passed the whole suite. Both pin
+// the definition §3.2 states, and Collect reaches both where an overlay makes a
+// matched standard-library package import an external one (ADR-0016, case 3;
+// cmd/depmag's origins_test.go, F4 and F5).
 func TestOwnerSetsAfterIsSeededFromTargetRoots(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
@@ -774,10 +775,10 @@ func TestOwnerSetsSeedsAreTargetRootsNotF0Members(t *testing.T) {
 	if got.Complete {
 		t.Error("Complete = true, want false")
 	}
-	// Asserted because owners.go cites this input as the second of the two on
-	// which "the boundary list is empty" does NOT imply "attribution is
-	// complete": there is no crossing out of F0 on the path to e, so there is
-	// no last crossing to name, and the list is empty while Complete is false.
+	// "The boundary list is empty" does NOT imply "attribution is complete":
+	// there is no crossing out of F0 on the path to e, so there is no `local`
+	// module to name, and the list is empty while Complete is false. The path's
+	// origin is the matched package it starts at (§4.8).
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none", got.UnresolvedLocalBoundaries)
 	}
@@ -820,6 +821,11 @@ func TestOwnerSetsUnclassifiedModuleIsNeverExternalSurface(t *testing.T) {
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none: an unclassified module is not `local`",
 			got.UnresolvedLocalBoundaries)
+	}
+	// The path to e leaves F0 by none of §4.8's three routes, and the origin
+	// says so rather than borrow a kind: the run then stops on it.
+	if err := got.AssertOrigins(); err == nil || !strings.Contains(err.Error(), "internal invariant violated") {
+		t.Errorf("AssertOrigins = %v, want an internal error on an origin of no known kind: %v", err, got.OwnerlessOrigins)
 	}
 }
 
@@ -958,5 +964,52 @@ func TestOwnerSetsOutputIsSorted(t *testing.T) {
 	assertPackages(t, "S_A^root", rootOf(t, got, moduleExt).RetainedByRoot, []model.PackageID{"p", "q"})
 	if owners := got.Owners["p"]; !slices.Equal(owners, []model.ModuleID{moduleExt, moduleExt2}) {
 		t.Errorf("owners(p) = %v, want module order", owners)
+	}
+}
+
+// TestOriginsNameTheRouteOutOfF0 is §4.8's three kinds of origin on one graph,
+// decided by the exit and by whether it belongs to a module, never by what the
+// path passes through afterwards:
+//
+//	app -> t -> l -> e1      t is a standard-library package, l is `local`
+//	app -> l
+//	t is matched too, and so is m, which belongs to no module: m -> back -> e2
+//	app -> back              back is first-party and in F0
+//
+// e1 is reached from t both ways, as a start and from app, and through l. m's
+// one path re-enters F0 at back, and back imports e2 of a root, so m is no
+// origin of anything.
+func TestOriginsNameTheRouteOutOfF0(t *testing.T) {
+	const root = model.ModuleID("corp.example/r")
+	in := OwnerSetsInput{
+		F0: map[model.PackageID]bool{"app": true, "back": true},
+		Edges: map[model.PackageID][]model.PackageID{
+			"app": {"t", "l", "back"}, "t": {"l"}, "l": {"e1"}, "m": {"back"}, "back": {"e2"},
+		},
+		ModuleOf: map[model.PackageID]model.ModuleID{
+			"app": moduleFP, "back": moduleFP, "l": moduleLoc, "e1": moduleExt, "e2": root,
+		},
+		Ownership: map[model.ModuleID]model.OwnershipClass{
+			moduleFP: model.FirstParty, moduleLoc: model.Local, moduleExt: model.External, root: model.External,
+		},
+		Roots: []model.DirectRoot{{Module: root, EntryEdges: []model.Edge{entry("back", "e2")}}},
+		Seeds: []model.PackageID{"app", "m", "t"},
+	}
+	got := ownerSetsWithTimeout(t, in)
+
+	assertPackages(t, "ownerless", got.OwnerlessPackages, []model.PackageID{"e1"})
+	want := []model.Origin{
+		{Kind: model.OriginLocal, Path: string(moduleLoc)},
+		{Kind: model.OriginMatched, Path: "t"},
+		{Kind: model.OriginStandard, Path: "t"},
+	}
+	if !slices.Equal(got.OwnerlessOrigins, want) {
+		t.Errorf("OwnerlessOrigins = %v, want %v", got.OwnerlessOrigins, want)
+	}
+	if r := rootOf(t, got, root); len(r.RetainedOrigins) != 0 || len(r.RetainedViaLocal) != 0 {
+		t.Errorf("r retains %v from %v, want nothing: m's path re-enters F0", r.RetainedViaLocal, r.RetainedOrigins)
+	}
+	if err := got.AssertOrigins(); err != nil {
+		t.Error(err)
 	}
 }

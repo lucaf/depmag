@@ -242,7 +242,7 @@ func TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload(t *testing.T) {
 	envelopeKeys := []string{
 		"schema_version", "producer", "target", "target_locations", "effective_context", "classification", "findings",
 		"matched_packages", "first_party_modules", "modules", "ownership_complete",
-		"unresolved_local_boundaries", "ownerless_external_packages",
+		"unresolved_local_boundaries", "ownerless_external_packages", "ownerless_origins",
 	}
 	for _, d := range documents(t) {
 		var top map[string]json.RawMessage
@@ -288,7 +288,7 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 		"matched_packages": true, "first_party_modules": true, "modules": true,
 		"unresolved_local_boundaries": true, "packages": true, "imports": true,
 		"roots": true, "reachable_packages": true, "lost_packages": true,
-		"retained_by_root": true, "retained_via_local": true,
+		"retained_by_root": true, "retained_via_local": true, "retained_origins": true, "ownerless_origins": true,
 		"affected_modules": true, "fully_removed_modules": true,
 	}
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
@@ -296,7 +296,7 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	contextKeys := []string{"goos", "goarch", "cgo", "tags", "module_mode", "modfile", "overlay",
 		"workspace", "tests", "toolchain", "declared_go", "declared_toolchain"}
 	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
-		"retained_via_local", "shared", "affected_modules", "fully_removed_modules"}
+		"retained_via_local", "retained_origins", "shared", "affected_modules", "fully_removed_modules"}
 
 	var walk func(name, key string, v any)
 	walk = func(name, key string, v any) {

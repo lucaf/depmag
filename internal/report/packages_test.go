@@ -147,7 +147,7 @@ func expectedSection(c packagesCase, kind string) string {
 		path, owners, _ := strings.Cut(r, ": ")
 		lines = append(lines, "  corp.example/"+path)
 		if owners == "-" {
-			lines = append(lines, "    ownerless: no direct root reaches it")
+			lines = append(lines, "    ownerless: no direct root owns it")
 			continue
 		}
 		for _, o := range strings.Fields(owners) {

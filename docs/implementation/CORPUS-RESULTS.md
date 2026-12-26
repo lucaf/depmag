@@ -907,7 +907,7 @@ complete-ownership fixture target of `internal/collect`'s impact matrix, each
 root's derived class equals the class read off that root's
 `RootOwnersAfter` and `RootStillReachable`, whose definition reads
 "RootStillReachable ⟺ ∃ p ∈ after with module(p) = X"
-(`internal/model/model.go:309`), root by root
+(`internal/model/model.go:427`), root by root
 (`TestRetentionAgreesWithImpact`). This is a derivation from values the
 documents carry, not a direct `impact` measurement on these targets, and
 no `impact` payload was read. The weaker reading, a root's own

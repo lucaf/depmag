@@ -25,7 +25,7 @@ Reachable packages in this module on the test-only surface
   1
 
 Direct-root owners
-  none: no direct root reaches this subject. Every path to it leaves
+  none: no direct root owns this subject. Every path to it leaves
   first-party code your target reaches on its own through a local module.
 
 Ownership
@@ -34,8 +34,8 @@ Ownership
   local boundary (example.com/oo/tt)
 
 Removal condition
-  No direct root's path reaches this subject, so eliminating root paths cannot
-  remove it.
+  No direct root owns this subject, so cutting the direct-root entry edges alone
+  cannot remove it.
   Resolve ownership of example.com/oo/tt to determine the removal condition.
 
 Unclassified local modules: 2     (not counted above)

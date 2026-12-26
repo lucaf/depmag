@@ -65,10 +65,10 @@ func TestTheIdentityRefusalOnALocalBoundaryNamesOnlyItsOwnClause(t *testing.T) {
 // boundaries are projected away and completeness is not (§10.2), so the
 // condition is still stated.
 //
-// The retained figure is zero here. §6.3 permits collapsing the split at
-// zero, so the split lines asserted below pin this renderer's own choice
+// The retained figure is zero here. §6.3 permits collapsing the split where
+// this root's reported S_X^local is empty, so the split lines asserted below pin this renderer's own choice
 // never to collapse (impact.go), not the row's "retained split shown". Its
-// case, a non-zero local portion under incomplete attribution, where §6.3
+// case, a non-empty S_X^local under incomplete attribution, where §6.3
 // forbids the collapse, is impactlocal's, in the test below.
 func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T) {
 	for _, c := range []struct {
@@ -142,7 +142,7 @@ func TestImpactUnderIncompleteAttributionRunsAndStatesTheCondition(t *testing.T)
 }
 
 // §11's "`impact` under incomplete attribution", on the case where §6.3
-// requires the split: "It may not do so when the local portion is non-zero"
+// requires the split: "It may not do so when that set is not empty"
 // (owner's ruling of 2026-10-03, gap batch 6: 1). impactlocal ./cmd/app is a
 // workspace whose target imports corp.example/x/xa, corp.example/y and the
 // local member tools. xa imports xb and xc; y imports xc; tools imports xb
@@ -208,7 +208,7 @@ func TestImpactUnderIncompleteAttributionShowsANonZeroLocalPortionSplit(t *testi
 		}
 	}
 	// Not collapsed, and the "through other roots" wording nowhere: §4.8
-	// never uses it over an unresolved boundary.
+	// never uses it over the packages of a reported S_X^local.
 	for _, banned := range []string{"Shared packages", "through other roots"} {
 		if strings.Contains(out, banned) {
 			t.Errorf("the screen shows %q over a non-zero local portion:\n%s", banned, out)

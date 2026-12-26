@@ -36,7 +36,8 @@ func (e *SubjectError) Error() string { return e.msg }
 //   - the entry-edge count - the change the counterfactual makes, named and
 //     not only its effect (§2.6);
 //   - the retained figure "always shown as its split" (§4.8), with the
-//     "through other roots" wording used only where it is true;
+//     "through other roots" wording used only where it is true, and this
+//     root's origins where some origin is not a `local` module;
 //   - §3.5's two module quantities, never collapsed into one;
 //   - §3.3's root-survival facts, reported explicitly and not as an error;
 //   - the redirect for a reachable subject that is not a direct root;
@@ -91,7 +92,7 @@ func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error 
 			" splits under them, are read off those packages alone.",
 			impactUnprojected(r))
 	}
-	attribution(w, r)
+	attribution(w, rep, localBasisOf(r))
 
 	fmt.Fprintf(w, "\nDirect import edges\n")
 	fmt.Fprintf(w, "  %s cut\n", plural(len(im.EntryEdgesRemoved), "first-party -> "+string(im.Root)+" package edge"))
@@ -115,28 +116,7 @@ func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error 
 	line("Reachable packages", len(im.ReachablePackages))
 	line("Packages lost", len(im.LostPackages))
 	line("Retained", len(im.RetainedByRoot)+len(im.RetainedViaLocal))
-	// §4.8's display rule, on this screen too, and quantified over the whole
-	// TARGET rather than over this one root.
-	//
-	// §6.3 alone would permit "through other roots" here whenever THIS root's
-	// local portion is zero, even on a target where another root retains
-	// across an unresolved boundary. That permission is not taken: §4.8's
-	// table rule is quantified over every root ("when ANY S_X^local is
-	// non-empty"), and letting `surface` and `impact` describe one target in
-	// two vocabularies would make the reader's next question - which screen
-	// is telling me the truth - a real one. The stricter reading is safe in
-	// the direction that matters: §6.3 permits the collapse, it does not
-	// require it, so declining it violates nothing.
-	//
-	// The two lines are always kept split for the same reason, so one screen
-	// shape covers both states and the partition is always visible.
-	if anyRetainedViaLocal(r) {
-		line("  through another direct root", len(im.RetainedByRoot))
-		line("  via an unresolved local boundary", len(im.RetainedViaLocal))
-	} else {
-		line("  through other roots", len(im.RetainedByRoot))
-		line("  via unresolved local", len(im.RetainedViaLocal))
-	}
+	retainedSplit(w, rep, im, line)
 	fmt.Fprintln(w)
 	// §3.5: both module quantities, never collapsed. "Affected" and "fully
 	// removed" are §3.5's own terms; "unique modules" is deliberately not used
@@ -175,12 +155,41 @@ func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error 
 	return writeResult(out, w.Bytes())
 }
 
-// anyRetainedViaLocal reports whether any direct root of this target retains
-// surface only across an unresolved local boundary - §4.8's "when any
-// S_X^local is non-empty", the same quantifier the surface table's column
-// split uses. Read off the stored per-root split, never recomputed.
-func anyRetainedViaLocal(r *collect.Result) bool {
-	for _, im := range r.Reported().Impact {
+// retainedSplit is the two lines under the retained figure. Their labels depend
+// on every root of the TARGET and not on this one alone (§6.3): on whether any
+// reported S_X^local is non-empty, and on the origins of all of them. So
+// `surface` and `impact` describe one target in one vocabulary, and a root
+// whose own second line is 0 has the labels of a root whose is not.
+//
+// §6.3 permits collapsing the two lines where this root's S_X^local is empty.
+// It does not require it, and the two are always kept split, so one screen
+// shape covers every state and the partition is always visible.
+//
+// Where the words are not the ones that blame a local boundary, THIS root's
+// origins are named below the split, and none beside a 0.
+func retainedSplit(w *bytes.Buffer, rep collect.Reported, im *model.ImpactResult, line func(string, int)) {
+	first, second := "  through another direct root", "  via an unresolved local boundary"
+	onlyLocal := blameLocal(retentionOrigins(rep))
+	switch {
+	case !anyRetainedOutsideRoots(rep):
+		first, second = "  through other roots", "  via unresolved local"
+	case !onlyLocal:
+		second = "  through no direct root"
+	}
+	line(first, len(im.RetainedByRoot))
+	line(second, len(im.RetainedViaLocal))
+	if onlyLocal || len(im.RetainedOrigins) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "\n  Origins of the paths no direct root controls")
+	originLines(w, "    ", im.RetainedOrigins, originName)
+}
+
+// anyRetainedOutsideRoots reports whether any direct root of this target has a
+// non-empty reported S_X^local (§4.8), the quantifier the surface table's
+// column split uses. Read off the stored per-root split, never recomputed.
+func anyRetainedOutsideRoots(rep collect.Reported) bool {
+	for _, im := range rep.Impact {
 		if len(im.RetainedViaLocal) > 0 {
 			return true
 		}
@@ -289,8 +298,8 @@ func moduleTable(w *bytes.Buffer, im *model.ImpactResult, projected bool) {
 // what retains it.
 //
 // Written on the owner sets rather than on a second reachability computation
-// (ADR-0004 rule 2, §4.8): a package retained only across an unresolved local
-// boundary must never be labelled "reachable through" a root, and reading plain
+// (ADR-0004 rule 2, §4.8): a package retained only along unowned paths must
+// never be labelled "reachable through" a root, and reading plain
 // reachability from the other roots' entry edges is exactly the computation
 // that produces that false label.
 func retainedModules(w *bytes.Buffer, r *collect.Result, im *model.ImpactResult) {
@@ -331,6 +340,7 @@ func retainedModules(w *bytes.Buffer, r *collect.Result, im *model.ImpactResult)
 	}
 	model.SortIDs(names)
 
+	onlyLocal := blameLocal(retentionOrigins(r.Reported()))
 	fmt.Fprintln(w, "\nRetained modules")
 	for _, m := range names {
 		fmt.Fprintf(w, "  %s\n", m)
@@ -341,8 +351,12 @@ func retainedModules(w *bytes.Buffer, r *collect.Result, im *model.ImpactResult)
 			}
 		}
 		if viaLocal[m] {
-			fmt.Fprintln(w, "    also reachable across an unresolved local boundary, which no")
-			fmt.Fprintln(w, "    direct root controls")
+			if onlyLocal {
+				fmt.Fprintln(w, "    also reachable across an unresolved local boundary, which no")
+				fmt.Fprintln(w, "    direct root controls")
+			} else {
+				fmt.Fprintln(w, "    also reachable on a path no direct root controls")
+			}
 		}
 	}
 }

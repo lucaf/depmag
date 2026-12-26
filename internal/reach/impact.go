@@ -68,7 +68,7 @@ type ImpactInput struct {
 // answers whenever X is also reachable through another root (§3.2, and §11.1's
 // normative fixture, which the specification says "must fail loudly").
 //
-// Two assertions fire here on every call, not only under test:
+// Three assertions fire here on every call, not only under test:
 //
 //   - per root, ImpactResult.Assert - §3.4's set partition and §8.1's count
 //     identity. §3.4: "REACH = LOST + SHARED must be asserted at runtime, not
@@ -77,7 +77,9 @@ type ImpactInput struct {
 //   - per target, §3.4's identity, but ONLY when ADR-0004 rule 3's guard admits
 //     it: ownership_complete AND every S_X^local empty. When either clause
 //     fails the identity is not asserted and the refusing clause is reported
-//     (§4.8's Rules). That is a reportable state, not an error.
+//     (§4.8's Rules). That is a reportable state, not an error;
+//   - per target, last, Attribution.AssertOrigins: §4.8's origins agree with
+//     the sets they are about, and each is of a known kind.
 //
 // This also computes step 9: §3.5's affected/fully-removed module accounting,
 // one model.ModuleImpact per external module with at least one package in
@@ -226,6 +228,7 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 			LostPackages:       lost,
 			RetainedByRoot:     ra.RetainedByRoot,
 			RetainedViaLocal:   ra.RetainedViaLocal,
+			RetainedOrigins:    ra.RetainedOrigins,
 			Modules:            modules,
 			RootStillReachable: stillReachable,
 			RootOwnersAfter:    ownersAfterList,
@@ -270,11 +273,16 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 			"internal invariant violated (not a user error): §3.4's target-level identity "+
 				"fails where ADR-0004 rule 3 admits it: %d distinct external packages - "+
 				"%d lost = %d, against %d packages of ownership cardinality >= 2; "+
-				"attribution is complete and no root retains only via a local boundary, "+
+				"attribution is complete and every root's S_X^local is empty, "+
 				"which is exactly the hypothesis of ADR-0004 Proposition 4",
 			identity.DistinctExternalPackages, identity.TotalLostPackages,
 			identity.DistinctExternalPackages-identity.TotalLostPackages,
 			identity.CoOwnedPackages)
+	}
+	// §4.8's origins against the sets they are about. After the identity, whose
+	// own message says more about an attribution that breaks both.
+	if err := in.Attribution.AssertOrigins(); err != nil {
+		return nil, model.TargetIdentity{}, err
 	}
 	return results, identity, nil
 }

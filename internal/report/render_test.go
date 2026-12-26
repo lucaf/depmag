@@ -815,9 +815,12 @@ func localModules(s screen) []string {
 // TestRetainedIsRelabelledOverAnUnresolvedBoundary is §4.8's display rule and
 // the exclusivity claim it rests on:
 //
-//	"when any S_X^local is non-empty, the column is split, or SHARED is
-//	 relabelled RETAINED with the local portion reported separately. The
-//	 'through other roots' wording is never used over an unresolved boundary."
+//	"when any root's reported S_X^local is non-empty, the column is split, or
+//	 SHARED is relabelled RETAINED with the packages of S_X^local reported
+//	 separately. The 'through other roots' wording is never used over them"
+//
+// Every target here has `local` origins alone; origins_test.go in cmd/depmag
+// holds the screens where some origin is of another kind.
 //
 // Stated as a NEGATIVE over every screen of such a target, not only over the
 // row that retains via the boundary: one target described in two vocabularies
@@ -843,7 +846,7 @@ func TestRetainedIsRelabelledOverAnUnresolvedBoundary(t *testing.T) {
 				"S_X^local (§4.8):\n%s", s.name, s.out)
 		}
 		if !strings.Contains(s.out, "local") {
-			t.Errorf("%s: the local portion is not reported at all (§4.8):\n%s", s.name, s.out)
+			t.Errorf("%s: the packages of S_X^local are not reported at all (§4.8):\n%s", s.name, s.out)
 		}
 	}
 	if exercised == 0 {
@@ -861,7 +864,7 @@ func TestRetainedIsRelabelledOverAnUnresolvedBoundary(t *testing.T) {
 	}
 	if !used {
 		t.Error("no screen uses 'through other roots' anywhere; §6.2's legend is the " +
-			"accurate label when every S_X^local is empty, and the negative above " +
+			"accurate label when every reported S_X^local is empty, and the negative above " +
 			"would pass vacuously without it")
 	}
 }

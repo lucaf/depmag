@@ -165,3 +165,20 @@ the capture above is still the provenance of every other byte.
 The edited lines are what a build of the commit that makes them prints, with
 the producer line taken out and the version put back as `{{GOVERSION}}`; no
 other line of those four files changed.
+
+## The origins insertion (2026-12-26, ADR-0016)
+
+ADR-0016 adds `ownerless_origins` to every document, directly after
+`ownerless_external_packages`, and `retained_origins` to each `surface` row,
+directly after `retained_via_local`: where the paths that no direct root controls
+come from (§4.8). No package of these recordings is ownerless or is retained
+outside the direct roots, so every such list is `[]`, and no screen changes. The
+files are kept as they are: none of the ten was edited or re-captured for it.
+
+After the insertions above, A2, B2 and C2 each get `"ownerless_origins": [],` and,
+in every row, `"retained_origins": [],` (`insertOrigins`,
+`cmd/depmag/origins_test.go`). The values are stated in the test and not computed
+from the document under test. A recording that already carries either list, or
+lacks the member it follows, fails the insertion. "Every other byte is the
+recording's", above, excepts these lists as well, and the program's output is
+still never altered.

@@ -14,8 +14,8 @@ import (
 // variant nodes, and a shortest path names each node by its path.
 //
 // Its OwnershipResult is never projected. Under --tests=only the subject, its
-// owners, the paths, completeness with its boundaries and the removal
-// condition all come from G_test: §10.2's `who` bullet computes ownership and
+// owners, the paths, completeness with its boundaries and origins, and the
+// removal condition all come from G_test: §10.2's `who` bullet computes ownership and
 // the removal condition there, "because a test-only route may pass through
 // runtime packages and truncating those paths would produce false owners".
 // That reason protects WHICH owners appear. It does not reach the counts, and
@@ -216,7 +216,7 @@ func projectWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 // CheckRows is ADR-0007's A3: a row with no owner is a path to the subject
 // that no direct root controls, so the subject's removal condition cannot be
 // complete. Complete is reach.Who's, computed from the walks that leave F0
-// other than through an entry edge, while the rows read the owner sets built
+// other than through an entry edge, or begin outside it, while the rows read the owner sets built
 // from the entry edges, so this is the one row property with a second
 // source. The converse does not hold - §4.8's "Too narrow" subject is owned
 // on every row and still incomplete - and is not checked.
@@ -262,6 +262,7 @@ func aggregateWho(o model.OwnershipResult, pathOf map[model.PackageID]string,
 		}
 	}
 	o.DistinctPackages = sortedPackages(distinct)
+	o.UnownedPathOrigins = originsByPath(o.UnownedPathOrigins, path)
 	for i := range o.Owners {
 		ow := &o.Owners[i]
 		ow.SubjectPackagesReached = len(reached[ow.Root])

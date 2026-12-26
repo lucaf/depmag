@@ -339,28 +339,41 @@ A module whose ownership is not established, a `local` module (see
 code and external code. External code reached only through it has no direct
 root, because no edge from your first-party closure leads to it (§4.8).
 DepMag then says so on the same screen, instead of presenting the ranking as
-complete:
+complete.
+
+A `local` module is the usual **origin** of a path that no direct root controls,
+and there are two others (§4.8). Both need a standard-library package that imports
+external code, which an unmodified Go toolchain does not have; an `-overlay` in
+`GOFLAGS` can make one:
+
+- a **standard-library package** that your code imports;
+- a **matched package that belongs to no module**, such as `testing` in
+  `depmag surface testing ./...`: the path starts there.
 
 | Block | Meaning |
 |---|---|
 | `Ownership attribution` / `INCOMPLETE` | Some external package has no direct root owner. |
-| `Unresolved local boundaries` | The `local` modules those paths pass through, with how each became `local`. |
+| `Unresolved local boundaries` | The `local` modules those paths leave your first-party closure through, with how each became `local`. |
+| `Non-local origins of paths no direct root controls` | The origins of the other two kinds. Printed only where there is one. |
 | `Ownerless external packages` | How many external packages no direct root owns. |
-| `Resolve ownership in .depmag.json before relying on root-level rankings.` | What to do about it: classify the boundaries. |
+| `Resolve ownership in .depmag.json before relying on root-level rankings.` | What to do about it: classify the boundaries. Printed only where a `local` module is an origin. Where another origin is too, the screen adds that its paths may still have no direct root. |
 | `Unclassified local modules: N (not counted above)` | Every `local` module, with its basis: `[go.work]` for a workspace member, `[replace -> ./dir]` for a replacement inside the analysis root, `[replace -> a directory outside the analysis root]` otherwise (§4.4). They are not in any count above. |
 | `Totals cross-check not run, because:` | DepMag checks at run time that the per-root `LOST` sets add up as §3.4 says. It prints this line only when that check could not run, and says why. |
 | `Direct roots` / `none. ...` | No direct root at all; the sentence says whether there is no external surface or no owner for it. |
 
-When a root keeps packages only across a `local` module, the `SHARED` column
+When a root keeps packages that no other direct root owns, the `SHARED` column
 splits in two (§4.8):
 
 | Column | Meaning |
 |---|---|
 | `RETAINED` | Packages that stay reachable through another direct root. |
 | `VIA-LOCAL` | Packages that stay reachable only across an unresolved `local` module, which no direct root controls. |
+| `NO-ROOT` | The same column where, for some root, an origin is not a `local` module: packages that stay reachable through no direct root. A list after the table names the origins, root by root. |
 
-Each row then satisfies `REACH = LOST + RETAINED + VIA-LOCAL`, and `VIA-LOCAL`
-sets, like `LOST` sets, never overlap between roots (§7.2). From
+Each row then satisfies `REACH = LOST + RETAINED + VIA-LOCAL` (or `+ NO-ROOT`),
+and the sets of that column, like `LOST` sets, never overlap between roots (§7.2).
+A list of origins on a screen shows every `local` module and the first ten of the
+others, then `... and N more`; the `--json` document lists them all. From
 `internal/collect/testdata/localboundary/app`:
 
 ```text
@@ -478,12 +491,12 @@ Retained modules
 | `Direct import edges` | The entry edges that are cut: each import from your first-party closure into this root, importing package first. Up to ten are listed, then `... and N more`. |
 | `Reachable packages` | This root's `REACH`. |
 | `Packages lost` | Its `LOST`. |
-| `Retained`, `through other roots`, `via unresolved local` | Its `SHARED`, always shown split (§6.3, §4.8). |
+| `Retained`, `through other roots`, `via unresolved local` | Its `SHARED`, always shown split (§6.3, §4.8). Where some root of the target keeps packages that no other root owns, the two lines read `through another direct root` and `via an unresolved local boundary`; or `through no direct root` for the second, where an origin is not a `local` module. This root's origins are then named below the split. |
 | `Affected modules`, `Modules fully removed` | Its `AFF` and `FULL`, split into `golang.org/x/*` and `other external` (§5.2). |
 | `Root module still reachable` | Whether the root's own module is still in the target after the cut. A root can survive its own removal (§3.3). |
 | `Still reachable through` | The other direct roots that keep it, or a statement that only a path no direct root controls keeps it. |
 | `Modules in this root's REACH` | One row per module in this root's `REACH`. `BEFORE` and `AFTER` count the **target's** reachable external packages of that module before and after the cut, `LOST` the difference, and `FULLY REMOVED` whether none is left. |
-| `Retained modules` | Modules that keep packages after the cut, with the roots (or the unresolved boundary) that keep them. |
+| `Retained modules` | Modules that keep packages after the cut, with the roots that keep them, or a statement that a path no direct root controls does. |
 
 The cut here removes no package: everything `a` reaches is still reached
 through `b`. Compare `depmag impact ./cmd/app corp.example/b` in the same
@@ -557,10 +570,10 @@ Removal condition
 | `Reachable packages in this module` (or `at this import path`) | The distinct number of the subject's packages the target reaches. |
 | `Direct-root owners` | Each direct root whose `REACH` contains the subject, with how many of its packages it reaches, and one shortest path from the root to the subject. The per-owner counts overlap; the distinct total is the line above (§6.4). |
 | `Per-package owners` | With `--packages`: each package of the subject and the roots that own it, or that it is ownerless. |
-| `Ownership` | `sole owner: ROOT (ownership cardinality 1)` or `shared by N direct roots`. Under incomplete attribution it adds `INCOMPLETE` and the `local` module a path passes through. |
+| `Ownership` | `sole owner: ROOT (ownership cardinality 1)` or `shared by N direct roots`. Where a path to the subject is controlled by no direct root it adds `INCOMPLETE` and the `local` module the path passes through, or, where an origin is of another kind, the list of the origins. |
 | `Removal condition` | What must stop for the subject to become unreachable. The roots themselves need not go: their **paths** to the subject must, which an upgrade or a refactor can do (§6.4). |
 
-The removal condition has three forms:
+The removal condition has these forms:
 
 - **Sole owner.** Ask about `corp.example/y/p1` in the same folder: only `a`
   reaches it, and the condition reads "Eliminating corp.example/a's current
@@ -571,7 +584,12 @@ The removal condition has three forms:
 - **Incomplete.** When a path passes through an unresolved `local` module,
   the condition says that eliminating the listed paths "is necessary but may
   not be sufficient", and names the module to classify (§4.8). The README's
-  `whoincomplete` example shows this screen.
+  `whoincomplete` example shows this screen. Where an origin is not a `local`
+  module, the condition says "necessary but not sufficient": the paths through
+  the origins must go as well.
+- **No owner.** No direct root owns the subject, so cutting the roots' entry
+  edges alone cannot remove it. A direct root can still reach such a subject, by
+  passing back into your first-party closure.
 
 **Paths.** By default each owner shows one shortest path. `--all-paths` lists
 every path, with no cap; this can be slow on a large graph (§6.4, §12). In
@@ -634,7 +652,7 @@ flowchart TB
   env --> cl["classification, findings"]
   env --> mp["matched_packages, first_party_modules"]
   env --> mo["modules: class and how it was decided"]
-  env --> oc["ownership_complete, unresolved_local_boundaries,<br/>ownerless_external_packages"]
+  env --> oc["ownership_complete, unresolved_local_boundaries,<br/>ownerless_external_packages, ownerless_origins"]
   pay --> sp["surface: packages, external_modules,<br/>roots with their package sets"]
 ```
 
@@ -646,6 +664,13 @@ flowchart TB
 - A field with no value is `null`, not left out, with a few exceptions
   that §8.4 lists: `config`, for one, is absent when no configuration was
   selected.
+- Three lists name the origins of the paths no direct root controls (§4.8, §8.4),
+  each as a `kind` (`local_module`, `matched_package` or `standard_package`) and a
+  `path`: `ownerless_origins` for the ownerless packages, `retained_origins` in
+  each root's row and in `impact` for what the root keeps through no other root,
+  and `unowned_path_origins` in `who`. The field `retained_via_local` holds those
+  kept packages whatever the origin is: its name alone is no sign of a `local`
+  module.
 - `--packages` does not change the `who` document: a package's owners are read
   from the package lists (§6.4).
 

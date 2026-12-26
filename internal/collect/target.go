@@ -979,9 +979,12 @@ func matchedPackages(raw []gotool.RawPackage) []model.PackageID {
 // carries Match and a null Module.
 //
 // A no-module package AMONG the matched packages of an otherwise valid target
-// is neither an error nor filtered: it owns no module and contributes no
-// external surface. The block can be large - `cmd/...` resolves to hundreds of
-// standard packages - and that is the user's own naming.
+// is neither an error nor filtered: it owns no module, is not itself
+// third-party surface and is no direct root. It is a target root (§3.2), so an
+// external package reached from it is in the target's surface, and is ownerless
+// where no direct root owns it (§4.3.1, §4.8). The block can be large -
+// `cmd/...` resolves to hundreds of standard packages - and that is the user's
+// own naming.
 func ownsNoModule(matched []model.PackageID, raw []gotool.RawPackage) (names []string, all bool) {
 	// A package owns a module when any record listed under its ID does: of a
 	// conflicting pair (DEFECTS.md D60) neither is the package, and the

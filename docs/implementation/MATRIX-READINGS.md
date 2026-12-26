@@ -216,7 +216,7 @@ Given in the brief that opened gap batch 2, cut from `a012e72`.
   citation and one continuation, which argues for deferring it.
 - **6a — 4a withdrawn.** It is wrong on the model. The field it relied on is
   defined as "{ Y ≠ X : ∃ p ∈ after, module(p) = X, Y ∈ owners(p) }"
-  (`internal/model/model.go:319–332`), and the quantifier module(p) = X
+  (`internal/model/model.go:437–450`), and the quantifier module(p) = X
   confines it to the removed root's own packages. It cannot express a third
   module owned by {X, Y} before a cut and by {Y} after. The row's reading is
   the one 4a rejected: a shared dependency's own owner set shrinking when a
@@ -231,9 +231,9 @@ Given in the brief that opened gap batch 2, cut from `a012e72`.
   DepMag emits no post-cut owner map, so any test of a change in cardinality
   must observe two states: the two-analysis comparison is forced by the row,
   not chosen. owners(p) is assertable per analysis: "Owners is owners(p) = {
-  X : p ∈ R_X } (§4.8), keyed by package" (`internal/model/model.go:215`),
+  X : p ∈ R_X } (§4.8), keyed by package" (`internal/model/model.go:303`),
   and by underlying path in the collection's reported sets, "Owners is
-  owners(p) (§4.8) by underlying path" (`internal/collect/reported.go:109`).
+  owners(p) (§4.8) by underlying path" (`internal/collect/reported.go:118`).
 - **6c — the written-configuration limit of gap batch 1**, with its mechanism
   as restated in the closing round. Six of the twelve rows batch 1 closed
   rest on a configuration the test writes outside the analysis root and

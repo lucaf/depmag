@@ -70,8 +70,14 @@ func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind strin
 
 	fmt.Fprintln(w, "\nDirect-root owners")
 	if len(o.Owners) == 0 {
-		fmt.Fprintln(w, "  none: no direct root reaches this subject. Every path to it leaves")
-		fmt.Fprintln(w, "  first-party code your target reaches on its own through a local module.")
+		// "owns", whatever the origins: a direct root can reach the subject by
+		// re-entering F0, and does not own it (§3.4, ADR-0016).
+		if blameLocal(o.UnownedPathOrigins) {
+			fmt.Fprintln(w, "  none: no direct root owns this subject. Every path to it leaves")
+			fmt.Fprintln(w, "  first-party code your target reaches on its own through a local module.")
+		} else {
+			fmt.Fprintln(w, "  none: no direct root owns this subject.")
+		}
 	}
 	for _, ow := range o.Owners {
 		fmt.Fprintf(w, "  %s\n", ow.Root)
@@ -109,14 +115,7 @@ func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind strin
 		// above, so a split has nothing left to interpret.
 		fmt.Fprintf(w, "  shared by %d direct roots\n", len(o.Owners))
 	}
-	if !o.Complete {
-		if len(o.UnresolvedBoundaries) > 0 {
-			fmt.Fprintln(w, "  INCOMPLETE — at least one path to this subject passes through an unresolved")
-			fmt.Fprintf(w, "  local boundary (%s)\n", joinIDs(o.UnresolvedBoundaries))
-		} else {
-			fmt.Fprintln(w, "  INCOMPLETE — at least one path to this subject is controlled by no direct root")
-		}
-	}
+	incompleteness(w, o)
 
 	fmt.Fprintln(w, "\nRemoval condition")
 	removalCondition(w, o, targetBeforeStop(strings.Join(r.Target, " ")), rep.Paths)
@@ -129,32 +128,60 @@ func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind strin
 	return writeResult(out, w.Bytes())
 }
 
+// incompleteness states that some path to the subject is not root-owned, and
+// where such paths come from (§4.8): in one sentence where every origin is a
+// `local` module, and as a list of the origins otherwise. The origins, like
+// the removal condition, are not projected under --tests=only (§10.2).
+func incompleteness(w *bytes.Buffer, o model.OwnershipResult) {
+	switch {
+	case o.Complete:
+	case blameLocal(o.UnownedPathOrigins):
+		fmt.Fprintln(w, "  INCOMPLETE — at least one path to this subject passes through an unresolved")
+		fmt.Fprintf(w, "  local boundary (%s)\n", joinIDs(o.UnresolvedBoundaries))
+	default:
+		fmt.Fprintln(w, "  INCOMPLETE — at least one path to this subject is controlled by no direct root:")
+		originLines(w, "    ", o.UnownedPathOrigins, originRoute)
+	}
+}
+
 // removalCondition is §6.4's mandatory statement: what must stop happening for
 // the subject to become unreachable from the target.
 //
-// Four shapes, and the order of the cases is the rule. Whenever a path to the
+// Five shapes, and the order of the cases is the rule. Whenever a path to the
 // subject is not root-owned the condition is qualified FIRST, whatever the
 // owner count: §4.8 - "Reporting a removal condition as complete when an
-// unresolved path exists would be the same class of error as under-reporting
+// unowned path exists would be the same class of error as under-reporting
 // surface." Only a complete result gets §6.4's shared or sole-owned sentence.
 //
-// The wording of the qualified, shared and sole-owned shapes is the
-// specification's (§4.8, §6.4). The zero-owner shape has none there - §4.8's
-// example has two owners - so it says only what the result establishes: no
-// root path reaches the subject, so no root path's elimination can remove it.
+// The qualified condition has two shapes. "May not be sufficient" is §4.8's
+// example's, where every origin is a `local` module. Where one is not, the
+// condition is "necessary but not sufficient", and the paths through the
+// origins `who` has just named must be eliminated too; a classification is then
+// advised only where a `local` module is among them.
+//
+// The wording of the shared and sole-owned shapes is the specification's
+// (§6.4). The zero-owner shape is ADR-0016's, and says "owns": a direct root
+// can reach the subject by re-entering F0, and cutting the direct-root entry
+// edges alone still leaves the subject reachable.
 func removalCondition(w *bytes.Buffer, o model.OwnershipResult, target string, paths map[model.ModuleID][][]model.PackageID) {
-	resolve := "the local modules on those paths"
-	if len(o.UnresolvedBoundaries) > 0 {
-		resolve = joinIDs(o.UnresolvedBoundaries)
-	}
+	resolve, onlyLocal := joinIDs(o.UnresolvedBoundaries), blameLocal(o.UnownedPathOrigins)
 	switch {
 	case !o.Complete && len(o.Owners) == 0:
-		fmt.Fprintln(w, "  No direct root's path reaches this subject, so eliminating root paths cannot")
-		fmt.Fprintln(w, "  remove it.")
-		fmt.Fprintf(w, "  Resolve ownership of %s to determine the removal condition.\n", resolve)
-	case !o.Complete:
+		fmt.Fprintln(w, "  No direct root owns this subject, so cutting the direct-root entry edges alone")
+		if onlyLocal {
+			fmt.Fprintln(w, "  cannot remove it.")
+			fmt.Fprintf(w, "  Resolve ownership of %s to determine the removal condition.\n", resolve)
+			return
+		}
+		fmt.Fprintln(w, "  cannot remove it. Every path through the origins above must be eliminated.")
+		resolveFirst(w, o.UnownedPathOrigins)
+	case !o.Complete && onlyLocal:
 		fmt.Fprintln(w, "  Eliminating the listed root paths is necessary but may not be sufficient.")
 		fmt.Fprintf(w, "  Resolve ownership of %s to determine the full condition.\n", resolve)
+	case !o.Complete:
+		fmt.Fprintln(w, "  Eliminating the listed root paths is necessary but not sufficient: every path")
+		fmt.Fprintln(w, "  through the origins above must be eliminated as well.")
+		resolveFirst(w, o.UnownedPathOrigins)
 	case o.RequiresAllOwnershipPaths:
 		fmt.Fprintln(w, "  No single root is sufficient. Under the current graph, all paths from these")
 		fmt.Fprintf(w, "  direct roots to %s must be eliminated before the %s becomes\n", o.Subject, o.SubjectKind)
@@ -273,9 +300,9 @@ func notThirdParty(w *bytes.Buffer, p Producer, r *collect.Result, e *reach.Subj
 	// A subject with a `local` reading is not called third-party code or not
 	// third-party code: its ownership is not established (§2.3, DEFECTS.md
 	// D19). It is named as not external, and the last sentence states where
-	// `who` reports owners without stating whether this subject's owner set
-	// is undefined or empty, which PENDING-DECISIONS O7 keeps open. Every
-	// other subject's screen keeps its bytes.
+	// `who` reports owners. Every other subject's screen says that it has no
+	// owner set, which is not having an empty one: owner sets are defined for
+	// reachable external packages and for no others (§4.8).
 	local := hasLocalReading(e)
 	if local {
 		fmt.Fprintln(w, "\nReachable, and not external")
@@ -434,12 +461,4 @@ func testOnly(w *bytes.Buffer, rep collect.WhoReport) {
 		"and removal condition are not projected and read the same as under --tests=include, "+
 		"because a test-only route can pass through packages the runtime build also reaches. "+
 		"An owner stays listed when it reaches none of the test-only packages.")
-}
-
-func joinIDs(ids []model.ModuleID) string {
-	s := make([]string, len(ids))
-	for i, id := range ids {
-		s[i] = string(id)
-	}
-	return strings.Join(s, ", ")
 }

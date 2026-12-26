@@ -409,7 +409,7 @@ var impactTargets = []impactTarget{
 	{"matchednotreachable", []string{"./cmd/app"}},
 	{"mixedclass", []string{"./cmd/app"}},
 	{"mixedexternal/app", []string{"./cmd/app"}},
-	{"mixedlocal", []string{"./cmd/app"}},
+	{"mixedlocal", []string{"./cmd/app"}}, {"mixed", []string{"./..."}}, {"mixed", []string{"./both"}}, {"mixed", []string{"./reloc"}},
 	{"mixchain", []string{"./..."}},
 	{"mixchainboth", []string{"./..."}},
 	{"mixdirect", []string{"./..."}},

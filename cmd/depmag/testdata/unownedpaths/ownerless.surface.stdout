@@ -1,0 +1,45 @@
+DepMag surface
+
+Target
+  ./app/cmd/app
+
+Build context
+  linux/amd64, cgo=false, mode=vendor, tests=exclude
+  workspace: example.com/ol/app, example.com/ol/tools
+  go 1.24, analysed with {{GOVERSION}}
+
+Distinct third-party surface
+  external packages:     2
+  external modules:      1
+    golang.org/x/*:      0
+    other external:      1
+  direct roots:          0
+    golang.org/x/*:      0
+    other external:      0
+
+  stdlib packages loaded: {{STDLIB}}   (not third-party surface)
+
+Ownership attribution
+  INCOMPLETE
+
+Unresolved local boundaries
+  example.com/ol/tools  [go.work]
+
+Ownerless external packages
+  2  (every path to them leaves first-party code your target reaches
+      on its own, through a local module, so no direct root owns them)
+
+Resolve ownership in .depmag.json before relying on root-level rankings.
+
+Unclassified local modules: 1     (not counted above)
+  example.com/ol/tools  [go.work]
+
+  Classify these in .depmag.json to include or exclude them.
+
+Totals cross-check not run, because:
+  ownership attribution is incomplete
+
+Direct roots
+  none. External surface is reachable, but no direct root owns any of it:
+  every path to it leaves first-party code your target reaches on its own,
+  through a local module. The boundaries are named above.

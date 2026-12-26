@@ -217,7 +217,7 @@ flowchart TB
   end
   subgraph Doc["--json document"]
     direction TB
-    e["envelope: schema_version, producer, target,<br/>target_locations, effective_context,<br/>config (when selected), classification,<br/>findings, matched_packages,<br/>first_party_modules, modules,<br/>ownership_complete, unresolved_local_boundaries,<br/>ownerless_external_packages"]
+    e["envelope: schema_version, producer, target,<br/>target_locations, effective_context,<br/>config (when selected), classification,<br/>findings, matched_packages,<br/>first_party_modules, modules,<br/>ownership_complete, unresolved_local_boundaries,<br/>ownerless_external_packages,<br/>ownerless_origins"]
     e --> ps["surface"]
     e --> pi["impact"]
     e --> pw["who"]
