@@ -146,6 +146,13 @@ supported one.
 DepMag requires a POSIX host: macOS, Linux, or Windows under WSL. Native
 Windows is not a supported host (§15.1).
 
+*Added on 2026-12-26, after publication:* the two stages planned below have
+since been run, on linux/arm64 in a container and on darwin/arm64, with
+go1.27.1. The
+[verification record of v0.3.0](implementation/RELEASE-VERIFICATION-v0.3.0.md)
+says what was run and what stays open. The rest of this section is as it was
+written before the release.
+
 **When these notes were written, `v0.3.0` itself had not been verified as a
 release.** Its verification runs on the commit its tag names, so these notes
 cannot hold the results. It is planned in two stages, on linux/arm64 in a
