@@ -33,3 +33,10 @@ pending.
 | [ADR-0016](ADR-0016-paths-no-direct-root-controls.md) | Owner sets, and where a path that no direct root controls comes from | Accepted |
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
+
+Accepted ADRs are the records in this directory whose status reads
+`**Status:** Accepted`. Open product and acquisition questions are listed,
+each with its own status, under "Open" in
+[PENDING-DECISIONS.md](PENDING-DECISIONS.md). The corpus report's open reporting
+questions are described in
+[Validation](../VALIDATION.md#the-confirmatory-corpus).

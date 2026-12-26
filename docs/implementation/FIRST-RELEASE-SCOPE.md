@@ -1232,3 +1232,33 @@ A on darwin/arm64, is taken from row 16 and from
   No such plan exists (relayed), and the checks of the route named above are
   not one.
 - **WSL** is still not verified, and O9 is open.
+
+## Notes of 2026-12-26, for the release v0.3.0
+
+Added by the candidate that prepares `v0.3.0`, on the owner's brief of
+2026-12-26. The text they annotate is kept as written, the table's rows
+included. The decisions below are *relayed* from that brief. When these notes
+were written no stage had run for `v0.3.0`: they record what was decided, not
+what was verified.
+
+- **The identifier is `v0.3.0`.** The owner reports that it is unused. The
+  brief does not say how that was checked, and this candidate did not check it.
+- **The platforms.** Stages A and C will run on linux/arm64, in a container,
+  and on darwin/arm64.
+- **WSL is not verified for `v0.3.0`**, and O9 stays open.
+- **The distribution stays as proposed:** a source release built from a
+  checkout of the tag, with no prebuilt binaries (*Proposal: distribution
+  method*). For `v0.3.0` that is the route the README and the release notes
+  give. What was checked of `go install` is for `v0.2.0`
+  (`RELEASE-VERIFICATION-v0.2.0.md`), and they say so.
+- **The README is restructured in this candidate**, for a first-time reader.
+  Its longer examples are now in `docs/EXAMPLES.md`, the pilot and the corpus in
+  `docs/VALIDATION.md`, and the rest of what left it in `docs/USER-MANUAL.md`,
+  `docs/ARCHITECTURE.md`, `docs/RELEASE-NOTES-v0.3.0.md` and
+  `docs/decisions/README.md`. A line of this record that quotes the README
+  describes the README of its date.
+- **The order.** This candidate covers steps 1 to 4 of the order this record
+  gives after the required decisions and work: the release notes, the README's
+  installation and first-use documentation, its status, and the
+  release-preparation commit. Stage A, the final-tip checks, the tag and stage C
+  follow it, each as that order says.

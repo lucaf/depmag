@@ -1,10 +1,11 @@
 # DepMag architecture
 
-How the code of DepMag v0.2.0 is laid out, and how one analysis moves through
-it. `v0.1.0` has neither the `GOFLAGS` warning described below nor its two
-files, `cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`. The one
-write of a result and the handling of a failed one, described below, are
-newer than `v0.2.0` (ADR-0015).
+How the code of DepMag v0.3.0 is laid out, and how one analysis moves through
+it. Earlier releases differ. `v0.1.0` and `v0.2.0` have neither the one write of
+a result nor the handling of a failed one, described below (ADR-0015), nor the
+files `internal/gotool/env.go` and `internal/report/origins.go`. `v0.1.0` also
+has neither the `GOFLAGS` warning described below nor its two files,
+`cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`.
 **This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section
@@ -19,12 +20,12 @@ For how to use DepMag, read the [user manual](USER-MANUAL.md).
 |---|---|---|
 | `cmd/depmag` | `main.go`, `goflags.go`, `producer.go` | The command line: the three commands and their flags (§6.1), the exit codes, the warning about unapplied `GOFLAGS` entries (§2.2.1, ADR-0014), and the producer read from the binary's build information (§8.4, ADR-0010). |
 | `internal/buildctx` | `buildctx.go`, `unapplied.go` | The effective build context: flags merged with what the Go command observes, `GOFLAGS` validated, disagreements and the ten refused entries rejected, the `GOFLAGS` the collection passes on, and the entries it does not apply (§2.2, §2.2.1). |
-| `internal/gotool` | `gotool.go`, `pwd.go`, `workfile.go` | Runs the Go command under the offline contract and decodes its JSON (§9, §9.2). One `Runner` per load, so every Go command of a load sees one environment; `--tests=only` makes two loads, and `collect/contextchange.go` refuses a run whose two loads resolved different contexts. |
+| `internal/gotool` | `gotool.go`, `env.go`, `pwd.go`, `workfile.go` | Runs the Go command under the offline contract and decodes its JSON (§9, §9.2). One `Runner` per load, so every Go command of a load sees one environment; `--tests=only` makes two loads, and `collect/contextchange.go` refuses a run whose two loads resolved different contexts. |
 | `internal/collect` | `collect.go`, `target.go`, `outsidemodule.go`, `contextchange.go`, `reported.go`, `who.go`, `allpaths.go` | Builds the target-scoped package graph and runs the analysis. `internal/gotool` and `internal/ownership` also handle machine-local paths, which the Go command reports and configuration discovery needs; `collect` keeps them out of the result (§9.4). |
 | `internal/ownership` | `config.go`, `classify.go` | Finds and reads `.depmag.json` (`config.go`, §4.6), then classifies every module (`classify.go`, §4.3, ADR-0002). |
 | `internal/reach` | `reach.go`, `owners.go`, `impact.go`, `who.go`, `allpaths.go` | The graph algorithms: first-party closure, direct roots and entry edges, owner sets, edge-removal impact, and `who`'s owners and paths (§2.4 to §3.7, §4.8, §6.4). |
 | `internal/model` | `model.go` | The data: packages, modules, edges, and the result types (§8). No machine-local path. |
-| `internal/report` | `surface.go`, `impact.go`, `who.go`, `packages.go`, `allpaths.go`, `scope.go`, `category.go`, `command.go`, `document.go`, `producer.go`, `report.go` | Renders a finished result as a screen or as a `--json` document (§6.2 to §6.4, §7, §8.4). It computes nothing the analysis did not. |
+| `internal/report` | `surface.go`, `impact.go`, `who.go`, `packages.go`, `allpaths.go`, `scope.go`, `category.go`, `command.go`, `document.go`, `producer.go`, `report.go`, `origins.go` | Renders a finished result as a screen or as a `--json` document (§6.2 to §6.4, §7, §8.4). It computes nothing the analysis did not. |
 | `internal/docs` | tests only | Keeps the records' line citations and the §11 fixture registry true; run by `make check`. |
 | `internal/scopecheck`, `internal/corpusownership`, `internal/corpusreport` | programs | Corpus tooling for §14, outside the analyzer: they import no analyzer package and read DepMag's JSON documents. |
 
@@ -99,9 +100,11 @@ Each step, with the file it lives in:
    strings are checked for a reserved name or a missing literal start before
    any Go command runs (§2.1). It is an optimisation; stage 2 below is the
    guarantee.
-2. **Environment** (`gotool/gotool.go`). `go env -json` under the offline
-   contract, `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`,
-   `GOTOOLCHAIN=local`, unless `--allow-download` is given (§9.2).
+2. **Environment** (`gotool/gotool.go`, `gotool/env.go`). `go env -json` under
+   the offline contract, `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`,
+   `GOTOOLCHAIN=local`, unless `--allow-download` is given (§9.2). An inherited
+   `-changed` makes that answer partial, and `env.go` then asks again with
+   `-changed=false` (DEFECTS.md D72).
    `gotool/pwd.go` sets `PWD` so the Go command sees the folder as spelled.
 3. **Analysis root and vendor mode** (`collect/collect.go`). The root is the
    `go.work` folder in a workspace, otherwise the main module's root (§2.2).
@@ -228,7 +231,9 @@ flowchart TB
   write each screen's title and producer line; `scope.go` writes what every
   screen carries next, the target and the build context (§7.6), and the
   configuration block. `surface.go`, `impact.go`, `who.go`, `packages.go` and
-  `allpaths.go` write each command's body; `category.go`
+  `allpaths.go` write each command's body; `origins.go` holds the rules for
+  wording and naming the origins of paths no direct root controls (§4.8,
+  ADR-0016); `category.go`
   writes the `golang.org/x/*` split (§5.2); `command.go` writes the commands
   DepMag suggests (§9.4). The exact bytes are not a public promise.
 - **Documents** (`internal/report/document.go`). One envelope and exactly one
@@ -246,9 +251,38 @@ flowchart TB
 | Ownership classes and configuration | §2.3, §4 | `ownership/config.go`, `ownership/classify.go` |
 | First-party closure, roots, entry edges | §2.4 to §2.6 | `reach/reach.go` |
 | Sets, partition, impact | §3 | `reach/owners.go`, `reach/impact.go` |
-| Incomplete attribution | §4.8 | `reach/owners.go`, `report/surface.go` |
+| Incomplete attribution, origins | §4.8 | `reach/owners.go`, `report/surface.go`, `report/origins.go` |
 | Commands and screens | §6, §7 | `cmd/depmag/main.go`, `internal/report` |
 | Documents | §8.4 | `report/document.go` |
 | Acquisition, offline, paths | §9 | `gotool/gotool.go`, `collect/collect.go`, `collect/outsidemodule.go` |
 | Test surface | §10 | `collect/collect.go`, `collect/reported.go` |
 | Fixture matrix | §11 | `internal/docs` (registry), tests beside each package |
+
+## The repository, and how to check it
+
+```
+cmd/depmag/                  the CLI
+internal/                    collection, classification, reachability, reports
+spec/depmag_spec.md          normative specification
+docs/USER-MANUAL.md          the user manual
+docs/EXAMPLES.md             longer measured examples
+docs/VALIDATION.md           what the pilot and the corpus measured
+docs/ARCHITECTURE.md         how the code is laid out
+docs/RELEASE-NOTES-v0.3.0.md release notes; those of v0.2.0 and v0.1.0 are beside it
+docs/decisions/              decision records; open questions
+docs/implementation/         milestone, defect, pilot and corpus records
+scripts/clone-pilot.sh       clone the pilot repositories at their pinned commits
+```
+
+`GOVERNANCE.md` is the vendor-neutral agent contract. Canonical roles,
+workflows, and shared enforcement live under `ai-governance/`. `AGENTS.md`,
+`CLAUDE.md`, `.codex/`, and `.claude/` are client discovery adapters only.
+
+To build and check it from a checkout:
+
+```
+make check                        gofmt, go vet, go test, governance tests;
+                                  fails if running them changes module files
+make help                         list targets
+go build ./cmd/depmag             build the CLI as ./depmag
+```

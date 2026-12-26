@@ -6594,7 +6594,7 @@ runnable command lines the tool prints, and
 each printed command after `t.Chdir` and requires exit 0, with
 `TestPrintedCommandsCoverEveryFixture` (`:525`) keeping that fixture list from
 being pruned. Measured at `221c48d`: of the `printedTargets` fixtures, 15 sit
-below a `go.work` and 12 of those print a command. `README.md:#` (`depmag
+below a `go.work` and 12 of those print a command. `README.md:346` at `ec1654f` (`depmag
 surface ./cmd/app`) names one such command in prose no test covers.
 Normalization must run after resolution, since patterns are resolved with the
 working directory as `Dir`. None of these collisions arises if the fix is scoped
@@ -11419,8 +11419,8 @@ decides where any future §11 rows for this behaviour go.
 **Listed, not repaired**, on the owner's final ruling for the batch. None of
 these blocks D6's closure, O4's, or §13.1 steps 15–17.
 
-- *README.* Two passages (`reachable, and what would`, `README.md:#`, and
-  `says what would`, `:#`) say unconditionally that `who` says what would
+- *README.* Two passages (`reachable, and what would`, `README.md:217–218` at `ec1654f`, and
+  `says what would`, `README.md:304–305` at `ec1654f`) say unconditionally that `who` says what would
   have to stop for a subject to disappear. A third passage said
   `--tests=only` did not yet project, which was stale since step 14; the
   README corrected it on 2026-10-23, with the corpus continuation record. The
@@ -11431,9 +11431,9 @@ these blocks D6's closure, O4's, or §13.1 steps 15–17.
   and tests; 4. implementation code; 5. milestone and defect records; 6. agent
   output and conversational instructions."), and `README.md:#`
   (`is normative`) says the specification is normative, so it can be out of
-  date without contradicting it. `README.md:#` (`checked by class first`)
+  date without contradicting it. `README.md:226–227` at `ec1654f` (`checked by class first`)
   already documents the O4 behaviour the specification does not yet carry
-  (`8d5506a`), and `:#` (`names its class`) has the same standard-library
+  (`8d5506a`), and `README.md:230` at `ec1654f` (`names its class`) has the same standard-library
   problem E6 had. Its own entry, not this batch.
 - *§4.8's domain of `owners(p)` (line 1207) and its definition of ownerless
   (line 1212).* Moved to O7 in `docs/decisions/PENDING-DECISIONS.md`, which

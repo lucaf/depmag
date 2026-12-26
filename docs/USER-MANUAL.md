@@ -1,14 +1,20 @@
 # DepMag user manual
 
-For DepMag v0.2.0. This manual explains how to use DepMag and how to read what
-it prints. `v0.1.0` differs in two ways: it does not write the
-[warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries),
-and where a sentence ends with a target that itself ends in ".", such as
-`./...`, it does not write the target in double quotes. Two things described
-here are newer than `v0.2.0`, and the text says so there: what a run does when
-its [output cannot be written](#exit-codes), and `-changed` in `GOFLAGS`,
-[handled like any other entry](#what-the-report-does-not-show-leftover-goflags-entries)
-DepMag does not apply.
+For DepMag v0.3.0. This manual explains how to use DepMag and how to read what
+it prints. Earlier releases differ:
+
+- `v0.1.0` and `v0.2.0` can exit 0 when a screen
+  [could not be written](#exit-codes), and exit 2 on `-changed` in `GOFLAGS`,
+  which is now
+  [handled like any other entry](#what-the-report-does-not-show-leftover-goflags-entries)
+  DepMag does not apply. Of a path that no direct root controls, they name only
+  a `local` module as the [origin](#when-attribution-is-incomplete), even where
+  it is another, and their documents have none of the three lists of origins.
+- `v0.1.0` also does not write the
+  [warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries),
+  and where a sentence ends with a target that itself ends in ".", such as
+  `./...`, it does not write the target in double quotes.
+
 **It is not normative.** The rules are in the specification,
 `spec/depmag_spec.md`, and in the Accepted ADRs under `docs/decisions/`. Each
 explanation below names the section (§) it comes from, so you can check the
@@ -17,7 +23,7 @@ specification is right.
 
 The exact bytes of the output are not a public promise: spacing and wording
 can change between 0.x releases. The exit codes and the documented meaning of
-each screen stay stable (see the [release notes](RELEASE-NOTES-v0.2.0.md)).
+each screen stay stable (see the [release notes](RELEASE-NOTES-v0.3.0.md)).
 
 > **Before you start: check your `GOFLAGS`.** DepMag reads `GOFLAGS` and
 > handles some entries itself. Any entry left over after its validation and
@@ -583,8 +589,9 @@ The removal condition has these forms:
   so you can see that yourself (§3.7).
 - **Incomplete.** When a path passes through an unresolved `local` module,
   the condition says that eliminating the listed paths "is necessary but may
-  not be sufficient", and names the module to classify (§4.8). The README's
-  `whoincomplete` example shows this screen. Where an origin is not a `local`
+  not be sufficient", and names the module to classify (§4.8). The
+  [`whoincomplete` example](EXAMPLES.md#when-removing-the-owners-is-not-enough)
+  shows this screen. Where an origin is not a `local`
   module, the condition says "necessary but not sufficient": the paths through
   the origins must go as well.
 - **No owner.** No direct root owns the subject, so cutting the roots' entry
@@ -620,7 +627,9 @@ A path may pass through another root, as `b`'s does through `a` (§6.4).
 2. If it is exactly a reachable module, it is a module question.
 3. If it is both and both readings are external, DepMag exits 2 and asks you
    to choose with `--package` or `--module`, printing both commands. In
-   `edgeremoval`, `corp.example/c` is both a package and a module.
+   `edgeremoval`, `corp.example/c` is both a package and a module. If only one
+   reading is external, DepMag exits 2 too, says so, and offers the command for
+   that one. If neither is, it gives the short answer below.
 4. If it is neither, DepMag exits 2.
 
 A subject that is reachable but not external (your own code, a `local`
@@ -820,9 +829,14 @@ Each of these ends the run with exit 2 and a message saying why.
   missing checksum to `go.work.sum` even in read-only mode. DepMag never
   modifies your repository, so a run that needs that write is refused with
   `workspace checksum update refused`, before the file is written, and
-  `--allow-download` does not change that. The checksum file must be a
-  regular file or absent; a symbolic link or a folder there is refused too
-  (§9.3, DEFECTS.md D53).
+  `--allow-download` does not change that. This was measured on the three
+  toolchains the CI matrix runs. The checksum file must be a regular file or
+  absent; a symbolic link (to a shared checksum file, say), a folder or any
+  other kind of entry there is refused too, including layouts the Go command
+  alone analyses. A workspace analysis also needs the temporary directory the
+  Go command itself uses, and can be refused where the checksum file cannot be
+  inspected or changes while DepMag runs, even where the Go command alone would
+  analyse it (§9.3, DEFECTS.md D53).
 - **Some test layouts under `--tests=include` and `--tests=only`:** when a
   package's tests make the Go command generate a package path such as
   `p_test` or `p.test` that another package, from a folder or module of that
@@ -830,6 +844,16 @@ Each of these ends the run with exit 2 and a message saying why.
   two modules, so it stops with "a layout DepMag's reporting cannot
   represent". Some of these layouts build and test fine with the Go command.
   `--tests=exclude` analyses them (DEFECTS.md D61).
+
+### What a run can still write
+
+DepMag writes neither `go.mod` nor `go.sum` (§9.3). Two ways in which the Go
+command would have written a module file during a run are refused, exit 2. One is
+an inherited `-mod` that disagrees with the detected module mode, such as
+`-mod=mod`: it is refused before any load (DEFECTS.md D48). The other is a write
+to the workspace's checksum file (above). Other writes are recorded in
+DEFECTS.md, among them the Go command's own writes to a Go cache placed inside
+the repository (D54), so no run is claimed to write nothing.
 
 ### What an overlay fingerprint shows
 
@@ -886,7 +910,7 @@ mismatch, and it is yours to apply: compare the `analysed with` line, or
 
 ### Windows under WSL
 
-WSL had not been tested when v0.2.0 was prepared. Whether a repository under
+WSL had not been tested when v0.3.0 was prepared. Whether a repository under
 the Windows drive mount (`/mnt/c`) is supported is an open question,
 [PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9, so keep your
 repositories on WSL's own Linux filesystem.
@@ -900,8 +924,13 @@ by a DepMag binary built from commit
 Each ran with `GOFLAGS` empty, `GOWORK` unset, and `GOMODCACHE` an empty
 folder; the fixtures are vendored, so no download was needed.
 
-The `GOFLAGS` warning is newer than that commit. It was printed on 2026-12-22
-by a binary built with the same command and toolchain from commit
+They were run again on 2026-12-26 with a binary built from commit
+`ec1654fdc51e220e7c9370d12f25086e4e8b7b05`, on the same toolchain and platform,
+and printed the same words, apart from the `produced by` line. So did the
+example of the `GOFLAGS` warning and the `go list` runs, below.
+
+The `GOFLAGS` warning is newer than the first of these commits. It was printed
+on 2026-12-22 by a binary built with the same command and toolchain from commit
 `3ff30b1c14eca631caa0c62b37337e0e7ffbd4d3`, and ran with
 `GOFLAGS="-e -test"`, `GOWORK` unset and `GOMODCACHE` an empty folder. The
 last row is a `go list` run.
