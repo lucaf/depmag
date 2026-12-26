@@ -23,9 +23,9 @@ func whoOut(t *testing.T, dir, subject, kind string, patterns ...string) string 
 	return b.String()
 }
 
-// The five removal-condition sentences the reporter can print. Exactly one
-// appears on every `who` screen of an external subject (§6.4: "Every `who`
-// result for an external subject states that explicitly").
+// The five removal-condition sentences the reporter can print without
+// --all-paths, which adds severalPaths' own. Without it, exactly one appears
+// on every `who` screen of an external subject, as §6.4 requires.
 const (
 	condQualified = "Eliminating the listed root paths is necessary but may not be sufficient."
 	condNoOwner   = "No direct root owns this subject, so cutting the direct-root entry edges alone cannot remove it."
@@ -452,9 +452,9 @@ func TestEveryWhoScreenStatesItsRemovalCondition(t *testing.T) {
 		shapes[want]++
 	}
 	for _, c := range conditions {
-		// No fixture gives an origin that is not a `local` module without an
-		// overlay: cmd/depmag's origins_test.go holds the screens that say
-		// "necessary but not sufficient", F3, F8 and F24 of ADR-0016.
+		// No fixture gives an origin that is not a `local` module without an overlay:
+		// cmd/depmag's origins_test.go holds the screens that say "necessary
+		// but not sufficient", F3, F8 and F24 of ADR-0016.
 		if c == condNotSufficient {
 			continue
 		}

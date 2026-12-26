@@ -14,10 +14,10 @@ import (
 	"github.com/lucaf/depmag/internal/report"
 )
 
-// TestAnOriginThatIsNotLocalIsUnscored is ADR-0016's F15: as §14.6's
-// aggregate, a document that retains surface through no other root leaves the
-// comparison unscored whatever the origin is, and the checker reads the same in
-// it with the origins and without them.
+// TestAnOriginThatIsNotLocalIsUnscored is ADR-0016's F15: as §14.6's aggregate,
+// a document that retains surface through no other root leaves the comparison
+// unscored whatever the origin is, and the checker reads the same
+// in it with the origins and without them.
 func TestAnOriginThatIsNotLocalIsUnscored(t *testing.T) {
 	now, before := withAndWithoutOrigins(t, overlaidDocument(t))
 	var said []string
@@ -85,9 +85,9 @@ func overlaidDocument(t *testing.T) []byte {
 	return b.Bytes()
 }
 
-// withAndWithoutOrigins is a document encoded again, and the same without the
-// two lists ADR-0016 added, which it must hold. Both are encoded alike, so that
-// a reader that keeps a value's bytes sees no other difference.
+// withAndWithoutOrigins is a document encoded again, and the same without
+// the two lists ADR-0016 added, which it must hold. Both are encoded alike,
+// so that a reader that keeps a value's bytes sees no other difference.
 func withAndWithoutOrigins(t *testing.T, blob []byte) (with, without []byte) {
 	t.Helper()
 	var doc map[string]any

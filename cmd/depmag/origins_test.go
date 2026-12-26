@@ -16,15 +16,15 @@ import (
 	"github.com/lucaf/depmag/internal/gotool"
 )
 
-// ADR-0016's required fixtures on the built program: where a path that no
-// direct root controls comes from (§4.8), in the documents and on the screens.
-// F9's mutants are not committed; F15 is in the three readers' own tests, and
-// F17 in internal/report's. Four screens on three of F16's targets are compared
-// with the base's in TestScreensWithLocalOriginsAreTheBase.
+// ADR-0016's required fixtures, in the built program's documents and screens:
+// where a path that no direct root controls comes from (§4.8).
+// F9's mutants are not committed; F15 is in the three readers' own tests,
+// and F17 in internal/report's. Four screens on three of F16's targets
+// are compared with the base's in TestScreensWithLocalOriginsAreTheBase.
 //
-// Every expected set below is written from its target's graph: the one that
-// internal/collect/testdata/mixed/mixed/mixed.go draws, testmodes', those of
-// F16's controls, or that of variantOnlyFiles.
+// Every expected set below is written from its target's graph:
+// the one that internal/collect/testdata/mixed/mixed/mixed.go draws,
+// testmodes', those of F16's controls, or that of variantOnlyFiles.
 
 // originRun is one run of the program, as a screen and as a document.
 type originRun struct {
@@ -32,15 +32,15 @@ type originRun struct {
 	// adds is what the overlay makes the standard library's testing import,
 	// "" for no overlay.
 	adds string
-	// dir is a fixture, "mixed" when empty; "lone" is testmodes with the
-	// package lone.
+	// dir is a fixture, "mixed" when empty; "lone" is testmodes with the package
+	// lone.
 	dir  string
 	args string
-	// facts are the document's sets, as originFacts writes them. "" where the
-	// run is made for its screen alone.
+	// facts are the document's sets, as originFacts writes them.
+	// "" where the run is made for its screen alone.
 	facts string
-	// has are texts the screen holds, line breaks included, and hasNot texts it
-	// does not hold.
+	// has are texts the screen holds, line breaks included, and hasNot texts
+	// it does not hold.
 	has, hasNot []string
 	// refused is the diagnostic of a run that exits 2, "" where it exits 0.
 	refused string
@@ -62,8 +62,8 @@ const (
 	stdTesting    = "standard-library package testing\n"
 	matchTesting  = "matched package testing, which belongs to no module\n"
 
-	// The attribution block's count and the empty ranking in the words of a
-	// target with an origin that is not a `local` module.
+	// The attribution block's count and the empty ranking in the words of a target
+	// with an origin that is not a `local` module.
 	noRootCount   = "  (no direct root controls any path to them)\n"
 	noRootRanking = "any of it:\n  no direct root controls any path to it. The origins of those paths are\n  named above.\n"
 
@@ -418,8 +418,8 @@ var originRuns = []originRun{
 	{name: "F26 outer who", adds: "corp.example/g", args: "who --package ./outer corp.example/g",
 		facts: "g; owners m; rooted true; boundaries -; origins -"},
 
-	// F27: the same through a `local` module, whose words do not change but for
-	// "owns".
+	// F27: the same through a `local` module, whose words do not change
+	// but for "owns".
 	{name: "F27 surface", args: "surface ./reloc",
 		facts: "ownerless 1 e; boundaries tools; origins local:tools; complete false | n: R n; L n; root -; local -; origins -",
 		has:   []string{toolsBoundary, localWay}, hasNot: []string{otherHeading}},
@@ -488,8 +488,8 @@ var originRuns = []originRun{
 		facts: "ownerless 2 e,t; boundaries example.com/oo/tools,example.com/oo/tt; origins local:example.com/oo/tools,local:example.com/oo/tt; complete false" +
 			" | e: R e/et; L e/et; root -; local -; origins -"},
 
-	// §4.8: the origins reported for a package are those of the unowned paths to
-	// any of its variants. y is reached only as y [example.com/vo/app.test].
+	// §4.8: the origins reported for a package are those of the unowned paths
+	// to any of its variants. y is reached only as y [example.com/vo/app.test].
 	{name: "a package reached as a variant only", dir: "variantonly", args: "surface --tests=include ./app",
 		facts: "ownerless 1 y; boundaries example.com/vo/l; origins local:example.com/vo/l; complete false"},
 	{name: "a package reached as a variant only, who", dir: "variantonly", args: "who --tests=include --package ./app corp.example/y",
@@ -546,12 +546,12 @@ func (r originRun) argv(doc bool) []string {
 }
 
 // variantOnlyFiles are a module whose external test imports a `local` module l,
-// which imports corp.example/y, which imports the package under test. That
-// package has an in-package test file, so the go command recompiles l and y
-// for the test, and y is in the graph as that variant alone; with c, which
-// imports y through the `local` module l3, it is there as itself too. own and
-// l2 stand to corp.example/z as app and l do to y, but own's test imports z
-// too, and b imports z itself and through l1, so z is in the graph as itself
+// which imports corp.example/y, which imports the package under test.
+// That package has an in-package test file, so the go command recompiles l
+// and y for the test, and y is in the graph as that variant alone; with c,
+// which imports y through the `local` module l3, it is there as itself too. own
+// and l2 stand to corp.example/z as app and l do to y, but own's test imports
+// z too, and b imports z itself and through l1, so z is in the graph as itself
 // and as a variant, each with an owner and a `local` origin of its own.
 var variantOnlyFiles = map[string]string{
 	"go.mod": "module example.com/vo\n\ngo 1.24\n\nrequire (\n\tcorp.example/y v1.0.0\n\tcorp.example/z v1.0.0\n" +
@@ -670,12 +670,12 @@ func TestOriginsOfUnownedPaths(t *testing.T) {
 }
 
 // originFacts are the sets a document states, by package path: for `surface`,
-// the ownerless packages, the boundaries and origins of the paths to them, and
-// each root's row; for `impact`, the root's; for `who`, the subject's packages
-// and owners. "-" is the empty list. The names lose the prefixes they share.
-// projected marks a document of --tests=only, whose packages are the whole
-// graph's, so that the ownerless ones cannot be told from it and only their
-// count is written.
+// the ownerless packages, the boundaries and origins of the paths to them,
+// and each root's row; for `impact`, the root's; for `who`,
+// the subject's packages and owners. "-" is the empty list. The names lose
+// the prefixes they share. projected marks a document of --tests=only,
+// whose packages are the whole graph's, so that the ownerless ones cannot
+// be told from it and only their count is written.
 func originFacts(t *testing.T, blob string, projected bool) string {
 	t.Helper()
 	type origin struct{ Kind, Path string }
@@ -777,13 +777,13 @@ func originFacts(t *testing.T, blob string, projected bool) string {
 	return ""
 }
 
-// recordedOrigins are the origins of one recorded document that has any: each a
-// `local` module's path, "" for none. No recorded document has a row that
-// retains a package outside the direct roots.
+// recordedOrigins are the origins of one recorded document that has any:
+// each a `local` module's path, "" for none. No recorded document has a row
+// that retains a package outside the direct roots.
 type recordedOrigins struct{ ownerless, unownedPath string }
 
-// insertOrigins puts ADR-0016's lists into a capture that predates them, each
-// on its own lines after the member §8.4's order puts it after:
+// insertOrigins puts ADR-0016's lists into a capture that predates them,
+// each on its own lines after the member §8.4's order puts it after:
 // ownerless_origins once, retained_origins, empty, in every row or `impact`
 // payload, and unowned_path_origins in an `owners` answer. It refuses a capture
 // that already carries one, one without the member that ownerless_origins
@@ -876,13 +876,13 @@ func TestInsertOrigins(t *testing.T) {
 	}
 }
 
-// stdlibCount is the count of standard-library packages a screen states, which
-// follows the platform and the toolchain.
+// stdlibCount is the count of standard-library packages a screen states,
+// which follows the platform and the toolchain.
 var stdlibCount = regexp.MustCompile(`(?m)^(  stdlib packages loaded: )\d+ `)
 
 // TestScreensWithLocalOriginsAreTheBase is ADR-0016's second acceptance
-// criterion, kept: where every origin is a `local` module, these screens are
-// the ones a build of the commit before it printed. testdata/unownedpaths'
+// criterion, kept: where every origin is a `local` module, these screens
+// are the ones a build of the commit before it printed. testdata/unownedpaths'
 // README says how they were captured and what is substituted.
 func TestScreensWithLocalOriginsAreTheBase(t *testing.T) {
 	inheritNoGoflags(t)

@@ -99,15 +99,15 @@ func assertSet(t *testing.T, what string, got, want []string) {
 // That pair of facts is D8: the state in which §3.4's target-level identity
 // fails while §4.8's pre-ADR guard (ownership_complete alone) says to check
 // it. ADR-0004 rule 3 adds the second clause - every S_X^local empty - and
-// this is the graph that made it necessary. Step 8 gates the identity on
-// both; step 6's job is to produce the two facts, and this test pins that
-// they come out as D8 says.
+// this is the graph that made it necessary. Step 8 gates the identity on both;
+// step 6's job is to produce the two facts,
+// and this test pins that they come out as D8 says.
 //
 // The two conditions are also reported independently here, per §4.8's Rules:
 // UnresolvedLocalBoundaries is EMPTY on this graph, because §4.8 lists only
-// the `local` origins of paths to ownerless packages and nothing here is
-// ownerless. A non-empty S_X^local with no unresolved boundary listed is not
-// a contradiction; it is exactly what "related but distinct" means.
+// the `local` origins of paths to ownerless packages, and here there are none.
+// A non-empty S_X^local with no unresolved boundary listed is no contradiction;
+// it is exactly what "related but distinct" means.
 func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {
 	res := collectFixture(t, "localboundary/app", Options{Patterns: []string{"./cmd/app"}})
 	assertReachable(t, res, "./cmd/app",
@@ -399,11 +399,11 @@ func TestOwnerSetsWalkStopsAtAReEnteredF0Member(t *testing.T) {
 // so x's walk continues through it: R_x = {x, y, z}.
 //
 // Alternative C would give R_x = {x} and make y and z ownerless on a graph
-// containing no `local` module at all. §4.8's ownerless gloss ("every path to
-// them leaves first-party code your target reaches on its own, through a local
-// module") would be false of them: every path to them leaves F0
-// through an external root.
-// Both halves are asserted here: the owner set AND that nothing is ownerless.
+// containing no `local` module at all. §4.8's ownerless gloss ("every
+// path to them leaves first-party code your target reaches on its own,
+// through a local module") would be false of them: every path to them
+// leaves F0 through an external root. Both halves are asserted here:
+// the owner set AND that nothing is ownerless.
 func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 	res := collectFixture(t, "reentry", Options{Patterns: []string{"./cmd/reentry"}})
 	assertReachable(t, res, "./cmd/reentry",

@@ -409,12 +409,12 @@ func TestOwnerSetsOwnerlessThroughALocalBoundary(t *testing.T) {
 //	app -> l2   l2 -> q   (q external, ALSO reached from the root A)
 //	app -> a    a  -> q
 //
-// §4.8 lists as unresolved the `local` modules that are the origin of a path to
-// an ownerless package. l2's surface is entirely root-owned, so l2 is not
-// listed even though it is a `local` module sitting exactly on the frontier. An
-// implementation that listed every `local` head of an F0 edge - the condition
-// §4.8's "The condition is computed from owner sets" subsection rejects as
-// too broad - would name both.
+// §4.8 lists as unresolved the `local` modules that are the origin of a path
+// to an ownerless package. l2's surface is entirely root-owned, so l2
+// is not listed even though it is a `local` module exactly on the frontier.
+// An implementation that listed every `local` head of an F0 edge - which §4.8's
+// "The condition is computed from owner sets" subsection rejects
+// as too broad - would name both.
 func TestOwnerSetsOnlyBoundariesOnOwnerlessPathsAreListed(t *testing.T) {
 	const moduleLoc2 = model.ModuleID("example.com/local2")
 	in := OwnerSetsInput{
@@ -683,10 +683,10 @@ func TestOwnerSetsBoundaryOrderIsSorted(t *testing.T) {
 //
 // The `before` half of the same rule is pinned by
 // TestOwnerSetsSeedsAreTargetRootsNotF0Members; review measured that the
-// `after` half was not, so seeding it from F0 passed the whole suite. Both pin
-// the definition §3.2 states, and Collect reaches both where an overlay makes a
-// matched standard-library package import an external one (ADR-0016, case 3;
-// cmd/depmag's origins_test.go, F4 and F5).
+// `after` half was not, so seeding it from F0 passed the whole suite. Both
+// pin the definition §3.2 states, and Collect reaches both where an overlay
+// makes a matched standard-library package import an external one (ADR-0016,
+// case 3; cmd/depmag's origins_test.go, F4 and F5).
 func TestOwnerSetsAfterIsSeededFromTargetRoots(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
@@ -968,17 +968,17 @@ func TestOwnerSetsOutputIsSorted(t *testing.T) {
 }
 
 // TestOriginsNameTheRouteOutOfF0 is §4.8's three kinds of origin on one graph,
-// decided by the exit and by whether it belongs to a module, never by what the
-// path passes through afterwards:
+// decided by the exit and by whether it belongs to a module,
+// never by what the path passes through afterwards:
 //
 //	app -> t -> l -> e1      t is a standard-library package, l is `local`
 //	app -> l
 //	t is matched too, and so is m, which belongs to no module: m -> back -> e2
 //	app -> back              back is first-party and in F0
 //
-// e1 is reached from t both ways, as a start and from app, and through l. m's
-// one path re-enters F0 at back, and back imports e2 of a root, so m is no
-// origin of anything.
+// e1 is reached from t both ways, as a start and from app, and through l.
+// m's one path re-enters F0 at back, and back imports e2 of a root,
+// so m is no origin of anything.
 func TestOriginsNameTheRouteOutOfF0(t *testing.T) {
 	const root = model.ModuleID("corp.example/r")
 	in := OwnerSetsInput{

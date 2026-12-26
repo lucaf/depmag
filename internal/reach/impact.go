@@ -78,8 +78,8 @@ type ImpactInput struct {
 //     it: ownership_complete AND every S_X^local empty. When either clause
 //     fails the identity is not asserted and the refusing clause is reported
 //     (§4.8's Rules). That is a reportable state, not an error;
-//   - per target, last, Attribution.AssertOrigins: §4.8's origins agree with
-//     the sets they are about, and each is of a known kind.
+//   - per target, last, Attribution.AssertOrigins: §4.8's origins agree
+//     with the sets they are about, and each is of a known kind.
 //
 // This also computes step 9: §3.5's affected/fully-removed module accounting,
 // one model.ModuleImpact per external module with at least one package in
@@ -279,8 +279,8 @@ func Impact(in ImpactInput) ([]model.ImpactResult, model.TargetIdentity, error) 
 			identity.DistinctExternalPackages-identity.TotalLostPackages,
 			identity.CoOwnedPackages)
 	}
-	// §4.8's origins against the sets they are about. After the identity, whose
-	// own message says more about an attribution that breaks both.
+	// §4.8's origins against the sets they are about. After the identity,
+	// whose own message says more about an attribution that breaks both.
 	if err := in.Attribution.AssertOrigins(); err != nil {
 		return nil, model.TargetIdentity{}, err
 	}

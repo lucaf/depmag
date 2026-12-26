@@ -14,9 +14,9 @@ import (
 // variant nodes, and a shortest path names each node by its path.
 //
 // Its OwnershipResult is never projected. Under --tests=only the subject, its
-// owners, the paths, completeness with its boundaries and origins, and the
-// removal condition come from G_test: §10.2's `who` bullet computes ownership
-// and that condition there, "because a test-only route may pass through
+// owners, the paths, completeness with its boundaries and origins,
+// and the removal condition come from G_test: §10.2's `who` bullet
+// computes ownership there, "because a test-only route may pass through
 // runtime packages and truncating those paths would produce false owners".
 // That reason protects WHICH owners appear. It does not reach the counts, and
 // projecting a count cannot invent an owner, so the counts are projected: the

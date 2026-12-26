@@ -264,9 +264,9 @@ func TestWhoShortestPathStaysOnTheFrontierWalk(t *testing.T) {
 // TestWhoCompletenessFailsClosedOnAStartNoBoundaryNames: a seed outside F0
 // that reaches the subject is an unowned path with no `local` module on it to
 // name. Collect produces one where a matched standard-library package imports
-// external code, as an overlay can make it (§4.8, ADR-0016's F5): the origin is
-// then the matched package. `who` must report such a subject incomplete, and
-// name that origin, rather than read an empty boundary list as "complete".
+// external code, as an overlay can make it (§4.8, ADR-0016's F5): the origin
+// is then the matched package. `who` must report such a subject incomplete,
+// and name that origin, rather than read an empty boundary list as "complete".
 func TestWhoCompletenessFailsClosedOnAStartNoBoundaryNames(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},

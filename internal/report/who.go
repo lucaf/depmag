@@ -70,8 +70,8 @@ func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind strin
 
 	fmt.Fprintln(w, "\nDirect-root owners")
 	if len(o.Owners) == 0 {
-		// "owns", whatever the origins: a direct root can reach the subject by
-		// re-entering F0, and does not own it (§3.4, ADR-0016).
+		// "owns", whatever the origins: a direct root can reach the subject
+		// by re-entering F0, and does not own it (§3.4, ADR-0016).
 		if blameLocal(o.UnownedPathOrigins) {
 			fmt.Fprintln(w, "  none: no direct root owns this subject. Every path to it leaves")
 			fmt.Fprintln(w, "  first-party code your target reaches on its own through a local module.")
@@ -128,10 +128,10 @@ func whoScreen(out io.Writer, p Producer, r *collect.Result, subject, kind strin
 	return writeResult(out, w.Bytes())
 }
 
-// incompleteness states that some path to the subject is not root-owned, and
-// where such paths come from (§4.8): in one sentence where every origin is a
-// `local` module, and as a list of the origins otherwise. The origins, like
-// the removal condition, are not projected under --tests=only (§10.2).
+// incompleteness states that some path to the subject is not root-owned,
+// and where such paths come from (§4.8): in one sentence where every origin
+// is a `local` module, and as a list of the origins otherwise. The origins,
+// like the removal condition, are not projected under --tests=only (§10.2).
 func incompleteness(w *bytes.Buffer, o model.OwnershipResult) {
 	switch {
 	case o.Complete:
@@ -147,17 +147,17 @@ func incompleteness(w *bytes.Buffer, o model.OwnershipResult) {
 // removalCondition is §6.4's mandatory statement: what must stop happening for
 // the subject to become unreachable from the target.
 //
-// Five shapes, and the order of the cases is the rule. Whenever a path to the
-// subject is not root-owned the condition is qualified FIRST, whatever the
-// owner count: §4.8 - "Reporting a removal condition as complete when an
-// unowned path exists would be the same class of error as under-reporting
-// surface." Only a complete result gets §6.4's shared or sole-owned sentence.
+// Five shapes, six with --all-paths; their order is the rule. Whenever
+// a path to the subject is not root-owned the condition is qualified FIRST,
+// whatever the owner count: §4.8 - "Reporting a removal condition
+// as complete when an unowned path exists would be the same class of error
+// as under-reporting surface." Only a complete result gets §6.4's sentences.
 //
 // The qualified condition has two shapes. "May not be sufficient" is §4.8's
-// example's, where every origin is a `local` module. Where one is not, the
-// condition is "necessary but not sufficient", and the paths through the
-// origins `who` has just named must be eliminated too; a classification is then
-// advised only where a `local` module is among them.
+// example's, where every origin is a `local` module. Where one is not,
+// the condition is "necessary but not sufficient", and the paths
+// through the origins `who` has just named must be eliminated too;
+// a classification is then advised only where a `local` module is among them.
 //
 // The wording of the shared and sole-owned shapes is the specification's
 // (§6.4). The zero-owner shape is ADR-0016's, and says "owns": a direct root
@@ -300,9 +300,9 @@ func notThirdParty(w *bytes.Buffer, p Producer, r *collect.Result, e *reach.Subj
 	// A subject with a `local` reading is not called third-party code or not
 	// third-party code: its ownership is not established (§2.3, DEFECTS.md
 	// D19). It is named as not external, and the last sentence states where
-	// `who` reports owners. Every other subject's screen says that it has no
-	// owner set, which is not having an empty one: owner sets are defined for
-	// reachable external packages and for no others (§4.8).
+	// `who` reports owners. Every other subject's screen says that it has no owner
+	// set, which is not having an empty one: owner sets are defined for reachable
+	// external packages and for no others (§4.8).
 	local := hasLocalReading(e)
 	if local {
 		fmt.Fprintln(w, "\nReachable, and not external")

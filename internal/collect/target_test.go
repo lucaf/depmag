@@ -568,8 +568,8 @@ func TestTargetsWhoseMatchedPackagesOwnNoModuleAreRefusedOnThatAnchor(t *testing
 func TestANoModulePackageAmongValidOnesIsKeptNotFiltered(t *testing.T) {
 	// The mirror for 13. A no-module package among the matched packages of an
 	// otherwise valid target is neither an error nor filtered: it owns no
-	// module and is not itself third-party surface (§4.3.1), and that is the
-	// user's own naming, recorded as such.
+	// module and is not itself third-party surface (§4.3.1),
+	// and that is the user's own naming, recorded as such.
 	res := collectFixture(t, "versioned", Options{Patterns: []string{"fmt", "./cmd/v"}})
 	got := matchedSet(res)
 	for _, want := range []model.PackageID{"fmt", "example.com/vend/cmd/v"} {

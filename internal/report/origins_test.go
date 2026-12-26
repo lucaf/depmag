@@ -37,9 +37,9 @@ var (
 		"standard-library package fmt", "standard-library package net"}
 )
 
-// shuffled is origins in an order that is not theirs, in which the last given
-// of those that are not `local` is not the one the ten leave out, and in which
-// two `local` ones or more are out of order too.
+// shuffled is origins in an order that is not theirs, in which the last
+// given of those that are not `local` is not the one the ten leave out,
+// and in which two `local` ones or more are out of order too.
 func shuffled(o []model.Origin) []model.Origin {
 	out := slices.Clone(o)
 	r := rand.New(rand.NewSource(16))
@@ -88,8 +88,9 @@ func rowOf(root string, o []model.Origin) model.ImpactResult {
 }
 
 // originScreens prints o in each of the four lists a screen can hold, and gives
-// each list's lines with the words before a `local` module, a matched package
-// and a standard-library one taken from §4.8's screens.
+// each list's lines in one form, so that the four can be compared:
+// the attribution block's `local` modules gain the words "local module",
+// and `who`'s lines lose their "through" or "from".
 func originScreens(t *testing.T, o []model.Origin) (screens map[string]string, lists map[string][]string) {
 	t.Helper()
 	screens, lists = map[string]string{}, map[string][]string{}

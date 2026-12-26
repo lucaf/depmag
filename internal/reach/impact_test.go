@@ -442,8 +442,8 @@ func TestImpactIdentityGuardRefusesOnRetainedViaLocal(t *testing.T) {
 }
 
 // TestImpactRootOwnersAfterIsEmptyOverALocalBoundary is §4.8's rule that
-// what no other root owns is never labelled retained "through other
-// roots", read on §3.3's pair of fields: E survives its own removal, and there
+// what no other root owns is never labelled retained "through other roots",
+// read on §3.3's pair of fields: E survives its own removal, and there
 // is no other root to name. Reporting the survival without the empty list
 // would be correct; reporting a root there would be the false label §4.8
 // exists to prevent.

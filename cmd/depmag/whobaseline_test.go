@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// whoBaselineOrigins are the origins (§4.8) of the recorded documents that have
-// any, by case: ADR-0016's own list (*Protected outputs*), written here and not
-// computed from a document under test.
+// whoBaselineOrigins are the origins (§4.8) of the recorded documents
+// that have any, by case: ADR-0016's own list (*Protected outputs*),
+// written here and not computed from a document under test.
 var whoBaselineOrigins = map[string]recordedOrigins{
 	"02": {ownerless: "example.com/or/tools", unownedPath: "example.com/or/tools"},
 	"03": {ownerless: "example.com/or/tools", unownedPath: "example.com/or/tools"},
@@ -29,8 +29,8 @@ var whoBaselineOrigins = map[string]recordedOrigins{
 // testdata/whobaseline/cases.json was run by a binary built from 46452cc,
 // before --packages existed, and its exit status, stdout and stderr are
 // compared here byte for byte, but for the lines of cases 10, 11 and 14 edited
-// on D71 and D19, and of cases 09 and 15 edited on ADR-0016, which
-// testdata/whobaseline's README records, line by line.
+// on D71 and D19, and of cases 09 and 15 edited on ADR-0016,
+// which testdata/whobaseline's README records, line by line.
 //
 // The context is held by flags (--goos=linux --goarch=amd64 --cgo=0), so the
 // bytes do not follow the host. The invoked toolchain's version, which no
@@ -40,8 +40,8 @@ var whoBaselineOrigins = map[string]recordedOrigins{
 // stdout, read from this binary's build information, and ADR-0011's
 // `target_locations`, which they predate too, is inserted after each
 // document's `target` as the empty list its inside targets give
-// (insertTargetLocations), and ADR-0016's `ownerless_origins` and
-// `unowned_path_origins` after the members they follow, with the values
+// (insertTargetLocations), and ADR-0016's `ownerless_origins`
+// and `unowned_path_origins` after the members they follow, with the values
 // whoBaselineOrigins states (insertOrigins); no output is rewritten.
 //
 // The expectations protect default-output compatibility only. Memberships,

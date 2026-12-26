@@ -99,10 +99,10 @@ const versionPlaceholder = "{{GOVERSION}}"
 // expectation, below the title or after `"schema_version": 1,`, as the test
 // reads it from the built program's build information. They predate ADR-0011's
 // target_locations too, which is inserted into each expected document after
-// its target (insertTargetLocations), and ADR-0016's ownerless_origins and
-// retained_origins, inserted as the empty lists this fixture gives
-// (insertOrigins). Nothing the program prints is rewritten, and stdout is
-// compared as bytes, not decoded.
+// its target (insertTargetLocations), and ADR-0016's ownerless_origins
+// and retained_origins, inserted as the empty lists this fixture
+// gives (insertOrigins). Nothing the program prints is rewritten,
+// and stdout is compared as bytes, not decoded.
 //
 // For each invocation: the exit status is 0, stderr is empty, stdout is the
 // recorded file, and the fixture's tree, every directory and every file's
@@ -305,8 +305,8 @@ func buildDepmag(t *testing.T, env []string) string {
 // `"schema_version": 1,` of a document, and in a document ADR-0011's empty
 // target_locations after its target (insertTargetLocations) and ADR-0016's
 // empty ownerless_origins and retained_origins (insertOrigins).
-// A file that does not hold the placeholder exactly once, or that an
-// insertion refuses, is itself a failure. Nothing else is changed.
+// A file that does not hold the placeholder exactly once, or that an insertion
+// refuses, is itself a failure. Nothing else is changed.
 func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues) []byte {
 	t.Helper()
 	file := filepath.Join("testdata", "heuristiccues", inv.name+".stdout")

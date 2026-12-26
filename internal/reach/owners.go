@@ -84,8 +84,8 @@ type OwnerSetsInput struct {
 //	S_X^root  = S_X ∩ ( ⋃_{Y ≠ X} R_Y )                               (§4.8)
 //	S_X^local = S_X \ S_X^root                                        (§4.8)
 //
-// and, for the ownerless packages and for each S_X^local, the origins of the
-// unowned paths to them (§4.8).
+// and, for the ownerless packages and for each S_X^local,
+// the origins of the unowned paths to them (§4.8).
 //
 // Two rules of ADR-0004 (Accepted) decide the two ways this is easy to write
 // wrongly, and they are separate rules because each fails on its own graph:
@@ -183,9 +183,9 @@ func OwnerSets(in OwnerSetsInput) model.Attribution {
 	//
 	// Only "not external" is needed of v, which the definition of an entry
 	// edge gives outright. v need not be `local`: it can be a standard-library
-	// package (§4.8, ADR-0016). Conversely a package that DOES need an
-	// entry edge is owned by the module at its last crossing,
-	// so it is not ownerless either way.
+	// package (§4.8, ADR-0016). Conversely a package that DOES need an entry
+	// edge is owned by the module at its last crossing, so it is not ownerless
+	// either way.
 	//
 	// Measured as well as argued: zero differences over 40,000 random graphs
 	// whose F0 and roots were derived by FirstPartyClosure and DirectRoots,
@@ -400,30 +400,30 @@ func reachableFrom(
 // a frontier-stopping walk from v reaches an ownerless external package.
 // Both halves are §4.8's:
 //
-//   - the F0 tail is what makes it an ORIGIN rather than an ordinary `local`
-//     module. An L that is reached from an external package or from a
-//     standard-library one, and from no F0 member, never becomes a candidate
-//     here.
-//   - the ownerless requirement is what makes it UNRESOLVED. A boundary all of
-//     whose surface is also root-owned is not listed - which is why this list
-//     can be empty while a RetainedViaLocal set is not (testdata/localboundary
-//     is exactly that graph, and §4.8's Rules state the two conditions are
-//     related but distinct).
+//   - the F0 tail is what makes it an ORIGIN rather than an ordinary
+//     `local` module. An L that is reached from an external package
+//     or from a standard-library one, and from no F0 member,
+//     never becomes a candidate here.
+//   - the ownerless requirement is what makes it UNRESOLVED.
+//     A boundary all of whose surface is also root-owned is not listed -
+//     which is why this list can be empty while a RetainedViaLocal
+//     set is not (testdata/localboundary is exactly that graph,
+//     and §4.8's Rules state the two conditions are related but distinct).
 //
 // The walk is frontier-stopping for the same reason R_X's is, and it is
-// exactly the right one: after the last crossing out of F0 a path never
-// returns to F0, so the suffix from the crossing's head to p is precisely a
-// walk of this shape, and conversely any such walk splices onto a
-// first-party-only prefix to F0's tail (ADR-0004 Lemma 2) to give a real path.
+// exactly the right one: after the last crossing out of F0 a path never returns
+// to F0, so the suffix from the crossing's head to p is precisely a walk
+// of this shape, and conversely any such walk splices onto a first-party-only
+// prefix to F0's tail (ADR-0004 Lemma 2) to give a real path.
 // So the list is sound and complete OF `local` ORIGINS, and only of them.
 //
 // One direction relates this list to Complete, and only one: when attribution
 // is complete the list is empty. The CONVERSE IS FALSE, and no caller may read
 // an empty list as "attribution is complete". An ownerless package's origins
 // can all be of another kind (ADR-0016): a standard-library package that F0
-// imports, or a matched package that owns no module. Collect reaches both, on
-// a target whose standard library imports external code, as an -overlay in
-// GOFLAGS can make it. Origins.Reaching below names every kind.
+// imports, or a matched package that owns no module. Collect reaches both,
+// on a target whose standard library imports external code, as an -overlay
+// in GOFLAGS can make it. Origins.Reaching below names every kind.
 func unresolvedBoundaries(
 	in OwnerSetsInput,
 	exits frontierExit,
@@ -451,8 +451,8 @@ func LocalBoundariesReaching(in OwnerSetsInput, targets []model.PackageID) []mod
 	return boundariesReaching(in, isExternal, frontierExits(in, isLocal, isExternal).local, targets)
 }
 
-// classTests are the two class tests this file's walks use, fail-closed: a
-// package has a class only when its module's class is exactly that one.
+// classTests are the two class tests this file's walks use, fail-closed:
+// a package has a class only when its module's class is exactly that one.
 func classTests(in OwnerSetsInput) (isLocal, isExternal func(model.PackageID) bool) {
 	has := func(want model.OwnershipClass) func(model.PackageID) bool {
 		return func(id model.PackageID) bool {
@@ -463,32 +463,32 @@ func classTests(in OwnerSetsInput) (isLocal, isExternal func(model.PackageID) bo
 	return has(model.Local), has(model.External)
 }
 
-// frontierExit is where a walk can leave F0 WITHOUT crossing an entry edge, or
-// begin outside it: exactly where a path no direct root controls has its
-// origin (§4.8).
+// frontierExit is where a walk can leave F0 WITHOUT crossing an entry edge,
+// or begin outside it: exactly where a path no direct root controls
+// has its origin (§4.8).
 type frontierExit struct {
 	// local groups by module the `local` heads of edges (u -> v) with u ∈ F0.
 	local map[model.ModuleID][]model.PackageID
-	// imported are the other heads of such edges that are neither in F0 nor
-	// external. Each owns no module; one that reaches an external package is a
-	// standard-library package.
+	// imported are the other heads of such edges that are neither in F0
+	// nor external. Each owns no module; one that reaches an external package
+	// is a standard-library package.
 	imported []model.PackageID
 	// matched are the seeds outside F0. Each owns no module, since a matched
 	// package that owns one is first-party (§4.3.1) and so in F0.
 	matched []model.PackageID
 }
 
-// frontierExits finds them. A package can be both imported and matched, and
-// the two are kept apart because the user ends them differently.
+// frontierExits finds them. A package can be both imported and matched,
+// and the two are kept apart because the user ends them differently.
 //
-// "Each owns no module" is true of what Collect produces and is not assumed: a
-// module in ModuleOf with no class puts its package in imported, and
-// Origins.Reaching gives it no kind.
+// "Each owns no module" is true of what Collect produces and is not assumed:
+// a module in ModuleOf with no class puts its package in imported,
+// and Origins.Reaching gives it no kind.
 //
-// Shared by step 6 and `who` so the two cannot disagree about what an origin
-// IS. What they quantify over differs, and deliberately: step 6 asks which
-// exits reach an OWNERLESS package, or one a root retains, `who` which reach
-// the SUBJECT.
+// Shared by step 6 and `who` so the two cannot disagree about what
+// an origin IS. What they quantify over differs, and deliberately:
+// step 6 asks which exits reach an OWNERLESS package, or one a root retains,
+// `who` which reach the SUBJECT.
 func frontierExits(
 	in OwnerSetsInput,
 	isLocal func(model.PackageID) bool,
@@ -522,9 +522,9 @@ func frontierExits(
 	return out
 }
 
-// Origins finds the origins (§4.8) of the unowned paths to packages of one
-// target. NewOrigins builds what every query shares, on the first that has a
-// package to ask about.
+// Origins finds the origins (§4.8) of the unowned paths to packages
+// of one target. Reaching builds what every query shares, on the first
+// that has a package to ask about.
 type Origins struct {
 	in    OwnerSetsInput
 	exits *frontierExit
@@ -534,15 +534,15 @@ type Origins struct {
 // NewOrigins returns the finder for in's target.
 func NewOrigins(in OwnerSetsInput) *Origins { return &Origins{in: in} }
 
-// Reaching is every origin of an unowned path to a package of targets, in
-// §8.4's order and each once, at NODE identity: Path of an OriginMatched or
-// OriginStandard entry is a package ID, which the reporting boundary turns
-// into a package path (§10.3). An exit of neither a `local` module nor no
-// module has an empty Kind (model.Origin).
+// Reaching is every origin of an unowned path to a package of targets,
+// in §8.4's order and each once, at NODE identity: Path of an OriginMatched
+// or OriginStandard entry is a package ID, which the reporting boundary
+// turns into a package path (§10.3). An exit of neither a `local` module
+// nor no module has an empty Kind (model.Origin).
 //
-// One backward walk from targets, never entering F0, meets every exit from
-// which a path reaches them without returning to F0, which is what makes the
-// exit the path's origin. A package that has an owner can have origins too.
+// One backward walk from targets, never entering F0, meets every exit
+// from which a path reaches them without returning to F0, which is what makes
+// the exit the path's origin. A package that has an owner can have origins too.
 func (o *Origins) Reaching(targets []model.PackageID) []model.Origin {
 	if len(targets) == 0 {
 		return nil
@@ -620,8 +620,8 @@ func importersOutside(edges map[model.PackageID][]model.PackageID,
 // of F0 a path never returns to it, so the suffix from the boundary head is
 // exactly a walk of this shape.
 //
-// Kept beside Origins.Reaching, which finds the same modules by a walk the
-// other way: the run asserts that the two agree (§4.8).
+// Kept beside Origins.Reaching, which finds the same modules by a walk
+// the other way: the run asserts that the two agree (§4.8).
 func boundariesReaching(
 	in OwnerSetsInput,
 	isExternal func(model.PackageID) bool,

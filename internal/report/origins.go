@@ -12,19 +12,20 @@ import (
 // §4.8's display rules for a path that no direct root controls. Two questions,
 // kept apart:
 //
-//   - which WORDS a block uses. blameLocal decides, on the origins of every
-//     path the block concerns: the words that blame a `local` module alone are
-//     used only where every one is in such a module, and advice to classify
-//     only where at least one is (hasLocalOrigin).
+//   - which WORDS a block uses. blameLocal decides, on the origins
+//     of every path the block concerns: the words that blame a `local`
+//     module alone are used only where every one is in such a module,
+//     and advice to classify only where at least one is (hasLocalOrigin).
 //   - which origins a block NAMES: its own field's, which under --tests=only,
 //     or on `impact` for one root of several, can be fewer.
 //
-// The one exception is what `who` says of a subject that no direct root owns:
-// that it "owns" none is said whatever the origins are (ADR-0016).
+// The one exception is what `who` says of a subject that no direct root owns,
+// and `who --packages` of such a package: the word is "owns",
+// whatever the origins are (ADR-0016).
 
-// blameLocal reports whether a block that concerns origins keeps the words
-// that name an unresolved local boundary as the cause. With no origin the
-// block concerns no such path, and keeps them too.
+// blameLocal reports whether a block that concerns origins keeps
+// the words that name an unresolved local boundary as the cause.
+// With no origin the block concerns no such path, and keeps them too.
 func blameLocal(origins []model.Origin) bool {
 	for _, o := range origins {
 		if o.Kind != model.OriginLocal {
@@ -39,9 +40,9 @@ func hasLocalOrigin(origins []model.Origin) bool {
 	return len(model.LocalOrigins(origins)) > 0
 }
 
-// retentionOrigins are the origins that the table, its cross-check and
-// `impact`'s split concern: every root's reported retained_origins, for the
-// whole target.
+// retentionOrigins are the origins that the table, its cross-check
+// and `impact`'s split concern: every root's reported retained_origins,
+// for the whole target.
 func retentionOrigins(rep collect.Reported) []model.Origin {
 	var out []model.Origin
 	for _, im := range rep.Impact {
@@ -50,8 +51,8 @@ func retentionOrigins(rep collect.Reported) []model.Origin {
 	return out
 }
 
-// maxOtherOrigins is how many origins that are not `local` modules one list on
-// a screen shows (§4.8). The document lists every one.
+// maxOtherOrigins is how many origins that are not `local` modules one list
+// on a screen shows (§4.8). The document lists every one.
 const maxOtherOrigins = 10
 
 // shownOrigins is one screen list of origins in §8.4's order: every `local`
@@ -94,8 +95,8 @@ func originName(o model.Origin) string {
 	}
 }
 
-// originRoute is an origin as `who` says a path takes it: a path begins at a
-// matched package, and passes through the others.
+// originRoute is an origin as `who` says a path takes it: a path begins
+// at a matched package, and passes through the others.
 func originRoute(o model.Origin) string {
 	if o.Kind == model.OriginMatched {
 		return "from " + originName(o)
@@ -104,8 +105,8 @@ func originRoute(o model.Origin) string {
 }
 
 // resolveFirst is `who`'s advice where a `local` module is one of several
-// origins. It says "may": a classification can settle paths from the other
-// origins too, or leave them (ADR-0016, *What classification can settle*).
+// origins. It says "may": a classification can settle the other origins' paths
+// too, or leave them (ADR-0016, *What classification can settle*).
 func resolveFirst(w *bytes.Buffer, origins []model.Origin) {
 	locals := model.LocalOrigins(model.SortedOrigins(origins))
 	if len(locals) == 0 {

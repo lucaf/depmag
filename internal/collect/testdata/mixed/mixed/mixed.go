@@ -30,15 +30,15 @@
 //	projrev   -> testing                 its test -> testing, tools
 //	noext     imports nothing
 //
-// e, e/sub, g, h, k, m and n are corp.example packages: e and e/sub are one
-// module and import nothing, and the other modules hold one package each. All
-// are vendored and required at a version, since a directory replacement would
-// make them `local` and leave nothing external.
+// e, e/sub, g, h, k, m and n are corp.example packages: e and e/sub
+// are one module and import nothing, and the other modules hold one package
+// each. All are vendored and required at a version, since a directory
+// replacement would make them `local` and leave nothing external.
 //
-// Without an overlay testing reaches no external package. The module is not a
-// workspace, because an overlay cannot be combined with one. assert-tools.json,
-// which no invocation selects unless it passes --config, classifies tools
-// first-party.
+// Without an overlay testing reaches no external package. The module
+// is not a workspace, because an overlay cannot be combined with one.
+// assert-tools.json, which no invocation selects unless it passes --config,
+// classifies tools first-party.
 package mixed
 
 import (

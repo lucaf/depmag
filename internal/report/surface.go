@@ -26,9 +26,9 @@ import (
 //   - §6.2 - header counts, attribution state, table, legend, ordering;
 //   - §4.4 - the unclassified `local` bucket on the same screen as the counts
 //     it is excluded from, saying so;
-//   - §4.8 - the SHARED/RETAINED relabelling when any reported S_X^local is
-//     non-empty, the incomplete-attribution block, the origins of the paths no
-//     direct root controls (origins.go), and the §3.4 identity guard;
+//   - §4.8 - the SHARED/RETAINED relabelling when any reported S_X^local
+//     is non-empty, the incomplete-attribution block, the origins of the paths
+//     no direct root controls (origins.go), and the §3.4 identity guard;
 //   - §7.1 - LOST never without REACH and the retained side on the same row;
 //   - §7.2 - the overlap statement, UNCONDITIONALLY (see table below);
 //   - §7.3 - no score, grade, risk rating or efficiency percentage;
@@ -155,11 +155,11 @@ func Surface(out io.Writer, p Producer, r *collect.Result) error {
 // and states on the same screen how much surface it could not".
 // Incomplete attribution is a reportable state, not an error.
 //
-// Its words are chosen by the origins of the paths to EVERY ownerless package
-// of the target, before the projection of --tests=only, and it names those of
-// the reported ones (§4.8). So under --tests=only a heading can stand over
-// "none on the test-only surface". `impact` prints the same block, by the same
-// rule, and not by what the root it is asked about retains.
+// Its words are chosen by the origins of the paths to EVERY ownerless
+// package of the target, before the projection of --tests=only, and it names
+// those of the reported ones (§4.8). So under --tests=only a heading can
+// stand over "none on the test-only surface". `impact` prints the same block,
+// by the same rule, and not by what the root it is asked about retains.
 func attribution(w *bytes.Buffer, rep collect.Reported, basis func(model.ModuleID) string) {
 	// Completeness is the reporting view's: ownership_complete evaluated per
 	// package path (§4.8 on owners(p), with owners by path, R1), which is the
@@ -174,8 +174,8 @@ func attribution(w *bytes.Buffer, rep collect.Reported, basis func(model.ModuleI
 	onlyLocal := blameLocal(concerned)
 	// Under --tests=only the ownerless packages and the origins of the paths
 	// to them are a reported set and are projected (§10.2), while completeness
-	// is §4.8's yes/no over reachable external packages and is not, so the
-	// block names the two bases.
+	// is §4.8's yes/no over reachable external packages and is not,
+	// so the block names the two bases.
 	if rep.Projected {
 		what := "origins"
 		if onlyLocal {
@@ -245,10 +245,10 @@ func attribution(w *bytes.Buffer, rep collect.Reported, basis func(model.ModuleI
 // names a module too, in its attribution block and for the ownerless packages,
 // which are not the ones a root retains.
 //
-// This is NOT a claim about WHICH boundary retains a given package. Where every
-// origin is a `local` module the summaries do not say it (§4.8): the document's
-// retained_origins and `who` do. The bucket is the unclassified-local list,
-// which is read straight off r.Modules.
+// This is NOT a claim about WHICH boundary retains a given package.
+// Where every origin is a `local` module the summaries do not say it (§4.8):
+// the document's retained_origins and `who` do. The bucket
+// is the unclassified-local list, which is read straight off r.Modules.
 //
 // Nothing is printed when the bucket is empty. §8's "empty is stated, not
 // implied" governs six named JSON lists and no others, and §4.4's own
@@ -329,8 +329,8 @@ func basisOf(m *model.Module) string {
 // This is an identity, not a score (§7.3): it is not ranked on, no root is
 // ordered by it, and it carries no judgement about whether any number is good.
 //
-// The second clause blames a local boundary only where every origin of every
-// root's reported S_X^local is one (§4.8), as the table below it does.
+// The second clause blames a local boundary only where every origin
+// of every root's reported S_X^local is one (§4.8), as the table below it does.
 func identityStatement(w *bytes.Buffer, rep collect.Reported) {
 	id := rep.Identity
 	if id.Checked {
@@ -442,16 +442,16 @@ type row struct {
 // sets:
 //
 //   - every S_X^local empty - the common case, and possible while attribution
-//     is incomplete - one SHARED column, and the "through other roots" label is
-//     accurate;
-//   - any S_X^local non-empty - SHARED is relabelled and the packages of
-//     S_X^local are reported separately, in their own column. The "through
-//     other roots" wording is then never used anywhere on the screen, because
-//     over them it would be false.
+//     is incomplete - one SHARED column, and the "through other roots" label
+//     is accurate;
+//   - any S_X^local non-empty - SHARED is relabelled and the packages
+//     of S_X^local are reported separately, in their own column. The "through
+//     other roots" wording is then never used anywhere on the screen,
+//     because over them it would be false.
 //
-// That column is VIA-LOCAL where every origin of the paths to those packages is
-// a `local` module, for every root, and otherwise NO-ROOT. With NO-ROOT, each
-// root that has such packages is listed after the table with its own origins.
+// That column is VIA-LOCAL where, for every root, every origin of the paths
+// to those packages is a `local` module, and otherwise NO-ROOT. With NO-ROOT,
+// each root with such packages is listed after the table with its own origins.
 //
 // §7.1 is satisfied in both shapes: LOST never appears without REACH and
 // without the whole retained side of the partition on the same row. In the
@@ -641,10 +641,10 @@ func table(w *bytes.Buffer, rep collect.Reported) {
 //
 // Two different situations produce no rows, and they are not the same finding:
 // a target with no external surface at all has nothing to rank, while a target
-// none of whose paths to external code a direct root controls has surface that
-// no root owns (§4.8). Printing one message for both would report the second as
-// the first. The second's words follow the attribution block's, which stands
-// above it on the same screen.
+// none of whose paths to external code a direct root controls has surface
+// that no root owns (§4.8). Printing one message for both would report
+// the second as the first. The second's words follow the attribution block's,
+// which stands above it on the same screen.
 func emptyTable(w *bytes.Buffer, rep collect.Reported) {
 	// The reported figures (§10.2), as on the rest of the screen: under
 	// --tests=only a target with external surface can have no test-only

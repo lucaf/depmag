@@ -41,13 +41,13 @@ import (
 //     are recomputed from the projected package sets: they are views of them
 //     (§8.1: "Views are derived, never stored in parallel"; §3.1). So is the
 //     totals cross-check's list of roots retaining through no other direct
-//     root, read off the reported S_X^local. So are RootStillReachable and
-//     RootOwnersAfter (§3.3), computed over the projected `after` with owners
-//     by path: RootOwnersAfter is a module set the impact bullet projects, and
-//     §3.3 requires the fact to be reported without fixing its basis. That is
-//     the owner's choice, reversing an earlier decision whose grounds - that
-//     `after` is not projected - were false, since the module rows already
-//     read the projected `after` (DEFECTS.md D6).
+//     root, read off the reported S_X^local. So are RootStillReachable
+//     and RootOwnersAfter (§3.3), computed over the projected `after`
+//     with owners by path: RootOwnersAfter is a module set the impact bullet
+//     projects, and §3.3 requires the fact to be reported without fixing
+//     its basis. That is the owner's choice, reversing an earlier decision
+//     whose grounds - that `after` is not projected - were false, since
+//     the module rows already read the projected `after` (DEFECTS.md D6).
 //
 // OWNERSHIP BY PATH (§4.8 read with R1). owners(p) of a path is the union over
 // its variants, so a path is ownerless iff NO variant of it has an owner, and
@@ -102,16 +102,16 @@ type Reported struct {
 
 	// OwnerlessPackages are the reachable external paths with no owner, none
 	// of whose variants has one, projected; UnresolvedLocalBoundaries are the
-	// `local` modules that are origins of paths to those packages (§4.8), the
-	// same list as Attribution's on a load with no test variant.
+	// `local` modules that are origins of paths to those packages (§4.8),
+	// the same list as Attribution's on a load with no test variant.
 	OwnerlessPackages         []model.PackageID
 	UnresolvedLocalBoundaries []model.ModuleID
 
-	// OwnerlessOrigins are the origins of the paths to OwnerlessPackages
-	// (§4.8), a package named by its path. AnalysedOwnerlessOrigins are those
-	// of the paths to every ownerless package of the target, before the
-	// projection: what §4.8's display rules choose a screen's words by, and
-	// never what it names. The two are equal outside --tests=only.
+	// OwnerlessOrigins are the origins of the paths to OwnerlessPackages (§4.8),
+	// a package named by its path. AnalysedOwnerlessOrigins are those of the paths
+	// to every ownerless package of the target, before the projection: what
+	// §4.8's display rules choose a screen's words by, and never what it names.
+	// The two are equal outside --tests=only.
 	OwnerlessOrigins         []model.Origin
 	AnalysedOwnerlessOrigins []model.Origin
 
@@ -346,9 +346,9 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 		Seeds:     res.MatchedPackages,
 	}
 	out.UnresolvedLocalBoundaries = reach.LocalBoundariesReaching(in, reported)
-	// §4.8: the origins reported for a package path are those of the unowned
-	// paths to any of its variants, so each query is over nodes and only its
-	// answer is by path.
+	// §4.8: the origins reported for a package path are those of the unowned paths
+	// to any of its variants, so each query is over nodes and only its answer
+	// is by path.
 	finder := reach.NewOrigins(in)
 	origins := func(ids []model.PackageID) []model.Origin {
 		return originsByPath(finder.Reaching(ids), func(id model.PackageID) model.PackageID {
@@ -490,8 +490,8 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 			id.TotalLostPackages, id.CoOwnedPackages)
 	}
 
-	// §4.8's origins against the reported sets, after the identity as in
-	// reach.Impact, whose check is on the analysis' own.
+	// §4.8's origins against the reported sets, after the identity
+	// as in reach.Impact, whose check is on the analysis' own.
 	reportedAttribution := model.Attribution{
 		OwnerlessPackages:         out.OwnerlessPackages,
 		UnresolvedLocalBoundaries: out.UnresolvedLocalBoundaries,
@@ -513,8 +513,8 @@ func reportingView(res *Result, runtime map[string]bool) (Reported, error) {
 	return out, nil
 }
 
-// originsByPath names each origin that is a package by its path (§10.3), in
-// §8.4's order and each once.
+// originsByPath names each origin that is a package by its path (§10.3),
+// in §8.4's order and each once.
 func originsByPath(origins []model.Origin, path func(model.PackageID) model.PackageID) []model.Origin {
 	out := make([]model.Origin, 0, len(origins))
 	for _, o := range origins {

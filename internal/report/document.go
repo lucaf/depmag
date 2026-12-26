@@ -59,23 +59,23 @@ type envelope struct {
 	UnresolvedLocalBoundaries []model.ModuleID `json:"unresolved_local_boundaries"`
 	OwnerlessExternalPackages int              `json:"ownerless_external_packages"`
 	// OwnerlessOrigins are the origins of the paths to the packages the count
-	// above counts. Its local_module entries repeat
-	// UnresolvedLocalBoundaries, which stays for the readers of version 1, a
-	// stated exception to §8.4's rule on views (§4.8).
+	// above counts. Its local_module entries repeat UnresolvedLocalBoundaries,
+	// which stays for the readers of version 1, a stated exception to §8.4's
+	// rule on views (§4.8).
 	OwnerlessOrigins []originDoc `json:"ownerless_origins"`
 }
 
-// originDoc is one origin (§4.8, §8.4): where a path that no direct root
-// controls comes from. Kind is local_module, matched_package or
-// standard_package, and Path a module path for the first and a package path
-// for the others.
+// originDoc is one origin (§4.8, §8.4): where a path that no direct
+// root controls comes from. Kind is local_module, matched_package
+// or standard_package, and Path a module path for the first and a package
+// path for the others.
 type originDoc struct {
 	Kind model.OriginKind `json:"kind"`
 	Path string           `json:"path"`
 }
 
-// originDocs is a list of origins in §8.4's order, each once, every one of
-// them: a screen's limit of ten is the screen's alone.
+// originDocs is a list of origins in §8.4's order, each once,
+// every one of them: a screen's limit of ten is the screen's alone.
 func originDocs(origins []model.Origin) []originDoc {
 	out := make([]originDoc, 0, len(origins))
 	for _, o := range model.SortedOrigins(origins) {
@@ -220,9 +220,9 @@ type packageDoc struct {
 // predicates over the module accounting, emitted so a consumer does not
 // restate them.
 //
-// RetainedOrigins are the origins (§4.8) of the unowned paths to
-// RetainedViaLocal: per row, and not per package. RetainedViaLocal is what the
-// root retains through no other direct root, whatever retains it.
+// RetainedOrigins are the origins (§4.8) of the unowned paths
+// to RetainedViaLocal: per row, and not per package. RetainedViaLocal is what
+// the root retains through no other direct root, whatever retains it.
 type rootRow struct {
 	Root                model.ModuleID    `json:"root"`
 	ReachablePackages   []model.PackageID `json:"reachable_packages"`

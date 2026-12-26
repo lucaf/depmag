@@ -773,18 +773,18 @@ var (
 // wording its subject's class allows. A subject with a `local` reading has
 // ownership that is not established (§2.3), so its screen does not call it
 // third-party code or not third-party code: it is not external, and `who`
-// reports owners only for the external surface (DEFECTS.md D19). Every other
-// non-external subject keeps the third-party wording, word for word.
+// reports owners only for the external surface (DEFECTS.md D19). Every
+// other non-external subject keeps the third-party wording, word for word.
 func checkWhoNonExternalWording(t *testing.T, out string, local bool) {
 	t.Helper()
 	flat := strings.Join(strings.Fields(out), " ")
 	//
 	// The rider on a screen without a `local` reading, "Direct-root
-	// ownership is defined only for third-party code, ...", is §4.8's rule
-	// that owner sets are defined for reachable external packages and for no
-	// others. It is not pinned here; two recorded outputs hold it,
-	// whobaseline/16.text.stdout and heuristiccues/B4.stdout. On a `local`
-	// screen it must be gone.
+	// ownership is defined only for third-party code, ...",
+	// is §4.8's rule that owner sets are defined for reachable external packages
+	// and for no others. It is not pinned here; two recorded outputs hold it,
+	// whobaseline/16.text.stdout and heuristiccues/B4.stdout.
+	// On a `local` screen it must be gone.
 	thirdParty := []string{"\nReachable, and not third-party code\n",
 		"This subject is not third-party code, so that question is not about it."}
 	external := []string{"\nReachable, and not external\n",

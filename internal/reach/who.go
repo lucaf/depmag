@@ -103,9 +103,9 @@ const maxNear = 5
 //	owners              { X : R_X ∩ subject ≠ ∅ }, read off step 6's owners(p)
 //	complete            every path to a subject package has a last crossing out
 //	                    of F0, and it is an entry edge
-//	boundaries          the `local` modules such a path leaves F0 through
-//	origins             where every such path comes from, of all three kinds
-//	                    (§4.8)
+//	boundaries          the `local` modules an unowned path leaves F0 through
+//	origins             where every unowned path to a subject package comes
+//	                    from, of all three kinds (§4.8)
 //
 // Completeness is quantified over PATHS TO THE SUBJECT, and that is the whole
 // difference from step 6's Attribution.Complete, which is quantified over
@@ -121,11 +121,11 @@ const maxNear = 5
 // argument unresolvedBoundaries gives: for any path to a subject package, the
 // last edge with its tail in F0 either enters an external package, in which
 // case the path is that module's to control, or it does not, in which case the
-// suffix is precisely such a walk; and a path with no such edge starts at a
-// matched package outside F0, which is walked from too. Equivalently - and
-// internal/report's matrix test checks this independently - the subject is
-// complete iff no subject package is reachable once EVERY direct root's entry
-// edges are cut.
+// suffix is precisely such a walk; and a path with no such edge
+// starts at a matched package outside F0, which is walked from too.
+// Equivalently - and internal/report's matrix test checks this independently -
+// the subject is complete iff no subject package is reachable once EVERY
+// direct root's entry edges are cut.
 //
 // Assert runs on every result before it is returned, as ImpactResult's does.
 func Who(in WhoInput) (model.OwnershipResult, error) {
@@ -228,8 +228,8 @@ func Who(in WhoInput) (model.OwnershipResult, error) {
 	out.RequiresAllOwnershipPaths = len(out.Owners) >= 2
 
 	// Unowned paths to THIS subject, and their origins. Completeness is decided
-	// by walking forward from every exit, and the origins by walking back from
-	// the subject; Assert holds the two to each other.
+	// by walking forward from every exit, and the origins by walking back
+	// from the subject; Assert holds the two to each other.
 	exits := frontierExits(in.OwnerSetsInput, isLocal, isExternal)
 	out.UnresolvedBoundaries = boundariesReaching(in.OwnerSetsInput, isExternal, exits.local, subject)
 	unowned := len(out.UnresolvedBoundaries) > 0

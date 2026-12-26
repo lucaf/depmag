@@ -36,8 +36,8 @@ func (e *SubjectError) Error() string { return e.msg }
 //   - the entry-edge count - the change the counterfactual makes, named and
 //     not only its effect (§2.6);
 //   - the retained figure "always shown as its split" (§4.8), with the
-//     "through other roots" wording used only where it is true, and this
-//     root's origins where some origin is not a `local` module;
+//     "through other roots" wording used only where it is true,
+//     and this root's origins where some origin is not a `local` module;
 //   - §3.5's two module quantities, never collapsed into one;
 //   - §3.3's root-survival facts, reported explicitly and not as an error;
 //   - the redirect for a reachable subject that is not a direct root;
@@ -155,11 +155,11 @@ func Impact(out io.Writer, p Producer, r *collect.Result, subject string) error 
 	return writeResult(out, w.Bytes())
 }
 
-// retainedSplit is the two lines under the retained figure. Their labels depend
-// on every root of the TARGET and not on this one alone (§6.3): on whether any
-// reported S_X^local is non-empty, and on the origins of all of them. So
-// `surface` and `impact` describe one target in one vocabulary, and a root
-// whose second line is 0 has the same labels as every other root.
+// retainedSplit is the two lines under the retained figure. Their labels
+// depend on every root of the TARGET and not on this one alone (§6.3):
+// on whether any reported S_X^local is non-empty, and on the origins of all
+// of them. So `surface` and `impact` describe one target in one vocabulary,
+// and a root whose second line is 0 has the same labels as every other root.
 //
 // §6.3 permits collapsing the two lines where this root's S_X^local is empty.
 // It does not require it, and the two are always kept split, so one screen
@@ -185,8 +185,8 @@ func retainedSplit(w *bytes.Buffer, rep collect.Reported, im *model.ImpactResult
 	originLines(w, "    ", im.RetainedOrigins, originName)
 }
 
-// anyRetainedOutsideRoots reports whether any direct root of this target has a
-// non-empty reported S_X^local (§4.8), the quantifier the surface table's
+// anyRetainedOutsideRoots reports whether any direct root of this target
+// has a non-empty reported S_X^local (§4.8), the quantifier the surface table's
 // column split uses. Read off the stored per-root split, never recomputed.
 func anyRetainedOutsideRoots(rep collect.Reported) bool {
 	for _, im := range rep.Impact {

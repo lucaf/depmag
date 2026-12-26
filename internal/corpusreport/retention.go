@@ -25,17 +25,17 @@ import "errors"
 // E_X removes none of it. So RootOwnersAfter is non-empty exactly when some
 // other root's reachable_packages hold a package of X's module.
 //
-// Through no other root, which the reports label "via local". With ownership
-// complete every reachable external package has an owner. A package of X in
-// `after` owned by no other root is therefore owned by X alone, so it is in
-// R_X ∩ after = S_X and not in S_X^root: it is in X's retained_via_local. That
-// field holds what X retains through no other direct root, whatever retains it,
-// and its name is no evidence of a `local` module (§4.8). So X is retained
-// through no other root exactly when X's retained_via_local holds a package of
-// X's module and no other root's reachable_packages do. With ownership
-// incomplete an ownerless package of X can survive without appearing in any
-// row, so the classification is refused there; §14.1 excludes such targets
-// anyway.
+// Through no other root, which the reports label "via local".
+// With ownership complete every reachable external package has an owner.
+// A package of X in `after` owned by no other root is therefore owned
+// by X alone, so it is in R_X ∩ after = S_X and not in S_X^root:
+// it is in X's retained_via_local. That field holds what X retains through
+// no other direct root, whatever retains it, and its name is no evidence
+// of a `local` module (§4.8). So X is retained through no other root
+// exactly when X's retained_via_local holds a package of X's module
+// and no other root's reachable_packages do. With ownership incomplete
+// an ownerless package of X can survive without appearing in any row,
+// so the classification is refused there; §14.1 excludes such targets anyway.
 //
 // Not S_X. Whether X's own retained_by_root holds a package of X is a
 // different and weaker question: a package of X that X's own
