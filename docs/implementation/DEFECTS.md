@@ -2589,7 +2589,36 @@ the release gate.
 question (O8)" resolves: O8 is settled, and an error message may show any
 path (ADR-0011, D2). Status unchanged.
 
+## Fixed
+
 ### D74 — A path that leaves first-party code through the standard library is reported as leaving through a `local` module
+
+*Moved here from *Open* with its fix, as the owner's task for ADR-0016
+directs, its case 3 included.* Decided by ADR-0016, accepted at `a8417ba`
+(`a8417baedef1d3edb6a7b44a31e8a52dcb8fde50`), and fixed by `e53e86d`
+(`e53e86ddf421be385b4ee21083e2262870e9a1ea`):
+
+- **the cause:** each path that no direct root controls has an origin, of one of
+  three kinds: a `local` module, a matched package that belongs to no module, or
+  a standard-library package that first-party code imports (§4.8). `surface`,
+  `impact` and `who` name the origins, and blame a `local` module alone only where
+  every origin concerned is one. They advise a classification only where a `local`
+  module is an origin;
+- **the documents:** `ownerless_origins`, `retained_origins` and
+  `unowned_path_origins` give the origins (§8.4). `retained_via_local` keeps its
+  name and its contents, and its name is no evidence of a `local` module;
+- **case 3:** external code reached only from a matched package that belongs to
+  no module is in the target's surface, and is ownerless (§4.3.1). The counts are
+  as they were.
+
+Pinned by ADR-0016's F1 to F28: `TestOriginsOfUnownedPaths`, whose F1 to F3 are
+cases 1 and 2 and whose F4 to F6 and F14 are case 3, and
+`TestScreensWithLocalOriginsAreTheBase` (`cmd/depmag/origins_test.go`);
+`TestOriginListsShowTenThatAreNotLocal` (`internal/report/origins_test.go`); and
+F15 in the `origins_test.go` of `internal/scopecheck`, `internal/corpusownership`
+and `internal/corpusreport`. F9's two mutants of the identity's guard were run and
+exited 2, and are not committed. What the text below says of the entry being
+undecided or not fixed describes it before that commit.
 
 Filed on the owner's direction of 2026-12-24, as a record only. An `-overlay`
 in `GOFLAGS` can make a standard-library package import an external module.
@@ -3061,8 +3090,6 @@ Case 3 raises a further question, also undecided: whether external code reached
 only from a matched package that owns no module is part of the surface.
 
 Not fixed here: no specification text, ADR, code or fixture was changed for it.
-
-## Fixed
 
 ### D66 — `gotool.Error`'s comment attributes to §9.4 a prohibition on paths in failure diagnostics
 
