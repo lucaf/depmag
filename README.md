@@ -84,13 +84,12 @@ printf 'package main\n\nimport "example.com/dep"\n\nfunc main() { println(dep.He
 GOFLAGS=' ' GOWORK=off depmag surface ./cmd/hello
 ```
 
-The two settings before `depmag` keep your own setup out of this example.
-`GOWORK=off` makes Go ignore a `go.work` in a parent folder, if there is one.
-`GOFLAGS=' '` makes it ignore flags saved with `go env -w`; a saved `-mod=mod`,
-for example, would make both runs exit 2. The single space is needed: where
-`GOFLAGS` is unset or empty, Go reads the saved value. In your own project, use
-neither setting, unless you want the `go.work` that Go finds, or your `GOFLAGS`,
-to be ignored.
+In both commands, `GOWORK=off` makes Go ignore a `go.work` in a parent folder,
+if there is one, and `GOFLAGS=' '` makes it ignore flags saved with
+`go env -w`. A saved `-mod=mod`, for example, would make both runs exit 2. The
+single space is needed: where `GOFLAGS` is unset or empty, Go reads the saved
+value. In your own project, use neither setting, unless you want the `go.work`
+that Go finds, or your `GOFLAGS`, to be ignored.
 
 `example.com/dep` comes from a folder through `replace`, so DepMag does not
 know who owns it. It reports it as an unclassified `local` module, outside
