@@ -4,8 +4,9 @@ For DepMag v0.3.0. This manual explains how to use DepMag and how to read what
 it prints. Earlier releases differ:
 
 - `v0.1.0` and `v0.2.0` can exit 0 when a screen
-  [could not be written](#exit-codes), and exit 2 on `-changed` in `GOFLAGS`,
-  which is now
+  [could not be written](#exit-codes), can end by SIGPIPE when what they write to
+  standard error has no reader, and exit 2 on `-changed` in `GOFLAGS`, which is
+  now
   [handled like any other entry](#what-the-report-does-not-show-leftover-goflags-entries)
   DepMag does not apply. Of a path that no direct root controls, they name only
   a `local` module as the [origin](#when-attribution-is-incomplete), even where

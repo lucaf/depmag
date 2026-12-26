@@ -103,8 +103,7 @@ depmag surface ./cmd/hello
 ```
 
 Now it is a direct root of the target: a third-party module imported directly
-by the first-party code that the target reaches on its own, without passing
-through anyone else's code:
+by the first-party code that the target reaches on its own:
 
 ```
 DIRECT ROOT       REACH   LOST  SHARED   AFF  FULL

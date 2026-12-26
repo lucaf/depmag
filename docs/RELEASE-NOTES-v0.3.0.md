@@ -25,19 +25,20 @@ rule, it names the section that states it.
 - **The origin of a path that no direct root controls is named, whatever it
   is** (§4.8, ADR-0016, DEFECTS.md D74). `v0.2.0` blamed a `local` module for
   every such path, even where there was none. There are two other origins: a
-  standard-library package that your code imports, and a package your target
-  matched that belongs to no module. Both need a standard-library package that
-  reaches external code, which none does in an unmodified Go toolchain; an
-  `-overlay` in `GOFLAGS` can make one. Most users will never see them. `surface`
-  names such an origin in two places, which do not depend on each other:
+  standard-library package that is imported by the first-party code your target
+  reaches on its own, and a package your target matched that belongs to no
+  module. Both need a standard-library package that reaches external code, which
+  none does in an unmodified Go toolchain; an `-overlay` in `GOFLAGS` can make
+  one. Most users will never see them. `surface` names such an origin in two
+  places, which do not depend on each other:
   - where external packages have no owner because of it, under a new heading,
     `Non-local origins of paths no direct root controls`;
   - where a direct root keeps packages because of it that no other direct root
     owns, in a list after the table. The table's column for those packages is
     then called `NO-ROOT` instead of `VIA-LOCAL`.
 
-  `impact` and `who` name it too. DepMag advises you to classify a module only
-  where a `local` module is an origin.
+  `impact` and `who` name it too. For paths that no direct root controls, DepMag
+  advises you to classify a module only where a `local` module is an origin.
 - **`who` says "owns" where it said "reaches"** (§6.4, ADR-0016). For a subject
   without an owner, two sentences of the screen and the matching line under
   `--packages` said that no direct root *reaches* it. That could be false: a
@@ -268,10 +269,10 @@ the default path performs no network access: the module cache or toolchain this 
 re-run with --allow-download to fetch it
 ```
 
-An existing folder with no Go files, and `./nosuch/...`, hide
-the cause in the same way (DEFECTS.md D62). Both messages above were printed on
-2026-12-26 by a binary built from commit `ec1654f`, on go1.27.1, darwin/arm64,
-with an empty module cache.
+In place of `./nosuch`, the pattern `./nosuch/...`, or `./empty` for an existing
+folder with no Go files, hides the cause in the same way (DEFECTS.md D62). Both
+messages above were printed on 2026-12-26 by a binary built from commit
+`ec1654f`, on go1.27.1, darwin/arm64, with an empty module cache.
 
 ### What the overlay fingerprint covers
 
