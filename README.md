@@ -81,12 +81,16 @@ printf 'module example.com/hello\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\
 printf 'module example.com/dep\n\ngo 1.24\n' > dep/go.mod
 printf 'package dep\n\nfunc Hello() string { return "hello" }\n' > dep/dep.go
 printf 'package main\n\nimport "example.com/dep"\n\nfunc main() { println(dep.Hello()) }\n' > cmd/hello/main.go
-GOWORK=off depmag surface ./cmd/hello
+GOFLAGS=' ' GOWORK=off depmag surface ./cmd/hello
 ```
 
-`GOWORK=off` keeps a `go.work` in a parent folder, if there is one, out of this
-example. In your own project, leave it out unless you want the `go.work` that Go
-finds there ignored.
+The two settings before `depmag` keep your own setup out of this example.
+`GOWORK=off` makes Go ignore a `go.work` in a parent folder, if there is one.
+`GOFLAGS=' '` makes it ignore flags saved with `go env -w`; a saved `-mod=mod`,
+for example, would make both runs exit 2. The single space is needed: where
+`GOFLAGS` is unset or empty, Go reads the saved value. In your own project, use
+neither setting, unless you want the `go.work` that Go finds, or your `GOFLAGS`,
+to be ignored.
 
 `example.com/dep` comes from a folder through `replace`, so DepMag does not
 know who owns it. It reports it as an unclassified `local` module, outside
@@ -103,7 +107,7 @@ Classify it as third-party and run again:
 
 ```sh
 echo '{"ownership": {"external": ["example.com/dep"]}}' > .depmag.json
-GOWORK=off depmag surface ./cmd/hello
+GOFLAGS=' ' GOWORK=off depmag surface ./cmd/hello
 ```
 
 Now it is a direct root of the target: a third-party module imported directly

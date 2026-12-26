@@ -643,10 +643,12 @@ A path may pass through another root, as `b`'s does through `a` (§6.4).
 
 A subject that is reachable but not external (your own code, a `local`
 module, or a standard-library package) is a fair question with a short
-answer, exit 0: DepMag says it is reachable, names its class, and says that
-`who` reports direct-root owners only for external subjects. It shows no
-owners, no count and no removal condition, because zero would read as "no
-root keeps it", which can be false.
+answer, exit 0: DepMag says it is reachable, says what it is, and says that
+`who` reports direct-root owners only for external subjects. Your own code and
+`local` code are named by the class of their module, `first-party` or `local`; a
+standard-library package is named as one that belongs to no module. The answer
+shows no owners, no count and no removal condition, because zero would read as
+"no root keeps it", which can be false.
 
 ## Machine-readable output: `--json`
 
