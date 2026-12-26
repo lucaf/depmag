@@ -85,8 +85,8 @@ GOWORK=off depmag surface ./cmd/hello
 ```
 
 `GOWORK=off` keeps a `go.work` in a parent folder, if there is one, out of this
-example. In your own project, leave it out unless you want the project's
-`go.work` ignored.
+example. In your own project, leave it out unless you want the `go.work` that Go
+finds there ignored.
 
 `example.com/dep` comes from a folder through `replace`, so DepMag does not
 know who owns it. It reports it as an unclassified `local` module, outside
@@ -161,10 +161,11 @@ How to read the answers:
 - **`AFF` and `FULL` count modules:** those that would lose at least one
   package, and those that would lose every one.
 - **`who` gives a removal condition only for a third-party module or package.**
-  It says which paths would have to go for the subject to disappear. Where some
-  path to the subject is controlled by no direct root, the condition is
-  qualified: eliminating the paths of the owners it lists may not be enough, and
-  `who` says where such a path comes from. Asked about anything else the target
+  Where direct roots control every path to the subject, the condition says which
+  of their paths would have to go for it to disappear. Where some path is
+  controlled by no direct root, the condition is qualified: `who` says where such
+  a path comes from, and that eliminating the paths of any owners it lists is
+  not enough or may not be. Asked about anything else the target
   reaches (your own code, a module whose owner is not established, or a
   standard-library package), `who` says what the subject is, and gives no owners
   and no condition.
