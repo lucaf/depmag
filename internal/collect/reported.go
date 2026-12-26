@@ -36,9 +36,9 @@ import (
 //     retained sets with P_test_only, and the impact bullet projects "the
 //     reported package and module sets". Here that is R_X, L_X, S_X^root,
 //     S_X^local, the header's external packages and modules, the ownerless
-//     packages, the local boundaries on the paths to them, and the origins
-//     (§4.8) of the paths to those packages and to each S_X^local. Module rows are
-//     recomputed from the projected package sets: they are views of them
+//     packages, the origins (§4.8) of the paths to them, with the local
+//     boundaries among those, and of the paths to each S_X^local. Module rows
+//     are recomputed from the projected package sets: they are views of them
 //     (§8.1: "Views are derived, never stored in parallel"; §3.1). So is the
 //     totals cross-check's list of roots retaining through no other direct
 //     root, read off the reported S_X^local. So are RootStillReachable and

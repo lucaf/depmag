@@ -336,8 +336,8 @@ func TestWhoReportsAReachableSubjectThatIsNotExternal(t *testing.T) {
 //
 // §8 declares two boundary sets with different scopes:
 //
-//	Attribution.UnresolvedLocalBoundaries   only boundaries on ownerless paths
-//	OwnershipResult.UnresolvedBoundaries    local boundaries on unowned paths
+//	Attribution.UnresolvedLocalBoundaries   `local` origins of ownerless packages' paths
+//	OwnershipResult.UnresolvedBoundaries    `local` origins of the subject's unowned paths
 //
 // On each graph below the subject HAS a root owner - so it is not ownerless -
 // and one path to it leaves F0 through a `local` module, which no root

@@ -105,7 +105,7 @@ func assertSet(t *testing.T, what string, got, want []string) {
 //
 // The two conditions are also reported independently here, per §4.8's Rules:
 // UnresolvedLocalBoundaries is EMPTY on this graph, because §4.8 lists only
-// "the local boundaries lying on ownerless paths" and nothing here is
+// the `local` origins of paths to ownerless packages and nothing here is
 // ownerless. A non-empty S_X^local with no unresolved boundary listed is not
 // a contradiction; it is exactly what "related but distinct" means.
 func TestOwnerSetsLocalBoundaryRetainsWhileAttributionIsComplete(t *testing.T) {

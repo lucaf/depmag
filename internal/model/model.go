@@ -376,9 +376,9 @@ func (a Attribution) AssertOrigins() error {
 //
 // Three of the four package sets are NOT computed here. §8.1 opens with "One
 // source of truth per fact. Views are derived, never stored in parallel", and
-// ReachablePackages, RetainedByRoot and RetainedViaLocal, with
-// RetainedOrigins, are step 6's RootAttribution values carried through unchanged. LostPackages is the one
-// set this step measures.
+// ReachablePackages, RetainedByRoot and RetainedViaLocal, with RetainedOrigins,
+// are step 6's RootAttribution values carried through unchanged. LostPackages is
+// the one set this step measures.
 type ImpactResult struct {
 	// Root is X, the direct root whose entry edges were cut. §8.1's own field
 	// name; step 6's RootAttribution spells the same identifier Module, after
@@ -711,8 +711,8 @@ func (r ImpactResult) Assert() error {
 // state and not an error; refusing to produce a result would withhold exactly
 // the fact the user needs.
 //
-// Not emitted in canonical JSON, for the reason Attribution is not: §8 gives
-// none of these quantities an emission rule and no command consumes one yet.
+// Not emitted in canonical JSON as it stands: §8 gives these quantities no
+// emission rule. The screens state them, as computed at the reporting boundary.
 type TargetIdentity struct {
 	// Checked is whether rule 3's guard admitted the identity. True means the
 	// identity was asserted at runtime and holds - a producer of this value

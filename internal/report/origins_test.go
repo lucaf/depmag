@@ -38,7 +38,8 @@ var (
 )
 
 // shuffled is origins in an order that is not theirs, in which the last given
-// of those that are not `local` is not the one the ten leave out.
+// of those that are not `local` is not the one the ten leave out, and in which
+// two `local` ones or more are out of order too.
 func shuffled(o []model.Origin) []model.Origin {
 	out := slices.Clone(o)
 	r := rand.New(rand.NewSource(16))
@@ -50,7 +51,8 @@ func shuffled(o []model.Origin) []model.Origin {
 				last = g.Path
 			}
 		}
-		if last != "testing" && !slices.Equal(out, o) {
+		locals := model.LocalOrigins(out)
+		if last != "testing" && !slices.Equal(out, o) && (len(locals) < 2 || !slices.IsSorted(locals)) {
 			return out
 		}
 	}

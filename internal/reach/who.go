@@ -122,9 +122,10 @@ const maxNear = 5
 // last edge with its tail in F0 either enters an external package, in which
 // case the path is that module's to control, or it does not, in which case the
 // suffix is precisely such a walk; and a path with no such edge starts at a
-// matched package outside F0, which is walked from too. Equivalently - and internal/report's matrix
-// test checks this independently - the subject is complete iff no subject
-// package is reachable once EVERY direct root's entry edges are cut.
+// matched package outside F0, which is walked from too. Equivalently - and
+// internal/report's matrix test checks this independently - the subject is
+// complete iff no subject package is reachable once EVERY direct root's entry
+// edges are cut.
 //
 // Assert runs on every result before it is returned, as ImpactResult's does.
 func Who(in WhoInput) (model.OwnershipResult, error) {
