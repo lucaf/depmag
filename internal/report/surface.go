@@ -438,8 +438,8 @@ type row struct {
 
 // table renders §6.2's ranking, its legend, and §7.2's overlap statement.
 //
-// Two column shapes, and §4.8's display rules decide which, on the reported
-// sets:
+// Two column shapes, and §4.8's display rules decide which,
+// on the reported sets:
 //
 //   - every S_X^local empty - the common case, and possible while attribution
 //     is incomplete - one SHARED column, and the "through other roots" label

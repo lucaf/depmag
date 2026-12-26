@@ -147,8 +147,8 @@ func incompleteness(w *bytes.Buffer, o model.OwnershipResult) {
 // removalCondition is §6.4's mandatory statement: what must stop happening for
 // the subject to become unreachable from the target.
 //
-// Five shapes, six with --all-paths; their order is the rule. Whenever
-// a path to the subject is not root-owned the condition is qualified FIRST,
+// Five shapes, six with --all-paths; their order is the rule. Whenever a path
+// to the subject is not root-owned the condition is qualified FIRST,
 // whatever the owner count: §4.8 - "Reporting a removal condition
 // as complete when an unowned path exists would be the same class of error
 // as under-reporting surface." Only a complete result gets §6.4's sentences.

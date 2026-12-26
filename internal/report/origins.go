@@ -13,8 +13,8 @@ import (
 // kept apart:
 //
 //   - which WORDS a block uses. blameLocal decides, on the origins
-//     of every path the block concerns: the words that blame a `local`
-//     module alone are used only where every one is in such a module,
+//     of every path the block concerns: the words that blame a `local` module
+//     alone are used only where every one is in such a module,
 //     and advice to classify only where at least one is (hasLocalOrigin).
 //   - which origins a block NAMES: its own field's, which under --tests=only,
 //     or on `impact` for one root of several, can be fewer.
@@ -55,8 +55,8 @@ func retentionOrigins(rep collect.Reported) []model.Origin {
 // on a screen shows (§4.8). The document lists every one.
 const maxOtherOrigins = 10
 
-// shownOrigins is one screen list of origins in §8.4's order: every `local`
-// module, the first ten of the others, and how many it leaves out.
+// shownOrigins is one screen list of origins in §8.4's order:
+// every `local` module, the first ten others, and how many it leaves out.
 func shownOrigins(origins []model.Origin) (local, other []model.Origin, more int) {
 	for _, o := range model.SortedOrigins(origins) {
 		if o.Kind == model.OriginLocal {

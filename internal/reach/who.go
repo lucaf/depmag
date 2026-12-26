@@ -103,9 +103,9 @@ const maxNear = 5
 //	owners              { X : R_X ∩ subject ≠ ∅ }, read off step 6's owners(p)
 //	complete            every path to a subject package has a last crossing out
 //	                    of F0, and it is an entry edge
-//	boundaries          the `local` modules an unowned path leaves F0 through
-//	origins             where every unowned path to a subject package comes
-//	                    from, of all three kinds (§4.8)
+//	boundaries          the `local` modules an unowned path to a subject
+//	                    package leaves F0 through
+//	origins             where every such path comes from, by §4.8's three kinds
 //
 // Completeness is quantified over PATHS TO THE SUBJECT, and that is the whole
 // difference from step 6's Attribution.Complete, which is quantified over

@@ -289,9 +289,9 @@ func TestOwnershipIsDecidedPerPath(t *testing.T) {
 	}
 }
 
-// Attribution under --tests=only: the ownerless packages and the `local`
-// origins of the paths to them are a reported set and project (§10.2);
-// completeness is a yes/no over reachable external packages (§4.8)
+// Attribution under --tests=only: the ownerless packages
+// and the `local` origins of the paths to them are a reported set and project
+// (§10.2); completeness is a yes/no over reachable external packages (§4.8)
 // and does not.
 func TestAttributionSetsAreProjectedAndCompletenessIsNot(t *testing.T) {
 	include := collectTests(t, "onlyownerless/app", "./...", "include")

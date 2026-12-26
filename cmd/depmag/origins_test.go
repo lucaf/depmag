@@ -32,8 +32,8 @@ type originRun struct {
 	// adds is what the overlay makes the standard library's testing import,
 	// "" for no overlay.
 	adds string
-	// dir is a fixture, "mixed" when empty; "lone" is testmodes with the package
-	// lone.
+	// dir is a fixture, "mixed" when empty; "lone" is testmodes
+	// with the package lone.
 	dir  string
 	args string
 	// facts are the document's sets, as originFacts writes them.
@@ -531,8 +531,8 @@ var originRuns = []originRun{
 		hasNot: []string{oldRow, "\n  corp.example/e/et" + rowUnowned}},
 }
 
-// argv is r's command line, with the document's flag where doc is set. The
-// configuration, written first, is put where the command takes it.
+// argv is r's command line, with the document's flag where doc is set.
+// The configuration, written first, is put where the command takes it.
 func (r originRun) argv(doc bool) []string {
 	fs := strings.Fields(r.args)
 	var flags []string

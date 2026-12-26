@@ -683,10 +683,10 @@ func TestOwnerSetsBoundaryOrderIsSorted(t *testing.T) {
 //
 // The `before` half of the same rule is pinned by
 // TestOwnerSetsSeedsAreTargetRootsNotF0Members; review measured that the
-// `after` half was not, so seeding it from F0 passed the whole suite. Both
-// pin the definition §3.2 states, and Collect reaches both where an overlay
-// makes a matched standard-library package import an external one (ADR-0016,
-// case 3; cmd/depmag's origins_test.go, F4 and F5).
+// `after` half was not, so seeding it from F0 passed the whole suite. Both pin
+// the definition §3.2 states, and Collect reaches both where an overlay makes
+// a matched standard-library package import an external one (ADR-0016, case 3;
+// cmd/depmag's origins_test.go, F4 and F5).
 func TestOwnerSetsAfterIsSeededFromTargetRoots(t *testing.T) {
 	in := OwnerSetsInput{
 		F0: map[model.PackageID]bool{"app": true},
@@ -776,9 +776,9 @@ func TestOwnerSetsSeedsAreTargetRootsNotF0Members(t *testing.T) {
 		t.Error("Complete = true, want false")
 	}
 	// "The boundary list is empty" does NOT imply "attribution is complete":
-	// there is no crossing out of F0 on the path to e, so there is no `local`
-	// module to name, and the list is empty while Complete is false. The path's
-	// origin is the matched package it starts at (§4.8).
+	// there is no crossing out of F0 on the path to e, so there
+	// is no `local` module to name, and the list is empty while Complete is false.
+	// The path's origin is the matched package it starts at (§4.8).
 	if len(got.UnresolvedLocalBoundaries) != 0 {
 		t.Errorf("UnresolvedLocalBoundaries = %v, want none", got.UnresolvedLocalBoundaries)
 	}

@@ -11,9 +11,9 @@ import (
 	"github.com/lucaf/depmag/internal/model"
 )
 
-// ADR-0016's F17: which origins a screen lists, and in what order (§4.8). The
-// order a list is given in, the order by path alone and the order that ignores
-// case each cut the list somewhere else.
+// ADR-0016's F17: which origins a screen lists, and in what order (§4.8).
+// The order a list is given in, the order by path alone and the order
+// that ignores case each cut the list somewhere else.
 
 func origins(kind model.OriginKind, paths ...string) []model.Origin {
 	out := make([]model.Origin, len(paths))

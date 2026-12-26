@@ -408,8 +408,8 @@ type ImpactResult struct {
 	// RetainedByRoot is S_X^root and RetainedViaLocal is S_X^local (§4.8), the
 	// two halves of S_X = R_X ∩ after. SharedPackages() is their union; S_X
 	// itself is not stored, for the reason RootAttribution gives.
-	// RetainedOrigins are the origins of the unowned paths to RetainedViaLocal
-	// (§4.8).
+	// RetainedOrigins are the origins of the unowned paths
+	// to RetainedViaLocal (§4.8).
 	RetainedByRoot   []PackageID
 	RetainedViaLocal []PackageID
 	RetainedOrigins  []Origin
