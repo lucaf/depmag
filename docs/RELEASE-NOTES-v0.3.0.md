@@ -26,13 +26,18 @@ rule, it names the section that states it.
   is** (§4.8, ADR-0016, DEFECTS.md D74). `v0.2.0` blamed a `local` module for
   every such path, even where there was none. There are two other origins: a
   standard-library package that your code imports, and a package your target
-  matched that belongs to no module. Both need a standard library changed by an
-  `-overlay` in `GOFLAGS`, so most users will never see them. Where one is
-  present, `surface` lists it under a new heading,
-  `Non-local origins of paths no direct root controls`, and calls the column of
-  what such paths retain `NO-ROOT` instead of `VIA-LOCAL`; `impact` and `who`
-  name it too. DepMag advises you to classify a module only where a `local`
-  module is an origin.
+  matched that belongs to no module. Both need a standard-library package that
+  reaches external code, which none does in an unmodified Go toolchain; an
+  `-overlay` in `GOFLAGS` can make one. Most users will never see them. `surface`
+  names such an origin in two places, which do not depend on each other:
+  - where external packages have no owner because of it, under a new heading,
+    `Non-local origins of paths no direct root controls`;
+  - where a direct root keeps packages because of it that no other direct root
+    owns, in a list after the table. The table's column for those packages is
+    then called `NO-ROOT` instead of `VIA-LOCAL`.
+
+  `impact` and `who` name it too. DepMag advises you to classify a module only
+  where a `local` module is an origin.
 - **`who` says "owns" where it said "reaches"** (§6.4, ADR-0016). For a subject
   without an owner, two sentences of the screen and the matching line under
   `--packages` said that no direct root *reaches* it. That could be false: a
@@ -59,7 +64,7 @@ document has, with the same meaning, and three more lists:
 
 | Field | Where | What it lists |
 |---|---|---|
-| `ownerless_origins` | the envelope of every command | the origins of the paths to the packages in `ownerless_external_packages` |
+| `ownerless_origins` | the envelope of every command | the origins of the paths to the packages that no direct root owns, which `ownerless_external_packages` counts |
 | `retained_origins` | each row of `surface`'s `roots`, and the `impact` payload | the origins of the paths that keep the packages in that root's `retained_via_local` |
 | `unowned_path_origins` | the `who` payload, where its `answer` is `"owners"` | the origins of the paths to the subject that no direct root controls |
 
@@ -93,7 +98,7 @@ questions (§1):
 
 - The unit is the **package**, and the scope is a **build target**, not a
   repository (§1, §2.1).
-- Removing a dependency means cutting the imports your own code makes and
+- Removing a dependency means cutting the target's own direct imports of it and
   recomputing what is still reachable, not deleting the module (§3.2).
 - Every row of `surface` is a partition, `REACH = LOST + SHARED` (§3.4).
 - Ownership of modules is explicit: what the target matched is first-party,
@@ -213,7 +218,8 @@ entries change the graph.
 run still exits 0, and nothing reports the loss. This is by design: the result
 is complete, and the warning is no part of it (§2.2.1, §6.1). If you need to
 know whether an entry was not applied, keep standard error, and make sure that
-it can be written.
+it can be written. `v0.2.0` loses it in the same way, except where standard error
+is a pipe whose reader has gone: that can end its run.
 
 ### Ten `GOFLAGS` entries are refused
 
@@ -250,10 +256,20 @@ stat ./nosuch: directory not found
 analysis is scoped to the target you name; it does not fall back to the repository
 ```
 
-**Run the failing target alone to see the cause:** `depmag surface ./broken`
-names the import that could not be resolved, and says that `--allow-download`
-would fetch it. An existing folder with no Go files, and `./nosuch/...`, hide
-the cause in the same way (DEFECTS.md D62). The output above was printed on
+**Run the failing target alone to see the cause.** `depmag surface ./broken`
+gives the file and line of the import that failed and the reason, and suggests
+`--allow-download`. The missing module is named in the `go: downloading` line:
+
+```text
+depmag: go list -pgo=off -deps -json ./broken: go: downloading example.com/x v1.0.0
+broken/b.go:3:8: module lookup disabled by GOPROXY=off
+
+the default path performs no network access: the module cache or toolchain this project needs is not present locally.
+re-run with --allow-download to fetch it
+```
+
+An existing folder with no Go files, and `./nosuch/...`, hide
+the cause in the same way (DEFECTS.md D62). Both messages above were printed on
 2026-12-26 by a binary built from commit `ec1654f`, on go1.27.1, darwin/arm64,
 with an empty module cache.
 
@@ -273,14 +289,14 @@ digest alone. The screen then shows an empty path, as in
 
 ### Overlays DepMag refuses
 
-Each of these exits 2 before any package is loaded (§2.2.1):
+Each of these exits 2 before any package is loaded:
 
 - an overlay entry at or below the analysis root's `vendor` directory,
   including an overlay of one vendored source file. DepMag chooses vendor mode
   from the directory on disk, while the Go command would read it through the
-  overlay;
+  overlay (§2.2.1);
 - an overlay under which the Go command would find the `-modfile` in effect
-  replaced or deleted, since the result records the `-modfile` on disk;
+  replaced or deleted, since the result records the `-modfile` on disk (§2.2.1);
 - an overlay that adds or deletes a `go.mod` or a `go.work`. DepMag finds the
   module and the workspace with `go env`, which does not read the overlay, so
   it could not follow such a change (DEFECTS.md D46). Replacing the contents
@@ -328,8 +344,9 @@ the result records U+FFFD where your `GOFLAGS` held the byte.
 
 - **A Go cache inside your repository is written to.** DepMag does not write
   your `go.mod`, `go.sum` or `go.work.sum`, but the Go commands it runs write
-  to `GOCACHE` and, with `--allow-download`, to `GOMODCACHE`, wherever you put
-  them (DEFECTS.md D54).
+  to `GOCACHE` and `GOMODCACHE`, wherever you put them (DEFECTS.md D54). Without
+  `--allow-download` nothing is downloaded, but a lock file can still be left in
+  `GOMODCACHE`, as measured on 2026-12-26 with a dependency missing from it.
 - **An error message can show a path that does not exist.** DepMag shortens the
   folder it runs in to `.` in the Go command's messages, also where that text
   is part of a longer path (DEFECTS.md D34).

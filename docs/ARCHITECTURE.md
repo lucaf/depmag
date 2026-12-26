@@ -1,9 +1,10 @@
 # DepMag architecture
 
 How the code of DepMag v0.3.0 is laid out, and how one analysis moves through
-it. Earlier releases differ. `v0.1.0` and `v0.2.0` have neither the one write of
-a result nor the handling of a failed one, described below (ADR-0015), nor the
-files `internal/gotool/env.go` and `internal/report/origins.go`. `v0.1.0` also
+it. Earlier releases differ. `v0.1.0` and `v0.2.0` do not build a screen in
+memory and write it once, as described below: they report a failed write of a
+document, and not of a screen (ADR-0015). They do not have the files
+`internal/gotool/env.go` and `internal/report/origins.go`. `v0.1.0` also
 has neither the `GOFLAGS` warning described below nor its two files,
 `cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`.
 **This document is not normative.** It names packages and files so you can

@@ -1,7 +1,9 @@
 # Measured examples
 
-Three longer answers from DepMag, each with the commit, the commands and the
-build it was measured with. This document is not normative. The
+Three longer answers from DepMag. The first two are of real projects, each with
+the commit, the commands and the build it was measured with. The third is of a
+test fixture in this repository, and a test checks its output. This document is
+not normative. The
 [user manual](USER-MANUAL.md) explains the columns and terms used here.
 
 - [fzf: dropping a direct import](#fzf-dropping-a-direct-import)

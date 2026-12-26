@@ -1,8 +1,8 @@
 # DepMag
 
 DepMag shows what third-party code one Go build target reaches, which of its
-direct dependencies brings that code in, and what would go away if your own
-code stopped importing one of them.
+direct dependencies brings that code in, and what would go away if the target
+stopped importing one of them directly.
 
 `go.mod` lists the modules your repository requires. It does not tell you what
 a particular binary actually reaches, which dependency is responsible for it,
@@ -102,18 +102,19 @@ echo '{"ownership": {"external": ["example.com/dep"]}}' > .depmag.json
 depmag surface ./cmd/hello
 ```
 
-Now it is a direct root of the target, that is, a third-party module your own
-code imports:
+Now it is a direct root of the target: a third-party module imported directly
+by the first-party code that the target reaches on its own, without passing
+through anyone else's code:
 
 ```
 DIRECT ROOT       REACH   LOST  SHARED   AFF  FULL
 example.com/dep       1      1       0     1     1
 ```
 
-It reaches one third-party package, and that package would be lost if your code
-stopped importing it. Both runs exit 0. The full screens also show the producer
-and the build context. These excerpts were printed on 2026-12-26 by a binary
-built from this repository on go1.27.1, darwin/arm64.
+It reaches one third-party package, and that package would be lost if the target
+stopped importing it directly. Both runs exit 0. The full screens also show the
+producer and the build context. These excerpts were printed on 2026-12-26 by a
+binary built from this repository on go1.27.1, darwin/arm64.
 
 In your own project the Go module cache must already hold the target's
 dependencies, or the project must be vendored: run `go mod download` first if
@@ -143,15 +144,16 @@ depmag who     TARGET MODULE_OR_PACKAGE  which dependencies keep this indirect
 
 How to read the answers:
 
-- **`impact` cuts your own imports. It does not remove a module.** DepMag takes
-  away the imports your own code makes of the dependency and recomputes what is
-  still reachable. If other dependencies reach the same packages, those
-  packages stay, and so can the module itself. A module that stays can still
-  lose packages.
+- **`impact` cuts the target's own imports. It does not remove a module.**
+  DepMag takes away the direct imports of the dependency, those made by the
+  first-party code that the target reaches on its own, and recomputes what is
+  still reachable. A package that the target can still reach some other way
+  stays, and so can the module itself. A module that stays can still lose
+  packages.
 - **`REACH`, `LOST` and `SHARED` count packages,** and `REACH = LOST + SHARED`
-  for every direct root. `LOST` would go away with your imports; `SHARED` would
-  stay, because something else still reaches it. `LOST 0` does not mean that a
-  dependency is free: something else is paying for it today.
+  for every direct root. `LOST` would go away with those direct imports; `SHARED`
+  would stay, because something else still reaches it. `LOST 0` does not mean
+  that a dependency is free: something else is paying for it today.
 - **`AFF` and `FULL` count modules:** those that would lose at least one
   package, and those that would lose every one.
 
@@ -173,8 +175,9 @@ may not settle.
   the one your `GOFLAGS` would give. The only sign is one warning on standard
   error; the report itself does not show it. Ten entries, `-race` and
   `-ldflags` among them, are refused.
-- **A module that resolves to a folder is not counted** until you classify it,
-  as in the example above. DepMag lists it and never guesses its owner.
+- **A dependency that Go takes from a folder is not counted** until you classify
+  it: one behind a `replace` to a folder, as in the example above, or another
+  member of your `go.work`. DepMag lists it and never guesses its owner.
 - **Read the exit code before the output.** `0` means that the analysis
   completed and standard output took the whole result. On `2`, discard whatever
   is on standard output.
@@ -185,9 +188,11 @@ may not settle.
 - **If a target of several patterns fails, run each pattern alone.** A pattern
   that matches nothing can hide why another one could not load.
 
-The release notes list the
-[known limitations](docs/RELEASE-NOTES-v0.3.0.md#known-limitations) in full, and
-[DEFECTS.md](docs/implementation/DEFECTS.md) has every open defect.
+For more, see the
+[known limitations](docs/RELEASE-NOTES-v0.3.0.md#known-limitations) in the
+release notes, what DepMag refuses and why in the
+[user manual](docs/USER-MANUAL.md#limitations), and every open defect in
+[DEFECTS.md](docs/implementation/DEFECTS.md).
 
 DepMag needs no account and no API key. By default it uses no network: every Go
 command it runs has `GOPROXY=off` and `GOTOOLCHAIN=local`, unless you give

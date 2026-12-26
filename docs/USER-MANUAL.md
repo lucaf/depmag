@@ -10,6 +10,8 @@ it prints. Earlier releases differ:
   DepMag does not apply. Of a path that no direct root controls, they name only
   a `local` module as the [origin](#when-attribution-is-incomplete), even where
   it is another, and their documents have none of the three lists of origins.
+  Of a subject that no direct root owns, their `who` says that none *reaches*
+  it, which can be false.
 - `v0.1.0` also does not write the
   [warning about `GOFLAGS`](#what-the-report-does-not-show-leftover-goflags-entries),
   and where a sentence ends with a target that itself ends in ".", such as
