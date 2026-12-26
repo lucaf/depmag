@@ -20,7 +20,9 @@ heading or paragraph that introduces it:
   in a worktree of this repository or on the files listed.
 - **Relayed by the advisor**, from the owner's pasted terminal output or from
   what the owner reported, as each place says.
-- **Relayed from the outside agent**: the public CI run only.
+- **Relayed from the outside agent**: the public CI run only. The brief for this
+  record names that agent so, and speaks separately of the agent that ran the
+  stages. Whether they are the same is not recorded.
 - **The owner's statement**: that the network was disabled for the macOS offline
   phases.
 - **The owner's decision.** These are listed under *The owner's decisions*, and
@@ -79,9 +81,13 @@ All of 2026-12-26:
   on the README's example and one fixture. One Go version was used, 1.27.1.
 - **Not run for `v0.3.0`:** `go install`; a build with Go 1.26.3, the version of
   the `go` directive, outside CI; a binary built with one Go version analysing
-  with another; linux/amd64; and darwin/amd64. The scripts contain
-  none of these. What `RELEASE-VERIFICATION-v0.2.0.md` says of some of them is
-  for `v0.2.0`.
+  with another; linux/amd64, outside CI; and darwin/amd64. The stage scripts
+  contain none of these, and no other run is known to this record. What
+  `RELEASE-VERIFICATION-v0.2.0.md` says of some of them is for `v0.2.0`.
+- **Who ran each phase is not shown by the logs.** The brief says that an agent
+  ran the stages. `macos-offline.sh` says it is for the owner, in the owner's own
+  terminal (`A/scripts/macos-offline.sh:2-3`), but its log cannot show who
+  answered `yes`: that the statement is the owner's rests on the brief.
 - **No online phase of stage A probes the network.** "Online" is the scripts'
   name for the phase. In stage C the clone from GitHub succeeded in the same
   phase, so the network was reachable then, by inference.
@@ -97,8 +103,8 @@ All of 2026-12-26:
 
 ## Logs and scripts
 
-The files are outside the repository, in the system's temporary directory, where
-they were read on 2026-12-26: `depmag-v030-stage-a`, `depmag-v030-stage-c` and
+The files are outside the repository, under `/tmp`, where they were read on
+2026-12-26: `depmag-v030-stage-a`, `depmag-v030-stage-c` and
 `depmag-v030-main.bundle`. In this record:
 
 - `A/` and `C/` stand for the two stage folders. Scripts are cited as
@@ -109,7 +115,8 @@ they were read on 2026-12-26: `depmag-v030-stage-a`, `depmag-v030-stage-c` and
   `logs/macos-offline-20261226T195116Z`.
 - Each command *NAME* left *NAME*`.cmd`, the command; *NAME*`.out` and
   *NAME*`.err`, its standard output and standard error, kept apart; and
-  *NAME*`.exit`, its exit status (`A/scripts/common.sh:2`, `:13-24`). In the
+  *NAME*`.exit`, its exit status; a `.cwd` file has the folder it ran in
+  (`A/scripts/common.sh:2`, `:13-24`). In the
   tables, a name in parentheses is that command's files in the folder the
   table's heading names.
 - Each folder's `summary.log` lists the commands in order, with the status each
@@ -126,6 +133,10 @@ they were read on 2026-12-26: `depmag-v030-stage-a`, `depmag-v030-stage-c` and
 | `A/scripts`, `C/scripts` | `linux.sh`, `macos-online.sh` and `macos-offline.sh` start the phases; `online.sh` and `offline.sh` are the phases; `common.sh` is shared, and is the same file in both stages (measured for this record, with `diff`). |
 | `depmag-v030-main.bundle` | The Git bundle stage A cloned. |
 
+Stage A's folder also holds `reading`, with a checkout of `d13d8d9`, and
+`toolcheck.HhqL`, with an almost empty home folder. No log or script names them,
+and nothing here rests on them (measured for this record, with `grep`).
+
 *The bundle, measured for this record.* `git bundle list-heads` prints one line,
 `d13d8d9f6052392b6b71a4692b0111ebcc7b8cd3 refs/heads/main`. `git bundle verify`
 reports a complete history. Its SHA-256 is
@@ -135,9 +146,9 @@ A logged on the host, in the container and on macOS (`bundle-sha256.out` in
 
 *The environment of every phase.* The commands of a phase ran from an emptied
 environment that kept `PATH` (`A/scripts/linux.sh:28`, `:37`,
-`A/scripts/macos-online.sh:4`, `A/scripts/macos-offline.sh:15`, and the same in
-`C/scripts`), with `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` in folders made
-for the stage, `GOENV=off` and `GOTOOLCHAIN=local`
+`A/scripts/macos-online.sh:4`, `A/scripts/macos-offline.sh:15`, and the
+corresponding lines in `C/scripts`), with `HOME`, `GOPATH`, `GOMODCACHE` and
+`GOCACHE` in folders made for the stage, `GOENV=off` and `GOTOOLCHAIN=local`
 (`A/scripts/common.sh:90-93`). Unlike the macOS phases of `v0.2.0`, none set
 `GOPROXY`, `GONOPROXY` or `GOSUMDB`: no script and no logged environment names
 them, except the script line that prints `GOPROXY` (measured for this record,
@@ -156,12 +167,12 @@ with `grep`). The offline phases reuse the online phase's folders and binary.
   (`install.commands`) are byte-identical to `README.md:50-53`.
 - On each platform and in each stage, every first-use and missing-dependency
   command gave the same standard output, standard error and exit status online
-  and offline. The offline scripts made this comparison
+  and offline. The offline scripts made this comparison, and their logs give it
   (`A/scripts/offline.sh:26-30`; lines 30-66 of each offline `summary.log`).
 - Between the stages, on each platform, the two first-use screens differ in one
-  line, the one that names the producer. Between the platforms they also differ
-  in the platform's name and in the number of standard-library packages loaded,
-  30 on linux/arm64 and 28 on darwin/arm64.
+  line, the one that names the producer. Between the platforms, within a stage,
+  they differ in the platform's name and in the number of standard-library
+  packages loaded, 30 on linux/arm64 and 28 on darwin/arm64.
 
 ## Stage A, Linux
 
@@ -206,7 +217,7 @@ Not run. See *Gaps*.
 
 ## Stage B
 
-The tag `v0.3.0` is an annotated tag, published once.
+The tag `v0.3.0` is an annotated tag.
 
 *Measured for this record*, on the local tag: `git rev-parse v0.3.0` prints
 `cb25f8f2bf41e5ec8319f575054993e41e8f6a48`; `git cat-file -t v0.3.0` prints
@@ -242,8 +253,8 @@ from GitHub, got the same tag object and the same commit (`rev-parse-tag` and
   same output). Its times, and whether the Mac was still on battery power, were
   not relayed.
 - **What this does not settle.** This is the order in which things were
-  observed. The cause of the slowness is open: neither `fseventsd`, nor the
-  memory, nor the battery power was tested as a cause.
+  observed. The cause of the slowness is open: no test of
+  `fseventsd`, the memory or the battery power as a cause was relayed.
 - **What the 30 minutes limit.** `make check` runs
   `go test -timeout=30m ./...` (`Makefile:141` at `d13d8d9`). The limit applies to
   each test binary, one for each package, not to `make check` as a whole:
@@ -320,19 +331,21 @@ and runs nothing unless the answer is `yes` (`A/scripts/macos-offline.sh:10-12`,
 and the same lines in `C/scripts/macos-offline.sh`). The log then begins with
 the script's own sentence, `network: network disabled by the owner (the owner's
 statement; not probed)` (`summary.log:1` in `A/macos-offline` and
-`C/macos-offline`). There is no probe in the scripts and none in the logs, by the
+`C/macos-offline`). There is no probe of the network in these phases, by the
 owner's decision that the statement suffices.
 
 So the macOS results show what DepMag did in those two phases. They do not show
-by themselves that no network was there. On Linux, Docker's listing of the
-container's networks shows it.
+by themselves that no network was there. The Linux offline phases did not probe
+either. There the evidence is Docker's listing of the container's networks, `{}`
+before and after each phase.
 
 ## Missing dependency
 
 `internal/collect/testdata/missingdep` holds a `go.mod` and a `main.go`, and no
-`go.sum`. Its `main.go` imports a package of a module that does not exist,
-`example.com/absent/pkg`. Each standard error below is byte-identical in all
-eight phases (measured for this record, with `cmp`).
+`go.sum`. Its `main.go` imports `example.com/absent/pkg`, a module that does
+not exist (`internal/collect/offline_test.go:50` at `d13d8d9`). Each standard
+error below is byte-identical in all eight phases (measured for this record,
+with `cmp`).
 
 The copy as it is (`missing-plain.err`):
 
@@ -366,8 +379,8 @@ Made by the agent that ran the stages, and checked for this record as each entry
 says. None is fixed here, and none changes a result above.
 
 1. **The advice after a missing `go.sum` entry.** With the plain copy, the run
-   stops at a missing `go.sum` entry, before any lookup, and DepMag still
-   suggests `--allow-download` (*Missing dependency*, first message). A comment in
+   stops at a missing `go.sum` entry, and DepMag still suggests
+   `--allow-download` (*Missing dependency*, first message). A comment in
    `internal/collect/offline_test.go:46-51` at `d13d8d9` says that in the
    default readonly mode Go refuses a module missing from `go.sum` without
    fetching it. If so, `--allow-download` alone would not help there. That was

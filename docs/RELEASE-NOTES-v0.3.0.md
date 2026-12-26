@@ -148,7 +148,7 @@ Windows is not a supported host (§15.1).
 
 *Added on 2026-12-26, after publication:* the two stages planned below have
 since been run, on linux/arm64 in a container and on darwin/arm64, with
-go1.27.1. The
+go1.27.1, and every step gave the expected result. The
 [verification record of v0.3.0](implementation/RELEASE-VERIFICATION-v0.3.0.md)
 says what was run and what stays open. The rest of this section is as it was
 written before the release.

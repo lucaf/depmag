@@ -58,7 +58,8 @@ Then put the `depmag` binary on your `PATH`.
 - **What is verified.** On 2026-12-26 the build and the first-use example below
   were run with go1.27.1 on linux/arm64, in a container, and on darwin/arm64: on
   the release commit before the tag was published, and on the published tag after.
-  WSL was not verified. The
+  Each build succeeded, and the example gave the output shown here. WSL was not
+  verified. The
   [verification record](docs/implementation/RELEASE-VERIFICATION-v0.3.0.md) says
   what was run and what stays open.
 - **WSL.** Whether a repository under the Windows drive mount (`/mnt/c`) is
