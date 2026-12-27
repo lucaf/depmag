@@ -9,8 +9,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/ownership"
 )
 
 // Tests of single clauses inside gates, each of which a whole-gate test
@@ -284,10 +287,69 @@ func TestMissingAcquisitionEvidenceLeavesNoAttempt(t *testing.T) {
 	}
 }
 
+// TestConfigurationParseMatchesDepmag asks depmag's own discovery about each
+// document: the runner accepts the same ones, with the same rules.
 func TestConfigurationParseMatchesDepmag(t *testing.T) {
-	rules, err := parseConfigRules([]byte(`{"ownership":{"first_party":["a"]}} trailing`))
-	if err != nil || len(rules) != 1 {
-		t.Fatalf("depmag reads the first JSON value; the runner read %v, %v", rules, err)
+	const list = `["a.example/x"]`
+	for _, c := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{}`, true},
+		{`{"ownership":{}}`, true},
+		{`{"ownership":{"first_party":[],"external":[]}}`, true},
+		{" \t\r\n" + `{"ownership":{"external":["a.example/x"],"first_party":["b.example/*","c.example/y"]}}` + "\n", true},
+		{`{"ownership":{"extern\u0061l":["a.example/\ud83d\ude00","a.example/\\ud800","a.example/\ufffd"]}}`, true},
+
+		{``, false},
+		{`{"ownership":{"first_party":` + list + `}} trailing`, false},
+		{`{"ownership":{"first_party":` + list + `}} {}`, false},
+		{`{"ownership":{"first_party":` + list + `}}` + "\u00a0", false},
+		{"\ufeff{}", false},
+		{`{"ownership":{"external":["a.example/` + "\xff" + `"]}}`, false},
+		{`{"ownership":{"external":["a.example/\ud800"]}}`, false},
+		{`{"ownership":{"external":["a.example/\ude00\ud83d"]}}`, false},
+		{`{"ownership":{"External":` + list + `}}`, false},
+		{`{"ownerſhip":{"external":` + list + `}}`, false},
+		{`{"ownership":{"external":` + list + `,"External":[]}}`, false},
+		{`{"ownership":{"external":` + list + `,"extern\u0061l":[]}}`, false},
+		{`{"ownership":{"first_party":` + list + `},"ownership":{}}`, false},
+		{`{"external":` + list + `}`, false},
+		{`{"ownership":{},"comment":"x"}`, false},
+		{`null`, false},
+		{`[]`, false},
+		{`{"ownership":null}`, false},
+		{`{"ownership":` + list + `}`, false},
+		{`{"ownership":{"first_party":null}}`, false},
+		{`{"ownership":{"external":"a.example/x"}}`, false},
+		{`{"ownership":{"external":{}}}`, false},
+		{`{"ownership":{"external":["a.example/x",null]}}`, false},
+		{`{"ownership":{"external":[1]}}`, false},
+	} {
+		file := filepath.Join(t.TempDir(), "c.json")
+		if err := os.WriteFile(file, []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ref, refused := ownership.Discover(ownership.Options{AnalysisRoot: t.TempDir(), Explicit: file})
+		if (refused == nil) != c.ok {
+			t.Errorf("%q: depmag says %v; want it accepted: %v", c.body, refused, c.ok)
+			continue
+		}
+		rules, err := parseConfigRules([]byte(c.body))
+		if (err == nil) != c.ok {
+			t.Errorf("%q: the runner says %v; depmag %v", c.body, err, refused)
+			continue
+		}
+		if !c.ok {
+			continue
+		}
+		var want []Rule
+		for _, r := range ref.DeclaredRules {
+			want = append(want, Rule{r.Class, r.Pattern})
+		}
+		if !slices.Equal(rules, want) {
+			t.Errorf("%q: the runner reads %v; depmag %v", c.body, rules, want)
+		}
 	}
 }
 

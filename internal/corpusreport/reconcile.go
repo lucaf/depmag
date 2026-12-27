@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // The checks of CORPUS-REPORT-PLAN.md §4.2, in order. Each failed check is
@@ -1573,10 +1575,42 @@ func jsonOf(v any) string {
 	return string(b)
 }
 
+// escapes matches each escape of a JSON text in turn: a surrogate pair whole,
+// half of one, which alone is six bytes long, and of any other the first two.
+var escapes = regexp.MustCompile(`\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[dD][89a-fA-F][0-9a-fA-F]{2}|.)`)
+
+// hasNull reports whether a decoded JSON value is or holds a null.
+func hasNull(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return true
+	case map[string]any:
+		for _, x := range v {
+			if hasNull(x) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(v, hasNull)
+	}
+	return false
+}
+
 // configRules is the declared rules of configuration bytes, in §8's
 // canonical order: every first_party rule, then every external rule, each in
-// array order. Unknown keys are refused, as §4.6's parse refuses them.
+// array order. What depmag refuses for its shape (§4.6) is refused: by strict,
+// an unknown, repeated or respelled key and anything after the value; here,
+// what strict lets by in a runner record. A pattern's own form is not checked:
+// the document's declared rules, which depmag did check, must equal these.
 func configRules(b []byte) ([]Rule, error) {
+	if !utf8.Valid(b) {
+		return nil, refuse("configuration", "encoding", "not UTF-8")
+	}
+	for _, e := range escapes.FindAll(b, -1) {
+		if len(e) == len(`\ud800`) {
+			return nil, refuse("configuration", "encoding", "the escape %s is half of a character", e)
+		}
+	}
 	var c struct {
 		Ownership struct {
 			FirstParty []string `json:"first_party"`
@@ -1585,6 +1619,10 @@ func configRules(b []byte) ([]Rule, error) {
 	}
 	if err := strict(b, &c); err != nil {
 		return nil, err
+	}
+	var raw any
+	if err := json.Unmarshal(b, &raw); err != nil || hasNull(raw) {
+		return nil, refuse("configuration", "null", "a null stands where a value is expected")
 	}
 	out := []Rule{}
 	for _, p := range c.Ownership.FirstParty {

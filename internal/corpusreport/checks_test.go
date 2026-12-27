@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/ownership"
 )
 
 // The regression tests of CORPUS-REPORT-PLAN.md §5: each carried finding's
@@ -1079,6 +1083,74 @@ func TestFormattingOnlyConfigurationsAreOnePolicy(t *testing.T) {
 	rb, _ := configRules(b)
 	if ca != `{"ownership":{}}` || ca != cb || len(ra) != 0 || len(rb) != 0 {
 		t.Errorf("canonical %q and %q, rules %v and %v", ca, cb, ra, rb)
+	}
+}
+
+// TestConfigurationRulesMatchDepmag asks depmag's own discovery about each of
+// these documents: the report accepts the same ones, with the same rules. None
+// has a malformed or a repeated pattern, which depmag refuses and configRules
+// does not check.
+func TestConfigurationRulesMatchDepmag(t *testing.T) {
+	const list = `["a.example/x"]`
+	for _, c := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{}`, true},
+		{`{"ownership":{}}`, true},
+		{`{"ownership":{"first_party":[],"external":[]}}`, true},
+		{" \t\r\n" + `{"ownership":{"external":["a.example/x"],"first_party":["b.example/*","c.example/y"]}}` + "\n", true},
+		{`{"ownership":{"extern\u0061l":["a.example/\ud83d\ude00","a.example/\\ud800","a.example/\ufffd"]}}`, true},
+
+		{``, false},
+		{`{"ownership":{"first_party":` + list + `}} trailing`, false},
+		{`{"ownership":{"first_party":` + list + `}} {}`, false},
+		{`{"ownership":{"first_party":` + list + `}}` + "\u00a0", false},
+		{"\ufeff{}", false},
+		{`{"ownership":{"external":["a.example/` + "\xff" + `"]}}`, false},
+		{`{"ownership":{"external":["a.example/\ud800"]}}`, false},
+		{`{"ownership":{"external":["a.example/\ude00\ud83d"]}}`, false},
+		{`{"ownership":{"External":` + list + `}}`, false},
+		{`{"ownerſhip":{"external":` + list + `}}`, false},
+		{`{"ownership":{"external":` + list + `,"External":[]}}`, false},
+		{`{"ownership":{"external":` + list + `,"extern\u0061l":[]}}`, false},
+		{`{"ownership":{"first_party":` + list + `},"ownership":{}}`, false},
+		{`{"external":` + list + `}`, false},
+		{`{"ownership":{},"comment":"x"}`, false},
+		{`null`, false},
+		{`[]`, false},
+		{`{"ownership":null}`, false},
+		{`{"ownership":` + list + `}`, false},
+		{`{"ownership":{"first_party":null}}`, false},
+		{`{"ownership":{"external":"a.example/x"}}`, false},
+		{`{"ownership":{"external":{}}}`, false},
+		{`{"ownership":{"external":["a.example/x",null]}}`, false},
+		{`{"ownership":{"external":[1]}}`, false},
+	} {
+		file := filepath.Join(t.TempDir(), "c.json")
+		if err := os.WriteFile(file, []byte(c.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		ref, refused := ownership.Discover(ownership.Options{AnalysisRoot: t.TempDir(), Explicit: file})
+		if (refused == nil) != c.ok {
+			t.Errorf("%q: depmag says %v; want it accepted: %v", c.body, refused, c.ok)
+			continue
+		}
+		rules, err := configRules([]byte(c.body))
+		if (err == nil) != c.ok {
+			t.Errorf("%q: the report says %v; depmag %v", c.body, err, refused)
+			continue
+		}
+		if !c.ok {
+			continue
+		}
+		want := []Rule{}
+		for _, r := range ref.DeclaredRules {
+			want = append(want, Rule{r.Class, r.Pattern})
+		}
+		if jsonOf(rules) != jsonOf(want) {
+			t.Errorf("%q: the report reads %v; depmag %v", c.body, rules, want)
+		}
 	}
 }
 

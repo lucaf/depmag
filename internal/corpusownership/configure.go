@@ -8,35 +8,89 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-// parseConfigRules reads §4.6's configuration as depmag's discovery does,
-// unknown keys refused, and returns its rules in §8's canonical rule order:
+// escapes matches each escape of a JSON text in turn: a surrogate pair whole,
+// half of one, which alone is six bytes long, and of any other the first two.
+var escapes = regexp.MustCompile(`\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[dD][89a-fA-F][0-9a-fA-F]{2}|.)`)
+
+// members reads a JSON object whose keys are among allowed, spelled exactly so
+// and each there at most once.
+func members(b []byte, allowed ...string) (map[string]json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if open, err := dec.Token(); err != nil || open != json.Delim('{') {
+		return nil, fmt.Errorf("%.40s is not an object", b)
+	}
+	out := map[string]json.RawMessage{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := t.(string)
+		if _, again := out[key]; again || !slices.Contains(allowed, key) {
+			return nil, fmt.Errorf("the key %q is unknown or repeated", key)
+		}
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return nil, err
+		}
+		out[key] = v
+	}
+	return out, nil
+}
+
+// parseConfigRules reads §4.6's configuration as depmag's discovery does, with
+// a reader of its own, and returns its rules in §8's canonical rule order:
 // every first_party rule in array order, then every external rule. The
 // document's `config.declared_rules` must equal it.
+//
+// The shape is exact, as depmag's is: UTF-8, one JSON value, no half of a
+// surrogate pair, no key unknown, repeated or in another case, and no null.
 func parseConfigRules(b []byte) ([]Rule, error) {
-	var f struct {
-		Ownership struct {
-			FirstParty []string `json:"first_party"`
-			External   []string `json:"external"`
-		} `json:"ownership"`
+	if !utf8.Valid(b) {
+		return nil, errors.New("not UTF-8")
 	}
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.DisallowUnknownFields()
-	// Like depmag's discovery (internal/ownership's parse), the first JSON
-	// value is the configuration.
-	if err := dec.Decode(&f); err != nil {
+	var one json.RawMessage
+	if err := json.Unmarshal(b, &one); err != nil {
 		return nil, err
+	}
+	for _, e := range escapes.FindAll(b, -1) {
+		if len(e) == len(`\ud800`) {
+			return nil, fmt.Errorf("the escape %s is half of a character", e)
+		}
+	}
+	top, err := members(b, "ownership")
+	if err != nil {
+		return nil, err
+	}
+	lists := map[string]json.RawMessage{}
+	if o, ok := top["ownership"]; ok {
+		if lists, err = members(o, "first_party", "external"); err != nil {
+			return nil, err
+		}
+	}
+	patterns := map[string][]string{}
+	for class, list := range lists {
+		var ps []*string // nil for a null, which would otherwise read as ""
+		if err := json.Unmarshal(list, &ps); err != nil {
+			return nil, err
+		}
+		if ps == nil || slices.Contains(ps, nil) {
+			return nil, fmt.Errorf("%s is or holds null", class)
+		}
+		for _, p := range ps {
+			patterns[class] = append(patterns[class], *p)
+		}
 	}
 	rules := []Rule{}
 	seen := map[string]bool{}
-	for _, g := range []struct {
-		class    string
-		patterns []string
-	}{{"first_party", f.Ownership.FirstParty}, {"external", f.Ownership.External}} {
-		for _, p := range g.patterns {
+	for _, class := range []string{"first_party", "external"} {
+		for _, p := range patterns[class] {
 			// §4.6's pattern language, as depmag enforces it.
 			if star := strings.Count(p, "*"); p == "" || star > 1 || star == 1 && !strings.HasSuffix(p, "/*") {
 				return nil, fmt.Errorf("pattern %q is not an exact module path or a terminal /* prefix", p)
@@ -45,7 +99,7 @@ func parseConfigRules(b []byte) ([]Rule, error) {
 				return nil, fmt.Errorf("pattern %q is declared twice", p)
 			}
 			seen[p] = true
-			rules = append(rules, Rule{g.class, p})
+			rules = append(rules, Rule{class, p})
 		}
 	}
 	return rules, nil
