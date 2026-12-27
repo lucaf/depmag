@@ -974,7 +974,7 @@ Rules:
   sentence and principle 8 do not contradict it at two sites;
 - every assertion that *removes* code from the external surface must be
   visible in output, together with how much it removed, quantified as below;
-- configuration is JSON. No YAML or TOML dependency is introduced.
+- configuration is JSON: a file in valid UTF-8 that holds exactly one JSON value, with only JSON whitespace around it. A UTF-16 surrogate escape is accepted only as part of a pair consisting of a high-surrogate escape immediately followed by a low-surrogate escape in the same JSON string. The JSON value has exactly the schema shown above: an object that may hold only the key `ownership`, whose value is an object that may hold only the keys `first_party` and `external`, each a list of strings. Keys are compared after their escapes are decoded and must match these spellings exactly, so `External` is an unknown key; each appears at most once in its object; and `null` is not accepted for an object, a list or a string. A file that differs is malformed, being invalid JSON or schema, whether it is discovered or given with `--config`. Any key may be absent and any list empty: `{}` is a configuration, and declares no rule. No YAML or TOML dependency is introduced.
 
 An assertion is not a way to make a number smaller quietly. It is a claim the
 reader can see, quantify, and dispute.
@@ -2256,7 +2256,7 @@ type DirectRoot struct {
 
 // ConfigRef identifies the selected ownership configuration (§4.6).
 // A nil *ConfigRef means no configuration was selected, which is distinct
-// from an empty one: an empty file asserts nothing, no file was not consulted.
+// from a selected file with no declared rules, which asserts nothing.
 type ConfigRef struct {
     // Sources is non-empty and ordered: workspace, then module origins by
     // module path, then explicit. One file may be reached by several origins.
