@@ -483,6 +483,7 @@ func collect(opt Options, second bool) (*Result, error) {
 		WorkspaceActive: ctx.InWorkspace(),
 		MatchedModules:  matched,
 		Explicit:        opt.Config,
+		WorkingDir:      invokedIn,
 	})
 	if err != nil {
 		return nil, err

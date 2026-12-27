@@ -23,6 +23,7 @@ import (
 	"github.com/lucaf/depmag/internal/buildctx"
 	"github.com/lucaf/depmag/internal/collect"
 	"github.com/lucaf/depmag/internal/model"
+	"github.com/lucaf/depmag/internal/ownership"
 	"github.com/lucaf/depmag/internal/report"
 )
 
@@ -199,6 +200,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if errors.Is(err, collect.ErrNoMatch) {
 			fmt.Fprintln(stderr,
 				"\nanalysis is scoped to the target you name; it does not fall back to the repository")
+		}
+		// The error names the file by its §4.6 locator. This line names, by
+		// the file name as typed and with no directory, the other file that
+		// the same argument reads as from here.
+		var missing *ownership.MissingError
+		if errors.As(err, &missing) && missing.InWorkingDir {
+			fmt.Fprintf(stderr, "hint: the argument does name a file, %s, from the directory you ran in, "+
+				"but a relative --config starts at the analysis root; to select that file, "+
+				"give --config its absolute path\n", missing.Typed)
 		}
 		return exitError
 	}

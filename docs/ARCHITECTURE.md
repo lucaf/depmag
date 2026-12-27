@@ -41,9 +41,10 @@ flowchart TD
   cli --> collect["internal/collect"]
   cli --> buildctx["internal/buildctx"]
   cli --> model["internal/model"]
+  cli --> ownership["internal/ownership"]
   report --> collect
   report --> reach["internal/reach"]
-  report --> ownership["internal/ownership"]
+  report --> ownership
   report --> buildctx
   report --> model
   collect --> reach

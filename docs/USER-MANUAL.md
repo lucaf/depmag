@@ -793,6 +793,13 @@ This differs from a target such as `./...`, which is read from the folder you
 are in. If the analysis root is reached through a symbolic link, the path
 starts at the folder the link leads to, so a leading `..` climbs from there.
 
+If there is no such file, and you are in another folder where the same `FILE`
+names one, a hint after the error tells you to give its absolute path. There is
+no hint if DepMag would not load that file either: it does not have the shape
+above, or it conflicts with a `.depmag.json` that DepMag found. Whether its
+rules fit your target is checked only when you run it. If both files exist,
+DepMag reads the one at the analysis root and says nothing about the other.
+
 ## Limitations
 
 This section says, in plain words, what DepMag refuses, what its

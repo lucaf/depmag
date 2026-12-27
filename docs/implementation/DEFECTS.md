@@ -4966,7 +4966,7 @@ comparable" (`spec/depmag_spec.md:171-172`).
 **Not a dependency on O8.** O8 asks how far ADR-0001's absolute-path rule
 reaches and whether a diagnostic may carry a path. Neither answer makes a hash
 of the path the digest :181 defines. The recorded `ConfigRef.Digest` is the
-content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:313`);
+content hash, `hex.EncodeToString(sum[:])` (`internal/ownership/config.go:370`);
 by reading, the path hash reaches only the locator, which the read and parse
 errors and `ConflictError` print.
 
@@ -5000,7 +5000,7 @@ cannot observe the defect is not a home. That row is a conflict between two
 discovered candidates. §4.6's table (`spec/depmag_spec.md:1188-1194`) keeps
 `--config` apart from them, and the branch that refuses two of them names only
 the discovered ones, `locators(found, opt.AnalysisRoot)`
-(`internal/ownership/config.go:125`), so its diagnostic
+(`internal/ownership/config.go:149`), so its diagnostic
 carries `workspace:` and `module:` locators and never `--config:`. The
 sentence this entry carried, that the obligation was "recorded as unmet rather
 than absent", overstated: it implied that closing that row depended on this
@@ -5009,7 +5009,7 @@ from how it was recorded.
 
 **A specification observation, for the owner.** The locator §4.6 specifies
 for a file outside the root (`spec/depmag_spec.md:1246`) has one
-implementation, `describe` (`internal/ownership/config.go:391-409`). Its
+implementation, `describe` (`internal/ownership/config.go:448-466`). Its
 shape is already asserted: the "--config locator" case, which calls `Discover`
 (`internal/ownership/config_test.go:636-653`), writes `{` so that it fails at
 parse. It asserts the relative form for a file inside the root, and
@@ -5027,7 +5027,7 @@ that rule's first use.
 mention no locator, so a test can close either without reading one.
 - "`--config` different from the single candidate" is one place the locator
   becomes observable: its branch builds a `ConflictError`
-  (`internal/ownership/config.go:140-142`) from `found[0]` and `*explicit`,
+  (`internal/ownership/config.go:164-166`) from `found[0]` and `*explicit`,
   and `describe` renders the explicit one. Whoever writes that row's test can
   assert the digest's input there, which would cover this defect, provided
   its `--config` lies outside the analysis root; inside it, `describe` prints
@@ -5039,13 +5039,13 @@ mention no locator, so a test can close either without reading one.
 Any parse or validation refusal of an explicit file outside the root renders
 the same locator, `Collect`-level ones included; none asserts its input.
 
-**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:360-368`)
+**Hygiene, not a defect.** `locator` (`internal/ownership/config.go:417-425`)
 has a default branch returning a bare `--config`, and it is unreachable.
-`locator` is called only inside `resolveCandidate` (`:190-214`), whose one
-call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:172`), runs once per
+`locator` is called only inside `resolveCandidate` (`:247-271`), whose one
+call site, `resolveCandidate(c, opt.AnalysisRoot)` (`:229`), runs once per
 candidate in `discovered`, over the only two kinds of `Candidate` the package
-builds, `workspace` (`:159`) and `module` (`:167`). The explicit kind exists
-only as a `model.ConfigSource` (`:247`), built by `explicitCandidate`, which
+builds, `workspace` (`:216`) and `module` (`:224`). The explicit kind exists
+only as a `model.ConfigSource` (`:304`), built by `explicitCandidate`, which
 never calls `locator`. Measured at `6cc6dcd`: count coverage of `go test` over
 `internal/collect`, `internal/ownership` and `cmd/depmag` executes that branch
 zero times. `locator`'s `analysisRoot` parameter is unused by every branch.
@@ -6967,8 +6967,8 @@ tells them apart.
 
 `go list -deps -test` can return two distinct package records with the same
 `ImportPath`. DepMag keys records by that ID — `build` stores each one with
-`pkgs[id] = pkg` (`internal/collect/collect.go:845`), into the map `pkgs`
-made by `make(map[model.PackageID]*model.Package, len(raw))` (`:812`) — so
+`pkgs[id] = pkg` (`internal/collect/collect.go:846`), into the map `pkgs`
+made by `make(map[model.PackageID]*model.Package, len(raw))` (`:813`) — so
 the later record replaces the earlier one, and nothing reports
 it. Found by the fixture review of the D52 equivalence experiment (revision
 3, 2026-10-27, fixture-reviewer adapter); the reproduction below is the
@@ -7198,7 +7198,7 @@ and `ConflictError` carries every record listed, both of each pair.
 patterns need. Those are stage 2 (§2.1), the per-pattern zero-match
 check and the matched packages owning no module (§4.3.1), run in their
 existing order. The finding is reported first and the conflict after it, a
-line each (`withConflict`, `:1083`). With no finding the conflict is reported
+line each (`withConflict`, `:1084`). With no finding the conflict is reported
 alone, and nothing reaches `build`. These checks read `Match` and `Module`
 record by record, so the collision does not change what they establish,
 with one exception. A package is said to own no module only when no record
@@ -7663,7 +7663,7 @@ removing the conflict rule.
 
 **Fixed at `41aefb2`, the commit after `ca80644`, and repaired in the
 commit after `41aefb2`** (below), as an implementation repair against §9.3
-and §2.2.1. `vendorMode` (`internal/collect/collect.go:1025`)
+and §2.2.1. `vendorMode` (`internal/collect/collect.go:1026`)
 replaces `vendorPresent`, and its result reaches `resolveMode`
 (`internal/buildctx/buildctx.go:582`) as before, so the conflict rule is
 unchanged. Pinned by `TestAVendorDirectoryWithoutModulesTxtIsVendorMode`,
@@ -7825,11 +7825,11 @@ on all four layouts, `"declared_go": "1.24"` beside it from the later read;
 the collection otherwise dropped then (D43; refused from `686a649`). No other detection-independent flag
 was examined beyond the cases listed under the write observations below.
 
-`declaredDirectives` (`internal/collect/collect.go:1324`) now names the
+`declaredDirectives` (`internal/collect/collect.go:1325`) now names the
 effective file on the command line, the go.work in a workspace, else a
 `-modfile` in GOFLAGS, else go.mod, or an `-overlay`'s replacement of it,
 and runs both directive reads with GOFLAGS blank (`runner = runner.With("GOFLAGS= ")`,
-`:1343`). Blank, not empty: with a go env file of the author's holding
+`:1344`). Blank, not empty: with a go env file of the author's holding
 `GOFLAGS=-go=1.13`, `go mod edit -json go.mod` reports `"Go": "1.13"` with
 the process's GOFLAGS empty and `"1.24"` with it a single space, on
 go1.26.3, go1.26.8 and go1.27.1, and `"1.13"` with it unset on go1.27.1, so
@@ -9251,7 +9251,7 @@ the three toolchains; `make check` is reported with the commit.
 
 ### D58 — An invalid `--cgo` value was analysed as CGO_ENABLED=0, with exit 0 and no diagnostic
 
-`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:120`),
+`--cgo` is registered as "CGO_ENABLED (0 or 1)" (`cmd/depmag/main.go:121`),
 and `Resolve` set `c.CGOEnabled = cgo == "1"` on whatever value
 `resolveScalar` picked, so every value but `1` read as 0. Found by the
 semantic review of `4babf4c` (2026-10-26, its F1), on go1.27.1 and a bare
@@ -12124,7 +12124,7 @@ the whole of the evidence for the universal below.
 **What is defective is that nothing states this.** The specification names
 neither the fields nor the exit code as the guard, so the protection is a
 property of one invocation rather than a rule. `collectErrors`
-(`internal/collect/collect.go:973`) already files `Error` and `DepsErrors`
+(`internal/collect/collect.go:974`) already files `Error` and `DepsErrors`
 into `Package.Errors` and `Result.Diagnostics`, and on the reading above no
 record carrying either reaches it today — so the one code path that would
 report such an error is the one path nothing can exercise.
@@ -12191,7 +12191,7 @@ hazard §9 now names.
 
 **Fixed at `cfe0bf4`.** All four sites D25's *The predicate, measured at four
 sites* records now test the first path component, as `within`'s
-`rel != ".."` (`internal/ownership/config.go:357`) does. The one that fires
+`rel != ".."` (`internal/ownership/config.go:414`) does. The one that fires
 when the path is outside takes that test negated: `rel == ".."`
 (`internal/buildctx/buildctx.go:617`). Pinned by
 `TestAModuleReplacementKeepsItsVersionAndDropsTheCacheDirectory`
@@ -12209,7 +12209,7 @@ the defect generator rather than the defect: three copies had drifted from
 replaces them with one helper returning `(rel, inside)`, and the helper is
 what gets pinned. `within` is
 unpinned, on purpose: measured by the code review of `34878dc` and relayed
-here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:357`)
+here, reverting `within`'s `rel != ".."` (`internal/ownership/config.go:414`)
 to the prefix form leaves the ownership tests passing. A pin on a function
 part 2 deletes would ship to be removed.
 
@@ -12297,7 +12297,7 @@ The other reading is not written for `replace` targets at all. §2.2 defines
 the analysis root as "a local base for rendering paths", whose "absolute value
 is never recorded" (`spec/depmag_spec.md:168-172`), and `internal/collect`
 renders replacement paths against it
-(`m.Replace.Dir`, `internal/collect/collect.go:952-960`).
+(`m.Replace.Dir`, `internal/collect/collect.go:953-961`).
 §4.6 states that pattern for the configuration's own path, which is
 "relative to the analysis root, only when the file is inside it"
 (`spec/depmag_spec.md:1227`).
@@ -12439,7 +12439,7 @@ internal/buildctx/buildctx.go:294   a GOFLAGS-named file's recorded path
 ```
 
 All four rejected any relative path whose first component merely began with
-`..`. `internal/ownership/config.go:357` (`rel != ".."`) in the same file
+`..`. `internal/ownership/config.go:414` (`rel != ".."`) in the same file
 already had the correct form. D24's stated repair applied unchanged to all
 four; this entry recorded the scope, and left D24's finding untouched.
 

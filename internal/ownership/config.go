@@ -69,6 +69,11 @@ type Options struct {
 
 	// Explicit is --config, empty when not given.
 	Explicit string
+
+	// WorkingDir is the directory DepMag was run in, absolute. Nothing is
+	// selected from it: it only lets a MissingError say that a relative
+	// Explicit names a file there. Empty says nothing.
+	WorkingDir string
 }
 
 // MatchedModule is a module owning at least one matched package.
@@ -94,6 +99,21 @@ func (e *ContainmentError) Error() string {
 	return fmt.Sprintf("%s resolves outside the directory it was discovered in", e.Locator)
 }
 
+// MissingError reports that no file is at the path --config names (§4.6).
+type MissingError struct {
+	Locator string
+
+	// Typed is the file name in the argument, as typed.
+	Typed string
+
+	// InWorkingDir says that the argument is relative, that DepMag was not
+	// run at the analysis root, and that the absolute path the argument has
+	// from the working directory names a file that --config would select.
+	InWorkingDir bool
+}
+
+func (e *MissingError) Error() string { return e.Locator + ": no such file" }
+
 // Discover selects the configuration for an analysis, or returns nil when
 // there is none.
 func Discover(opt Options) (*model.ConfigRef, error) {
@@ -115,6 +135,10 @@ func Discover(opt Options) (*model.ConfigRef, error) {
 
 	explicit, err := explicitCandidate(opt, given)
 	if err != nil {
+		var missing *MissingError
+		if errors.As(err, &missing) {
+			missing.InWorkingDir = selectedFromWorkingDir(opt)
+		}
 		return nil, err
 	}
 
@@ -141,6 +165,39 @@ func Discover(opt Options) (*model.ConfigRef, error) {
 		return nil, &ConflictError{Locators: locators(
 			[]resolved{found[0], *explicit}, opt.AnalysisRoot)}
 	}
+}
+
+// selectedFromWorkingDir reports whether a relative --config that names no file
+// at the analysis root would select one, given as the absolute path it has
+// from the working directory.
+//
+// It asks Discover, so that it cannot say yes to a file that --config would not
+// select: one that conflicts with a discovered file, or that is not a
+// configuration. The path is not cleaned, because Discover does not
+// clean an absolute one: in link/../c.json the .. climbs from where the link
+// leads, and the cleaned c.json is another file.
+//
+// Run from the analysis root, the argument already starts where the user is,
+// and there is nothing to say. Nor is there of anything but a regular file:
+// the user did not ask for this one to be read, and a pipe would wait for a
+// writer.
+func selectedFromWorkingDir(opt Options) bool {
+	if !filepath.IsAbs(opt.WorkingDir) || filepath.IsAbs(opt.Explicit) {
+		return false
+	}
+	here, err := os.Stat(opt.WorkingDir)
+	if err != nil {
+		return false
+	}
+	if root, err := os.Stat(opt.AnalysisRoot); err != nil || os.SameFile(here, root) {
+		return false
+	}
+	opt.Explicit = opt.WorkingDir + string(filepath.Separator) + opt.Explicit
+	if file, err := os.Stat(opt.Explicit); err != nil || !file.Mode().IsRegular() {
+		return false
+	}
+	_, err = Discover(opt)
+	return err == nil
 }
 
 // resolved is a candidate whose file exists and passed containment.
@@ -227,7 +284,7 @@ func explicitCandidate(opt Options, given string) (*resolved, error) {
 	typed := filepath.Base(opt.Explicit)
 	info, err := os.Stat(p)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("%s: no such file", unreadExplicit(p, typed, opt.AnalysisRoot, given))
+		return nil, &MissingError{Locator: unreadExplicit(p, typed, opt.AnalysisRoot, given), Typed: typed}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", unreadExplicit(p, typed, opt.AnalysisRoot, given), err)
