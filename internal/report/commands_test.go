@@ -2,10 +2,14 @@ package report
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/lucaf/depmag/internal/collect"
 )
 
 func surfaceOf(t *testing.T, dir string, patterns ...string) string {
@@ -364,6 +368,77 @@ func TestModuleAccountingKeepsBothQuantities(t *testing.T) {
 	// removed" readable rather than merely counted.
 	if !strings.Contains(out, "BEFORE") || !strings.Contains(out, "FULLY REMOVED") {
 		t.Errorf("the per-module accounting is not shown:\n%s", out)
+	}
+}
+
+// TestTheTableKeepsItsColumnsApart is the same rule in the surface table. Its
+// two shapes are printed by a line each, and for each shape every two columns
+// differ in some row here, so that neither can print the other's figure.
+//
+// On partialmodule, corp.example/y keeps one of its two packages under either
+// root, so it is in AFF and not in FULL. On deadf0, corp.example/r loses all of
+// its own 19 packages and keeps corp.example/y through corp.example/s, so it is
+// itself the one module affected, and fully removed.
+//
+// impactlocal's table splits what is retained: corp.example/x loses x/xa and
+// keeps x/xb through the local module and x/xc through corp.example/y, so x is
+// affected and not fully removed. There LOST, RETAINED and AFF are 1 in both
+// rows. In a copy whose corp.example/y imports nothing, x loses x/xc too, and
+// nothing is retained by another root.
+func TestTheTableKeepsItsColumnsApart(t *testing.T) {
+	alone := t.TempDir()
+	if err := os.CopyFS(alone, os.DirFS(filepath.Join("..", "collect", "testdata", "impactlocal"))); err != nil {
+		t.Fatal(err)
+	}
+	y := filepath.Join(alone, "vendor", "corp.example", "y", "y.go")
+	if err := os.Chmod(y, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(y, []byte("package y\n\nfunc F() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	yAlone, err := collect.Collect(collect.Options{Dir: filepath.Join(alone, "app"), Patterns: []string{"./cmd/app"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole := []string{"REACH", "LOST", "SHARED", "AFF", "FULL"}
+	split := []string{"REACH", "LOST", "RETAINED", "VIA-LOCAL", "AFF", "FULL"}
+	for _, tc := range []struct {
+		name    string
+		res     *collect.Result
+		columns []string
+		rows    map[string][]int
+	}{
+		{"partialmodule", collectTarget(t, "partialmodule", []string{"./cmd/app"}), whole, map[string][]int{
+			"corp.example/a": {3, 3, 0, 3, 2},
+			"corp.example/b": {2, 2, 0, 2, 1},
+		}},
+		{"deadf0", collectTarget(t, "deadf0", []string{"./cmd/app"}), whole, map[string][]int{
+			"corp.example/r": {20, 19, 1, 1, 1},
+			"corp.example/s": {2, 1, 1, 1, 1},
+		}},
+		{"impactlocal", collectTarget(t, "impactlocal/app", []string{"./cmd/app"}), split, map[string][]int{
+			"corp.example/x": {3, 1, 1, 1, 1, 0},
+			"corp.example/y": {2, 1, 1, 0, 1, 1},
+		}},
+		{"impactlocal, y alone", yAlone, split, map[string][]int{
+			"corp.example/x": {3, 2, 0, 1, 1, 0},
+			"corp.example/y": {1, 1, 0, 0, 1, 1},
+		}},
+	} {
+		out := renderSurface(t, tc.res)
+		header := "DIRECT ROOT " + strings.Join(tc.columns, " ")
+		if !slices.ContainsFunc(strings.Split(out, "\n"), func(l string) bool {
+			return strings.Join(strings.Fields(l), " ") == header
+		}) {
+			t.Errorf("%s: no table headed %q:\n%s", tc.name, header, out)
+		}
+		_, figs := tableRows(t, out, tc.res)
+		for root, want := range tc.rows {
+			if !equalInts(figs[root], want) {
+				t.Errorf("%s, %s: %v = %v, want %v", tc.name, root, tc.columns, figs[root], want)
+			}
+		}
 	}
 }
 

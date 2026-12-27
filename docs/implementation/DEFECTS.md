@@ -11045,8 +11045,8 @@ whose comment at 163–165 names the row), `TestWhoResolvesByMembershipNotByShap
 (`cmd/depmag/main_test.go:191`, its "ambiguous subject" case),
 `TestSubcommandsRenderThroughRun` (`:447`), `TestImpactHintRunsAsPrinted`
 (`:837`, its `edgeremoval` and `reentry` subtests),
-`TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:185`)
-and `TestImpactNotARootSentenceIsAboutF0` (`:214`). The last four hold it
+`TestImpactRedirectsAReachableNonRoot` (`internal/report/commands_test.go:189`)
+and `TestImpactNotARootSentenceIsAboutF0` (`:218`). The last four hold it
 indirectly: `impact`'s redirect adds `--module` exactly when `who` reports the
 bare name as ambiguous. With one external reading resolving as that reading
 instead, three fail: `TestWhoReadingsOfDifferentClasses`
