@@ -757,6 +757,15 @@ flowchart TD
 - A module matched by rules of both classes is refused, exit 2. The same
   pattern written twice, or a malformed pattern, is refused when the file is
   read.
+- The file must have exactly the shape shown above, in UTF-8, or it is refused
+  when it is read, exit 2. The keys are `ownership`, `first_party` and
+  `external`, spelled exactly so, each at most once: `External` is an unknown
+  key. `null` is not accepted for an object, a list or a pattern. Before and
+  after the object there may be only spaces, tabs and line breaks, so a byte
+  order mark is refused too. An escape such as `\ud83d`, which is half of a
+  surrogate pair, is accepted only in a whole pair: a high surrogate immediately
+  followed by a low one in the same string, as in `\ud83d\ude00`. Any key may be
+  left out, and a list may be empty.
 - Every rule that takes code out of the external surface is shown, with how
   much it took out (§4.6).
 

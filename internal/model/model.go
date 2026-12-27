@@ -1081,9 +1081,9 @@ type Counts struct {
 
 // ConfigRef identifies the selected ownership configuration (spec §4.6, §8).
 //
-// A nil *ConfigRef means no configuration was selected. That is distinct from
-// an empty one: an empty file asserts nothing, whereas no file was never
-// consulted.
+// A nil *ConfigRef means no configuration was selected: no file was consulted.
+// That is distinct from a selected file with no declared rules, which asserts
+// nothing.
 type ConfigRef struct {
 	// Sources is non-empty and ordered: workspace, then module origins by
 	// module path, then explicit. One file can be reached by several origins -

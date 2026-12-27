@@ -9,6 +9,7 @@
 package ownership
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,8 +17,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/lucaf/depmag/internal/model"
 )
@@ -435,25 +438,15 @@ func outsideExplicit(r resolved, analysisRoot string) bool {
 	return !inside
 }
 
-// file is the on-disk shape of a configuration.
-type file struct {
-	Ownership struct {
-		FirstParty []string `json:"first_party"`
-		External   []string `json:"external"`
-	} `json:"ownership"`
-}
-
-// parse validates what is a property of the file: that it is JSON, that it
-// matches the schema, and that every pattern is well formed.
+// parse validates what is a property of the file: that it is JSON in the shape
+// of §4.6 and nothing else, and that every pattern is well formed.
 //
 // It does not report that a pattern matched nothing or that two patterns
 // overlap. Those are properties of the graph, which discovery has not looked
 // at; they belong to classification.
 func parse(data []byte) ([]model.OwnershipRule, error) {
-	dec := json.NewDecoder(strings.NewReader(string(data)))
-	dec.DisallowUnknownFields()
-	var f file
-	if err := dec.Decode(&f); err != nil {
+	firstParty, external, err := decode(data)
+	if err != nil {
 		return nil, fmt.Errorf("not a valid configuration: %w", err)
 	}
 
@@ -464,7 +457,7 @@ func parse(data []byte) ([]model.OwnershipRule, error) {
 	for _, group := range []struct {
 		class    string
 		patterns []string
-	}{{"first_party", f.Ownership.FirstParty}, {"external", f.Ownership.External}} {
+	}{{"first_party", firstParty}, {"external", external}} {
 		for _, p := range group.patterns {
 			if err := validPattern(p); err != nil {
 				return nil, err
@@ -489,6 +482,140 @@ func parse(data []byte) ([]model.OwnershipRule, error) {
 		}
 	}
 	return rules, nil
+}
+
+// escapes matches each escape of a JSON text in turn: a surrogate pair whole, a
+// high surrogate's escape immediately followed by a low one's; a surrogate's
+// escape that is in no such pair, which alone is six bytes long; and of any other
+// escape the first two bytes. A pair is in one string, since a quote parts two.
+var escapes = regexp.MustCompile(`\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|u[dD][89a-fA-F][0-9a-fA-F]{2}|.)`)
+
+// decode reads the two lists of a configuration, whose shape is §4.6's exactly:
+// one object with the key ownership, that key's object with the keys
+// first_party and external, and a list of strings for each. Any key may be
+// absent. None may be spelled another way, or appear twice in its object, and
+// null is no object, list or string.
+//
+// The library decides only what is JSON: that the file is one value with
+// nothing but whitespace around it, where each token ends, and what an escape
+// stands for. Decoding into a struct would leave it the schema too, and it is
+// looser there: it matches a key whatever its case, reads null as an absent
+// value, lets a repeated list replace the first, and puts U+FFFD in place of a
+// byte that is not UTF-8 or an escape that is not a character. How it matches
+// keys may also change between Go releases.
+func decode(data []byte) (firstParty, external []string, err error) {
+	if !utf8.Valid(data) {
+		return nil, nil, errors.New("the file is not valid UTF-8")
+	}
+	var value json.RawMessage
+	if err := json.Unmarshal(data, &value); err != nil {
+		return nil, nil, err
+	}
+	for _, e := range escapes.FindAll(data, -1) {
+		if len(e) == len(`\ud800`) {
+			return nil, nil, fmt.Errorf("the escape %s is not part of a surrogate pair, which is a high-surrogate "+
+				"escape immediately followed by a low-surrogate escape in the same string", e)
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber() // so that a number of any size is only a number
+	err = readObject(dec, "the document", map[string]func() error{
+		"ownership": func() error {
+			return readObject(dec, "ownership", map[string]func() error{
+				"first_party": func() error { return readStrings(dec, "first_party", &firstParty) },
+				"external":    func() error { return readStrings(dec, "external", &external) },
+			})
+		},
+	})
+	return firstParty, external, err
+}
+
+// readObject reads the object that comes next, called what in an error. Each
+// of its keys must be one of keys, compared exactly after its escapes are
+// decoded, and appear once; the function there reads the key's value.
+func readObject(dec *json.Decoder, what string, keys map[string]func() error) error {
+	if err := readOpen(dec, what, '{'); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		next, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		key, _ := next.(string)
+		read, known := keys[key]
+		if !known {
+			names := make([]string, 0, len(keys))
+			for name := range keys {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			return fmt.Errorf("%s holds the key %q; it may hold only %s, spelled exactly so",
+				what, key, strings.Join(names, " and "))
+		}
+		if seen[key] {
+			return fmt.Errorf("%s holds the key %q twice", what, key)
+		}
+		seen[key] = true
+		if err := read(); err != nil {
+			return err
+		}
+	}
+	_, err := dec.Token() // the closing brace
+	return err
+}
+
+// readStrings reads the list of strings that comes next, called what in an
+// error, into out.
+func readStrings(dec *json.Decoder, what string, out *[]string) error {
+	if err := readOpen(dec, what, '['); err != nil {
+		return err
+	}
+	for dec.More() {
+		next, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		s, ok := next.(string)
+		if !ok {
+			return fmt.Errorf("%s holds %s where a string is expected", what, kindOf(next))
+		}
+		*out = append(*out, s)
+	}
+	_, err := dec.Token() // the closing bracket
+	return err
+}
+
+// readOpen reads the opening of the object or the list that what must be.
+func readOpen(dec *json.Decoder, what string, open json.Delim) error {
+	next, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if next != open {
+		return fmt.Errorf("%s is %s, not %s", what, kindOf(next), kindOf(open))
+	}
+	return nil
+}
+
+// kindOf is what an error calls the value that a token is or begins.
+func kindOf(t json.Token) string {
+	switch t {
+	case nil:
+		return "null"
+	case json.Delim('{'):
+		return "an object"
+	case json.Delim('['):
+		return "a list"
+	}
+	switch t.(type) {
+	case string:
+		return "a string"
+	case bool:
+		return "a boolean"
+	}
+	return "a number"
 }
 
 // validPattern enforces the language of §4.6: an exact module path, or a

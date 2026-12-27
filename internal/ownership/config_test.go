@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -245,6 +247,229 @@ func TestDiscoveredFailuresAreErrors(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), root) {
 				t.Errorf("a directory leaked into the diagnostic: %v", err)
+			}
+		})
+	}
+}
+
+// §4.6's schema is matched exactly, and the file is that JSON value and nothing
+// else. The JSON library is looser than that, and these documents are where it
+// shows: it takes a key in any case, null for any value, U+FFFD for a byte that
+// is not UTF-8 or a surrogate's escape that is in no pair, and the last of a
+// repeated list, and a decoder does not look past the first value.
+//
+// Through every route, since their locators differ: a .depmag.json discovered in
+// a module and at the root of a workspace, and --config inside the analysis root
+// and outside it. The message is whole where it is ours, and "" where it is the
+// library's.
+func TestAConfigurationMustMatchTheSchemaExactly(t *testing.T) {
+	const (
+		document  = `the document holds the key %q; it may hold only ownership, spelled exactly so`
+		ownership = `ownership holds the key %q; it may hold only external and first_party, spelled exactly so`
+		list      = `["a.example/x"]`
+	)
+	half := func(escape string) string {
+		return "the escape " + escape + " is not part of a surrogate pair, which is a high-surrogate " +
+			"escape immediately followed by a low-surrogate escape in the same string"
+	}
+	type refused struct{ name, body, want string }
+	cases := []refused{
+		// One value, and only JSON's whitespace around it.
+		{"text after the object", valid + " trailing", ""},
+		{"a brace after the object", valid + "}", ""},
+		{"a second object", valid + "\n" + valid, ""},
+		{"a second value, null", valid + " null", ""},
+		{"a no-break space after the object", valid + "\u00a0", ""},
+		{"a no-break space before the object", "\u00a0" + valid, ""},
+		{"a form feed after the object", valid + "\f", ""},
+		{"a vertical tab before the object", "\v" + valid, ""},
+		{"a NUL after the object", valid + "\x00", ""},
+		{"an empty file", "", ""},
+		{"a byte order mark", "\ufeff" + valid, ""},
+
+		// UTF-8, in a pattern, in a key and after the object.
+		{"a byte that is not UTF-8 in a pattern", `{"ownership":{"external":["a.example/` + "\xff" + `"]}}`,
+			"the file is not valid UTF-8"},
+		{"a byte that is not UTF-8 in a key", `{"ownership":{"external` + "\xff" + `":[]}}`, "the file is not valid UTF-8"},
+		{"a byte that is not UTF-8 after the object", valid + "\xff", "the file is not valid UTF-8"},
+		{"UTF-16", "\xff\xfe{\x00}\x00", "the file is not valid UTF-8"},
+
+		// A surrogate's escape that is in no pair: a high one, U+D800 to U+DBFF,
+		// that no low one, U+DC00 to U+DFFF, follows at once in the same string,
+		// or a low one that follows no high one.
+		{"a high half alone", `{"ownership":{"external":["a.example/\ud800"]}}`, half(`\ud800`)},
+		{"a high half, in capitals, before a letter", `{"ownership":{"external":["a.example/\uDBFFx"]}}`, half(`\uDBFF`)},
+		{"a low half alone", `{"ownership":{"external":["a.example/\udc00"]}}`, half(`\udc00`)},
+		{"a high half before another escape", `{"ownership":{"external":["a.example/\ud83d\u0061"]}}`, half(`\ud83d`)},
+		{"the halves in the wrong order", `{"ownership":{"external":["a.example/\ude00\ud83d"]}}`, half(`\ude00`)},
+		{"a pair and a half", `{"ownership":{"external":["a.example/\ud83d\ude00\ude00"]}}`, half(`\ude00`)},
+		{"a half after an escaped backslash", `{"ownership":{"external":["a.example/\\\ud800"]}}`, half(`\ud800`)},
+		{"a half in a key", `{"ownership":{"external\ud800":[]}}`, half(`\ud800`)},
+		{"a high half inside its range", `{"ownership":{"external":["a.example/\ud9ff"]}}`, half(`\ud9ff`)},
+		{"a low half inside its range", `{"ownership":{"external":["a.example/\uddff"]}}`, half(`\uddff`)},
+		{"the last low half", `{"ownership":{"external":["a.example/\udfff"]}}`, half(`\udfff`)},
+		{"two high halves", `{"ownership":{"external":["a.example/\ud800\udbff"]}}`, half(`\ud800`)},
+		{"two low halves", `{"ownership":{"external":["a.example/\udc00\udfff"]}}`, half(`\udc00`)},
+		{"a high half and the escape after the low ones", `{"ownership":{"external":["a.example/\udbff\ue000"]}}`, half(`\udbff`)},
+		{"the escape before the high ones and a low half", `{"ownership":{"external":["a.example/\ud7ff\udc00"]}}`, half(`\udc00`)},
+		{"halves a letter apart", `{"ownership":{"external":["a.example/\ud83dx\ude00"]}}`, half(`\ud83d`)},
+		{"a high half and the text of a low one", `{"ownership":{"external":["a.example/\ud83d\\ude00"]}}`, half(`\ud83d`)},
+		{"halves in two strings", `{"ownership":{"external":["a.example/\ud83d","\ude00"]}}`, half(`\ud83d`)},
+
+		// Each key only as it is spelled, alone or beside the key itself.
+		{"an escaped ownerſhip", `{"owner\u017fhip":{}}`, fmt.Sprintf(document, "ownerſhip")},
+		{"a key of the wrong object", `{"external":` + list + `}`, fmt.Sprintf(document, "external")},
+		{"ownership inside itself", `{"ownership":{"ownership":{}}}`, fmt.Sprintf(ownership, "ownership")},
+		{"an empty key", `{"":{}}`, fmt.Sprintf(document, "")},
+		{"another key", `{"ownership":{},"comment":"x"}`, fmt.Sprintf(document, "comment")},
+
+		// The document's own type.
+		{"null", " \n null \n", "the document is null, not an object"},
+		{"a list", `[]`, "the document is a list, not an object"},
+		{"a string", `"ownership"`, "the document is a string, not an object"},
+		{"a number", `0`, "the document is a number, not an object"},
+		{"false", `false`, "the document is a boolean, not an object"},
+	}
+	add := func(name, body, want string) { cases = append(cases, refused{name, body, want}) }
+	for _, key := range []string{"Ownership", "OWNERSHIP", "ownerſhip", " ownership"} {
+		add(key+" alone", `{"`+key+`":{"external":`+list+`}}`, fmt.Sprintf(document, key))
+		add("ownership and "+key, `{"ownership":{"external":`+list+`},"`+key+`":{}}`, fmt.Sprintf(document, key))
+	}
+	for _, l := range []struct {
+		key, other string
+		near       []string // spellings that are not the key
+	}{
+		{"first_party", "external", []string{"FIRST_PARTY", "firſt_party", "first-party", "first_party "}},
+		{"external", "first_party", []string{"External", "EXTERNAL", " external"}},
+	} {
+		key := l.key
+		for _, near := range l.near {
+			add(near+" alone", `{"ownership":{"`+near+`":`+list+`}}`, fmt.Sprintf(ownership, near))
+			add(key+" and "+near, `{"ownership":{"`+key+`":`+list+`,"`+near+`":[]}}`, fmt.Sprintf(ownership, near))
+		}
+		// Each key once, after its escapes are decoded, whether or not the
+		// second says the same.
+		for name, second := range map[string]string{
+			"twice":                   `"` + key + `":[]`,
+			"twice and the same":      `"` + key + `":` + list,
+			"twice, once escaped":     fmt.Sprintf(`"\u%04x%s":[]`, key[0], key[1:]),
+			"twice, not side by side": `"` + l.other + `":[],"` + key + `":[]`,
+		} {
+			add(key+" "+name, `{"ownership":{"`+key+`":`+list+`,`+second+`}}`, `ownership holds the key "`+key+`" twice`)
+		}
+		// The schema's type at every level, null among the others.
+		for value, kind := range map[string]string{
+			`null`: "null", `"a.example/x"`: "a string", `""`: "a string", `0`: "a number", `false`: "a boolean", `{}`: "an object",
+		} {
+			add(key+" "+value, `{"ownership":{"`+key+`":`+value+`}}`, key+" is "+kind+", not a list")
+		}
+		for value, kind := range map[string]string{
+			`null`: "null", `1e999`: "a number", `true`: "a boolean", list: "a list", `{}`: "an object",
+		} {
+			add(key+" holding "+value, `{"ownership":{"`+key+`":["b.example/y",`+value+`]}}`,
+				key+" holds "+kind+" where a string is expected")
+		}
+	}
+	for name, second := range map[string]string{
+		"twice": `"ownership":{}`, "twice and the same": `"ownership":{"external":` + list + `}`,
+		"twice, once escaped": `"\u006fwnership":{}`,
+	} {
+		add("ownership "+name, `{"ownership":{"external":`+list+`},`+second+`}`, `the document holds the key "ownership" twice`)
+	}
+	for value, kind := range map[string]string{
+		`null`: "null", list: "a list", `""`: "a string", `0`: "a number", `false`: "a boolean",
+	} {
+		add("ownership "+value, `{"ownership":`+value+`}`, "ownership is "+kind+", not an object")
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sum := sha256.Sum256([]byte(tc.body))
+			base := t.TempDir()
+			root := filepath.Join(base, "root")
+			app := filepath.Join(root, "app")
+			write(t, root, tc.body)
+			for _, route := range []struct {
+				locator string
+				opt     Options
+			}{
+				{"workspace:" + FileName, Options{WorkspaceActive: true}},
+				{"module:example.com/app:" + FileName, Options{
+					MatchedModules: []MatchedModule{{Path: "example.com/app", Dir: app}}}},
+				{"--config:app/" + FileName, Options{Explicit: write(t, app, tc.body)}},
+				{"--config:" + hex.EncodeToString(sum[:]), Options{Explicit: write(t, base, tc.body)}},
+			} {
+				route.opt.AnalysisRoot = root
+				got, err := Discover(route.opt)
+				if err == nil {
+					t.Errorf("%s: accepted as %+v", route.locator, got)
+					continue
+				}
+				want := route.locator + ": not a valid configuration: " + tc.want
+				if err.Error() != want && (tc.want != "" || !strings.HasPrefix(err.Error(), want)) {
+					t.Errorf("got  %q\nwant %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// The nearest documents that are configurations: whitespace around the object,
+// objects and lists that declare no rules, a key spelled with an escape, the
+// keys in either order, and patterns that hold a key's text or a character
+// beyond ASCII. Each is the selected configuration, with the rules it states.
+func TestTheNearestDocumentsAreConfigurations(t *testing.T) {
+	none := []model.OwnershipRule{}
+	external := []model.OwnershipRule{{Class: "external", Pattern: "a.example/x"}}
+	for _, tc := range []struct {
+		name, body string
+		want       []model.OwnershipRule
+	}{
+		{"whitespace around the object", " \t\r\n" + `{"ownership":{"external":["a.example/x"]}}` + " \t\r\n\n", external},
+		{"an empty object", `{}`, none},
+		{"an empty ownership", `{"ownership":{}}`, none},
+		{"an empty first_party", `{"ownership":{"first_party":[]}}`, none},
+		{"two empty lists", `{"ownership":{"first_party":[],"external":[]}}`, none},
+		{"a key spelled with an escape", `{"ownership":{"extern\u0061l":["a.example/x"]}}`, external},
+		{"external before first_party", `{"ownership":{"external":["a.example/x"],"first_party":["b.example/y"]}}`,
+			[]model.OwnershipRule{{Class: "first_party", Pattern: "b.example/y"}, {Class: "external", Pattern: "a.example/x"}}},
+		{"patterns spelled as keys", `{"ownership":{"external":["external","ownership"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "external"}, {Class: "external", Pattern: "ownership"}}},
+		{"an escaped pair", `{"ownership":{"external":["a.example/\ud83d\uDE00"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\U0001f600"}}},
+		// The four corners of the range of pairs, and the escapes on each side of
+		// the surrogates.
+		{"the first high half and the first low one", `{"ownership":{"external":["a.example/\ud800\udc00"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\U00010000"}}},
+		{"the first high half and the last low one", `{"ownership":{"external":["a.example/\ud800\udfff"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\U000103ff"}}},
+		{"the last high half and the first low one", `{"ownership":{"external":["a.example/\udbff\udc00"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\U0010fc00"}}},
+		{"the last high half and the last low one", `{"ownership":{"external":["a.example/\udbff\udfff"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\U0010ffff"}}},
+		{"the escape before the surrogates", `{"ownership":{"external":["a.example/\ud7ff"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\ud7ff"}}},
+		{"the escape after the surrogates", `{"ownership":{"external":["a.example/\ue000"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\ue000"}}},
+		{"an escaped backslash and the text of an escape", `{"ownership":{"external":["a.example/\\ud800"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: `a.example/\ud800`}}},
+		{"an escaped U+FFFD", `{"ownership":{"external":["a.example/\ufffd"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\ufffd"}}},
+		{"U+FFFD, written in UTF-8", `{"ownership":{"external":["a.example/` + "\ufffd" + `"]}}`,
+			[]model.OwnershipRule{{Class: "external", Pattern: "a.example/\ufffd"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			got, err := Discover(Options{AnalysisRoot: root, Explicit: write(t, root, tc.body)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got == nil || got.Path != FileName {
+				t.Fatalf("the configuration is not the one selected: %+v", got)
+			}
+			// Never nil: the record states an empty list, not null (§8).
+			if got.DeclaredRules == nil || !slices.Equal(got.DeclaredRules, tc.want) {
+				t.Errorf("declared rules = %#v, want %#v", got.DeclaredRules, tc.want)
 			}
 		})
 	}
