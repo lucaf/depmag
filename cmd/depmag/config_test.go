@@ -103,3 +103,23 @@ func TestAConfigurationNearARefusedOneIsStillApplied(t *testing.T) {
 		})
 	}
 }
+
+// Every command's usage says where a relative --config starts, and the flag's
+// own line stays the one §6.1 lists.
+func TestTheUsageSaysWhereARelativeConfigStarts(t *testing.T) {
+	for name := range commands {
+		got, out, stderr := drRuns([]string{name, "-h"})
+		if got != exitError || out != "" {
+			t.Errorf("%s -h: exit %d, stdout %q", name, got, out)
+		}
+		if !strings.Contains(stderr, "  -config string\n    \townership configuration file\n  -") {
+			t.Errorf("%s -h: the flag's line is not §6.1's alone:\n%s", name, stderr)
+		}
+		if said := strings.Join(strings.Fields(stderr), " "); !strings.Contains(said,
+			"A relative --config path starts at the analysis root, not at the directory you run in. "+
+				"The analysis root is the directory that holds the go.work in use or, "+
+				"where none is in use, the main module's go.mod.") {
+			t.Errorf("%s -h does not say where a relative --config starts:\n%s", name, stderr)
+		}
+	}
+}

@@ -138,6 +138,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stderr, "flags:")
 		fs.PrintDefaults()
+		// §4.6. The flag's own line stays as §6.1 lists it.
+		fmt.Fprint(stderr, "\nA relative --config path starts at the analysis root, not at the directory you\n"+
+			"run in. The analysis root is the directory that holds the go.work in use or,\n"+
+			"where none is in use, the main module's go.mod.\n")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError

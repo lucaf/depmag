@@ -133,7 +133,7 @@ Every command takes these (§6.1):
 | `--tests=exclude` | Analyse the program without tests. The default. |
 | `--tests=include` | Analyse the program with its tests (§10.2). |
 | `--tests=only` | Analyse with tests, then report only what exists because tests are enabled (§10.2). |
-| `--config=FILE` | Use this ownership configuration file (§4.6). |
+| `--config=FILE` | Use this ownership configuration file (§4.6). A relative `FILE` starts at the analysis root, [not at the folder you are in](#where-a-relative---config-starts). |
 | `--allow-download` | Let the Go command download modules and toolchains for this run. Without it, DepMag never touches the network (§9.2). |
 | `--json` | Write one machine-readable document instead of the screen, on exit 0 only (§8.4). |
 
@@ -775,6 +775,23 @@ target matched. If it finds more than one, it stops with a conflict, exit 2;
 it does not merge them. `--config=FILE` names one explicitly; it must agree
 with any file found. A file that cannot be read is an error, never "no
 configuration".
+
+#### Where a relative `--config` starts
+
+A relative `FILE` starts at the **analysis root**, not at the folder you are in
+(§4.6). The analysis root is the folder that holds the `go.work` in use or,
+where none is in use, the main module's `go.mod`. So in a module at `/src/app`,
+from the folder `/src/app/cmd/server`:
+
+| You type | DepMag reads |
+|---|---|
+| `--config=c.json` | `/src/app/c.json` |
+| `--config=cmd/server/c.json` | `/src/app/cmd/server/c.json` |
+| `--config="$PWD/c.json"` | `/src/app/cmd/server/c.json` |
+
+This differs from a target such as `./...`, which is read from the folder you
+are in. If the analysis root is reached through a symbolic link, the path
+starts at the folder the link leads to, so a leading `..` climbs from there.
 
 ## Limitations
 
