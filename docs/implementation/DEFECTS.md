@@ -762,7 +762,7 @@ no test variant, nothing in this entry's argument changes.
 **Closed as not planned, by the owner's decision of 2026-12-28,** with the
 follow-up below that proposed to enforce `CARRIED-FINDINGS.md`. Enforcing the
 rest of `docs/` would mean repairing citations in records that describe past
-work, and in Accepted ADRs, which a candidate may not edit. Measured at
+work, and in Accepted ADRs, which this change may not edit. Measured at
 `cb7d4ca9b63eecfcd250a5a71e95da65748d02cc` with
 `go test -count=1 -v -run TestSpecificationCitationsAreTrue ./internal/docs/`:
 1,412 problems in 24 files, 647 of them in ADRs. The check now covers only

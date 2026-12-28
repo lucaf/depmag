@@ -27,7 +27,7 @@ For how to use DepMag, read the [user manual](USER-MANUAL.md).
 | `internal/reach` | `reach.go`, `owners.go`, `impact.go`, `who.go`, `allpaths.go` | The graph algorithms: first-party closure, direct roots and entry edges, owner sets, edge-removal impact, and `who`'s owners and paths (§2.4 to §3.7, §4.8, §6.4). |
 | `internal/model` | `model.go` | The data: packages, modules, edges, and the result types (§8). No machine-local path. |
 | `internal/report` | `surface.go`, `impact.go`, `who.go`, `packages.go`, `allpaths.go`, `scope.go`, `category.go`, `command.go`, `document.go`, `producer.go`, `report.go`, `origins.go` | Renders a finished result as a screen or as a `--json` document (§6.2 to §6.4, §7, §8.4). It computes nothing the analysis did not. |
-| `internal/docs` | tests only | Keeps the records' line citations and the §11 fixture registry true; run by `make check`. |
+| `internal/docs` | tests only | Keeps `MATRIX-READINGS.md`'s line citations and the §11 fixture registry true; run by `make check`. |
 | `internal/scopecheck`, `internal/corpusownership`, `internal/corpusreport` | programs | Corpus tooling for §14, outside the analyzer: they import no analyzer package and read DepMag's JSON documents. |
 
 ## How the packages depend on each other

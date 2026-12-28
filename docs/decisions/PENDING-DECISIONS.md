@@ -2541,6 +2541,10 @@ below it, from every record that cites it, and each must be rebased in the
 same change. D35 in `docs/implementation/DEFECTS.md` records the property and
 what one correction cost before the citation form changed.
 
+*Lapsed, 2026-12-28:* the paragraph above. Citations in a record that has
+left active work, this one included, are not rebased. `MATRIX-READINGS.md` is
+still checked, so a citation there that an insertion moves is rebased with it.
+
 ## O7, 2026-12-21
 
 Placed here, not in O7, so that no line cited by number moves.

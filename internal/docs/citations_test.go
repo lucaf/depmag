@@ -6,8 +6,8 @@
 // line of another file, and nothing kept the two in step: one insertion into
 // the specification silently moved every citation below it. That happened —
 // 36 citations across DEFECTS.md and PENDING-DECISIONS.md drifted when the
-// E1-E10 batch landed, and a reviewer found them by reading. This asserts them
-// instead.
+// E1-E10 batch landed, and a reviewer found them by reading. This asserts the
+// checked records' citations instead.
 //
 // It lives in a test rather than in a script so that `make check` runs it
 // through `go test ./...` with no new language dependency, and so that the
@@ -50,7 +50,7 @@ const specPath = "spec/depmag_spec.md"
 //     rebased.
 //   - A pin, "at `<commit>`", is written only for a claim about another commit.
 //   - A new note outside the checked records names a section or a symbol and
-//     quotes it. It cites no line.
+//     quotes it.
 //
 // Each record here must exist: enforcement that disappears when a file is
 // renamed is enforcement that fails open, which is the one thing a check like
@@ -1838,9 +1838,9 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 	}
 }
 
-// An empty `enforced` disables the check and every other test here still
-// passes, so the set itself is asserted. What it guards is that a record
-// never LEAVES the set silently. It also fails when a record is added, and
+// An empty `enforced` disables the check, so the set itself is asserted, and
+// not left to the pins the checked records happen to carry. What it guards is
+// that a record never LEAVES the set silently. It also fails when a record is added, and
 // that is a checkpoint, not an obstacle: adding one means adding it here too,
 // in a change a reviewer sees. It does not, and is not meant to, stop a
 // record being added.
