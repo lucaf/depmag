@@ -1,5 +1,10 @@
 # Pending semantic and acquisition decisions
 
+**This record has left active work.** Its existing citations are read at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc`, tagged `archive/records-cb7d4ca`;
+one that names another commit is read at that commit. None is checked or
+rebased after that tag.
+
 **Review input only — NOT normative.** `spec/depmag_spec.md` is the normative
 specification. Nothing here is normative until it has been written into the
 spec, and accepted product behaviour follows the spec and Accepted ADRs. An

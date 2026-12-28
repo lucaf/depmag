@@ -1,5 +1,10 @@
 # Corpus pre-registration (§14.3, §14.4) — twenty repositories
 
+**This record has left active work.** Its existing citations are read at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc`, tagged `archive/records-cb7d4ca`;
+one that names another commit is read at that commit. None is checked or
+rebased after that tag.
+
 **Status: REGISTERED by the owner, 2026-10-13.** This document fixes the
 twenty repositories, pinned revisions, classes, module scopes, target
 universes and selection rules, target patterns, expected module sets, and

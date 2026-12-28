@@ -810,6 +810,8 @@ actionable items at the end of it, relayed.
   implementation changed; the README's status lines added in the candidate
   rel3 moved "`who` accepts `--module`" (`README.md:12` at `996b44b`) to line
   12. Measured by rel3's code re-review; ADR-0007 is Accepted and not edited.
+  *Closed 2026-12-28:* as not planned, by the owner's decision, with the
+  follow-up in D21 that proposed to enforce this file. D21 gives the reason.
 - **A specification sentence for D53.** *Authority presentation.* The
   refusal of a workspace analysis that needs a write to the workspace's
   checksum file (`DEFECTS.md` D53) has no sentence in the specification.

@@ -1,5 +1,10 @@
 # Corpus results (§14)
 
+**This record has left active work.** Its existing citations are read at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc`, tagged `archive/records-cb7d4ca`;
+one that names another commit is read at that commit. None is checked or
+rebased after that tag.
+
 **Status: generated from the owner's archived collection, offline; not a
 continuation decision.** Every calculated result and every numerical
 conclusion in this record is in a generated block, delimited

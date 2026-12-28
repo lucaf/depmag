@@ -1,5 +1,10 @@
 # Known defects
 
+**This record has left active work.** Its existing citations are read at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc`, tagged `archive/records-cb7d4ca`;
+one that names another commit is read at that commit. None is checked or
+rebased after that tag.
+
 Verified defects in the implementation, each reproduced before being recorded.
 
 This file exists because ADR-0003 r7 scoped two defects out of its own change
@@ -752,7 +757,18 @@ are five paths (`TestReportedPackageCountsAggregateVariantsByPath`). The
 label defect stands: on `testdata/matchednotreachable ./cmd/app`, which loads
 no test variant, nothing in this entry's argument changes.
 
-### D21 — The citation check is enforced on five files; the rest of `docs/` carries a backlog
+### D21 — The citation check is enforced on five files; the rest of `docs/` carries a backlog (closed, not planned)
+
+**Closed as not planned, by the owner's decision of 2026-12-28,** with the
+follow-up below that proposed to enforce `CARRIED-FINDINGS.md`. Enforcing the
+rest of `docs/` would mean repairing citations in records that describe past
+work, and in Accepted ADRs, which a candidate may not edit. Measured at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc` with
+`go test -count=1 -v -run TestSpecificationCitationsAreTrue ./internal/docs/`:
+1,412 problems in 24 files, 647 of them in ADRs. The check now reads only
+`MATRIX-READINGS.md` as a source, and no longer reports on other files; the
+comment on `enforced` in `internal/docs/citations_test.go` states the rule
+for citations. The text below is kept as it stood before this decision.
 
 `TestSpecificationCitationsAreTrue` (`internal/docs/citations_test.go`) reads
 every backticked `path:N`, `path:N–M` and bare `:N` under `docs/`. A bare
