@@ -87,12 +87,13 @@ does, and stays. S1-S6 move later lines, so the change that applies them also re
 ## Accepted ADRs
 
 One line is appended at the end of each, under a heading that names ADR-0018. ADR-0005's status line also gains
-`; **Amended:** <date> by ADR-0018`, and ADR-0006's date line, which has an "Amended", `; <date> by ADR-0018`.
+`; **Amended:** <date> by ADR-0018`. ADR-0006's date line and ADR-0008's status line, which have an "Amended", gain
+`; <date> by ADR-0018`.
 - **ADR-0005**, "Every other key of `effective_context` … must match": "Once ADR-0018 is implemented, `tool_tags` is
   compared by §2.2.2's paragraph on tool tags, and not by the rule for every other key."
 - **ADR-0006**, rules 1 and 2: "Once ADR-0018 is implemented, `go list -f '{{context.ToolTags}}' unsafe` also passes
   `-pgo=off`: it loads a package, and rule 2 does not name it."
-- **ADR-0007** (C6), **ADR-0008** (S12, AC3, AC7), **ADR-0009** and **ADR-0010** (their notes on the recorded files)
+- **ADR-0007** (C6), **ADR-0008** (S10, S12, AC3, AC7), **ADR-0009** and **ADR-0010** (their notes on the recorded files)
   and **ADR-0016** (acceptance criterion 2): "Once ADR-0018 is implemented, every document carries `tool_tags` and
   every screen its line, and nothing else changes: the comparisons insert them, and no recorded file is edited."
 
@@ -112,19 +113,22 @@ toolchains, and a scratch copy gave the first six rows' package sets on each (*m
 | *nearest:* `--goarch=arm`, `GOARM=7,softfloat`, `7,hardfloat`, `6` | the first two documents equal; `6` lacks `arm.7` | recording values |
 | *nearest:* `--tags=amd64.v3` with `GOAMD64=v1` | `level3` is added; `amd64.v3` in `tags` only | sorting tags into the lists by their names |
 | `toolchain go1.99.0` in `go.mod`, ambient `GOTOOLCHAIN=auto` | exit 0; the list of the toolchain in use | a run outside the load's environment |
-| the vendor and workspace fixtures; each test mode | the line and the field, equal to the Go command's list | a layout or a load that is left out |
+| the vendor and workspace fixtures; each test mode | the line and the field, the Go command's list in S2's order | a layout or a load that is left out |
 | a `go` that fails that one command | exit 2, nothing on standard output | omitting the field |
+| a `go` that prints `[]` for that one command | `[]` and `tool tags: none` | a list of one empty string |
 | `internal/report`, a constructed context: nil list, empty list; *nearest:* one tag | `[]` and `tool tags: none`, twice; the tag | `null`, or no line for an empty list |
 
 `internal/scopecheck`, on edited documents:
 - One toolchain: equal lists, and `[]` against `[]`, compare; any difference is refused, `[]` against a tag included.
-- Two toolchains: a `goexperiment.` difference compares with a warning that names it, also where the two have the
-  same defaults (go1.26.3, and go1.26.8 with `nogreenteagc`); an `amd64.` difference is refused, alone or beside one.
+- Two toolchains: equal lists give today's toolchain warning and no other. A `goexperiment.` difference compares with
+  a second warning that names it, also where the two have the same defaults (go1.26.3, and go1.26.8 with
+  `nogreenteagc`). An `amd64.` difference is refused, alone or beside one.
 - Absent against `[]`, and against `["goexperiment.x"]`, under one toolchain and under two: refused, and the message
   says "not reported" and by which document. Absent from both: today's exact output.
 
 `internal/corpusownership`, registered against reported: `[]` and `[]`, equal lists, and absent from both are
 admitted. Different lists, `[]` reported but not registered, and `[]` registered but not reported are not.
+`internal/corpusreport`: a document with `tool_tags` is refused, with the corrected message.
 
 ## Reach
 - **Readers.** `scopecheck` follows S3. `internal/corpusownership` accepts a document with or without `tool_tags`,

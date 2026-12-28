@@ -63,15 +63,18 @@ that ADR-0008's status line gains `; <date> by ADR-0017 (the section "Amended by
     default screen and document do not change" and "Default output is unchanged", for this sentence only;
   - *Negative / tradeoffs*, "Without the flag, a sole owner with several paths still reads "current path"" to the
     end of that bullet;
-  - AC7, "passes with its expected files untouched"; the old sentence where it quotes it for case 01, for `condSole`
-    and for cases 17 and 18; and "never by the implementation under test", for the lines under *Reach*;
+  - AC7, "passes with its expected files untouched", with its annotation "The files will stay untouched"; the old
+    sentence where it quotes it for case 01, for `condSole` and for cases 17 and 18; and, for the lines under *Reach*,
+    "what a build without `--all-paths` prints, captured by the baseline README's procedure". Its next words, "never
+    by the implementation under test", stand: those lines are written from this record;
   - in the exceptions for D19 and D71, "among them those of the sole-owner cases AC7 concerns" and "the sole-owned
-    sentence AC7 pins there is as captured"; and "it holds of the other 31", under ADR-0016. E11 and P2 quote the
-    specification of their time and stay as history.
+    sentence AC7 pins there is as captured"; and "it holds of the other 31", under ADR-0016. E11, P2 and P9
+    give the specification's text of their time and stay as history.
 - **ADR-0007** (C6, condition D), **ADR-0009** (its notes on the `who` baseline) and **ADR-0010** (*The who-baseline
   captures and their provenance*, "are not edited or regenerated"): "Once ADR-0017 is implemented, the removal
   condition of a complete result with one owner is excepted, and nothing else: its two lines in cases 01, 07, 11, 17
-  and 18 of the `who` baseline are edited, and that baseline's README is their provenance."
+  and 18 of the `who` baseline are edited, and that baseline's README is their provenance. The statements above that
+  other expected files are as captured, or that the capture is their provenance, do not hold of these lines."
 
 ## Fixtures
 
