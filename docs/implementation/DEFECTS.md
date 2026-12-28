@@ -765,8 +765,8 @@ rest of `docs/` would mean repairing citations in records that describe past
 work, and in Accepted ADRs, which a candidate may not edit. Measured at
 `cb7d4ca9b63eecfcd250a5a71e95da65748d02cc` with
 `go test -count=1 -v -run TestSpecificationCitationsAreTrue ./internal/docs/`:
-1,412 problems in 24 files, 647 of them in ADRs. The check now reads only
-`MATRIX-READINGS.md` as a source, and no longer reports on other files; the
+1,412 problems in 24 files, 647 of them in ADRs. The check now covers only
+`MATRIX-READINGS.md`'s citations, and no longer reports on other files; the
 comment on `enforced` in `internal/docs/citations_test.go` states the rule
 for citations. The text below is kept as it stood before this decision.
 
