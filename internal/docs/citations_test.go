@@ -41,8 +41,8 @@ const specPath = "spec/depmag_spec.md"
 // enforced lists the only records whose citations are checked. What they cite
 // is a destination: any file of the repository, a record outside this list
 // among them, is opened and must carry what the citation says of it.
-// TestACommitThatPinsNothingIsText also scans the other records under
-// docs/, for a property of the scanner and not for whether a citation is true.
+// TestPinsChangeNoAnchor also scans every record under docs/, for a property of
+// the scanner and not for whether a citation is true.
 //
 // The rule for citations:
 //   - A record that has left active work is read at its archive commit, named

@@ -15,10 +15,10 @@ defect in `DEFECTS.md` (D37, D40), and that filing, not this record, is the
 spec-bound part.
 
 **What checks it, and what does not.** The citation check
-(`internal/docs/citations_test.go`) checks the citations of only the
-records its `enforced` list names, and this file is the only one there, so a
-stale line citation here fails the check. What this file cites is opened wherever it is,
-a record that has left active work included. This file was first report-only,
+(`internal/docs/citations_test.go`) checks the citations of only the records
+its `enforced` list names, and this file is the only one there, so a stale line
+citation here fails the check. What this file cites is opened wherever it is, a
+record that has left active work included. This file was first report-only,
 and was added to `enforced` by the owner's direction of 2026-09-27, when it
 reported no problem. The entry cannot silently point at a missing file, since
 the check asserts that every entry in `enforced` can be read, and it cannot
