@@ -15,20 +15,20 @@ defect in `DEFECTS.md` (D37, D40), and that filing, not this record, is the
 spec-bound part.
 
 **What checks it, and what does not.** The citation check
-(`internal/docs/citations_test.go`) walks every Markdown file under `docs/`
-and enforces only the files its `enforced` list names; every other file it
-walks is reported, not failed. This file was first report-only, and was added
-to `enforced` by the owner's direction of 2026-09-27, when it reported no
-problem, so a stale line citation here now fails the check. The entry cannot
-silently point at an unwalked file, since the check asserts that every entry
-in `enforced` is reached by its own walk of `docs/`, and it cannot silently
-leave, since the enforced set is itself asserted. What is still not checked
-is the registry: no Go file is scanned as a citing file, so the registry's
-references into this record are by identifier only. Measured by reading
-the check as this entry was last changed: "every other file under docs/ is
-reported" (`internal/docs/citations_test.go:41`); the list itself, `var
-enforced` (`:56`); the walk, `markdownUnderDocs` (`:1367`); and the assertion
-"is in `enforced` but the docs/ walk does not reach it" (`:1710`).
+(`internal/docs/citations_test.go`) reads as sources only the files its
+`enforced` list names, and this file is the only one there, so a stale line
+citation here fails the check. What this file cites is opened wherever it is,
+a record that has left active work included. This file was first report-only,
+and was added to `enforced` by the owner's direction of 2026-09-27, when it
+reported no problem. The entry cannot silently point at a missing file, since
+the check asserts that every entry in `enforced` can be read, and it cannot
+silently leave, since the enforced set is itself asserted. What is still not
+checked is the registry: no Go file is scanned as a citing file, so the
+registry's references into this record are by identifier only. Read in the
+check as this entry was last changed: `enforced` lists "the only files scanned
+as sources of citations" (`internal/docs/citations_test.go:41–42`); the list
+itself, `var enforced` (`:57`); and the assertion "is in `enforced` but cannot
+be read" (`:1668`).
 
 **How a ruling is cited.** By its identifier, the date and the ruling's
 label, as the registry's references already are: "owner's ruling of

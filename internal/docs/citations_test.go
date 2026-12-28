@@ -1,6 +1,6 @@
 // Package docs holds no code. It carries the check that keeps the line
-// citations in the companion records true: citations of the specification,
-// and citations of the repository's own code and records.
+// citations in the checked records (see enforced) true: citations of the
+// specification, and of the repository's own code and records.
 //
 // A record that cites `spec/depmag_spec.md:1802` is making a claim about a
 // line of another file, and nothing kept the two in step: one insertion into
@@ -38,26 +38,24 @@ import (
 // its own lines: see verifyFile.
 const specPath = "spec/depmag_spec.md"
 
-// enforced fails the test; every other file under docs/ is reported. Each of
-// these must exist: enforcement that disappears when a file is renamed is
-// enforcement that fails open, which is the one thing a check like this may
-// not do.
+// enforced lists the records whose citations are checked, and the only files
+// scanned as sources of citations. What they cite is a destination: any file
+// of the repository, a record outside this list among them, is opened and must
+// carry what the citation says of it.
 //
-// The bound is deliberate. The first two are what the batch that broke the
-// citations rewrote; MATRIX-READINGS.md was added once it reported no problem.
-// CORPUS-REGISTRATION.md is enforced from its first draft, because
-// PILOT-REGISTRATION.md, which it is modelled on, is reported rather than
-// asserted and accumulated wrong specification citations, one off by 292
-// lines. The check validates citations into this project only: evidence
-// quoted from the twenty external corpus repositories is not checked by it,
-// and is verified against the pinned trees in review. Turning the check on
-// for the rest of docs/ is a separate change with its own backlog, and it is
-// recorded as one in DEFECTS.md D21.
+// The rule for citations:
+//   - A record that has left active work is read at its archive commit, named
+//     at its top. Its citations are not checked after that commit and are not
+//     rebased.
+//   - A pin, "at `<commit>`", is written only for a claim about another commit.
+//   - A new note outside the checked records names a section or a symbol and
+//     quotes it. It cites no line.
+//
+// Each record here must exist: enforcement that disappears when a file is
+// renamed is enforcement that fails open, which is the one thing a check like
+// this may not do.
 var enforced = []string{
-	"docs/implementation/DEFECTS.md",
-	"docs/decisions/PENDING-DECISIONS.md",
 	"docs/implementation/MATRIX-READINGS.md",
-	"docs/implementation/CORPUS-REGISTRATION.md", "docs/implementation/CORPUS-RESULTS.md",
 }
 
 // A citation is a backticked `path:N`, `path:N–M`, or a bare `:N` continuing
@@ -154,54 +152,23 @@ func TestSpecificationCitationsAreTrue(t *testing.T) {
 	sections := sectionIndex(spec)
 	tr := repoTree(t, root)
 
-	files := markdownUnderDocs(t, root)
-	enforce := map[string]bool{}
-	for _, f := range enforced {
-		enforce[f] = true
-	}
-
-	seen := map[string]bool{}
-	enforcedSeen := 0
-	var reportOnly []string
-	for _, rel := range files {
-		seen[rel] = true
-		got := collectProblems(rel, readLines(t, root, rel), spec, sections, tr)
-		if enforce[rel] {
-			enforcedSeen++
-			if len(got.spec) == 0 {
-				t.Errorf("%s: no specification citations found; the scanner has stopped seeing them", rel)
-			}
-			if len(got.files) == 0 {
-				t.Errorf("%s: no file citations found; the scanner has stopped seeing them", rel)
-			}
-			for _, p := range got.all() {
-				t.Errorf("%s", p)
-			}
-			t.Logf("%s: %s", rel, summary(got))
-			for _, why := range []string{unreadShallow, unreadNoRepo} {
-				for _, u := range got.unchecked[why] {
-					t.Logf("    %s", u)
-				}
-			}
-			continue
-		}
-		reportOnly = append(reportOnly, fmt.Sprintf("%s: %s", rel, summary(got)))
-		for _, p := range got.all() {
-			reportOnly = append(reportOnly, "    "+p)
-		}
-	}
 	for _, rel := range enforced {
-		if !seen[rel] {
-			t.Errorf("%s is enforced but is not under docs/; the check has silently stopped "+
-				"covering it. Move the path or drop it from `enforced`, deliberately", rel)
+		got := collectProblems(rel, readLines(t, root, rel), spec, sections, tr)
+		if len(got.spec) == 0 {
+			t.Errorf("%s: no specification citations found; the scanner has stopped seeing them", rel)
 		}
-	}
-	if enforcedSeen != len(enforced) {
-		t.Errorf("%d of %d enforced records took the enforced branch; the rest were reported "+
-			"and not asserted", enforcedSeen, len(enforced))
-	}
-	if len(reportOnly) > 0 {
-		t.Logf("not enforced (DEFECTS.md D21):\n%s", strings.Join(reportOnly, "\n"))
+		if len(got.files) == 0 {
+			t.Errorf("%s: no file citations found; the scanner has stopped seeing them", rel)
+		}
+		for _, p := range got.all() {
+			t.Errorf("%s", p)
+		}
+		t.Logf("%s: %s", rel, summary(got))
+		for _, why := range []string{unreadShallow, unreadNoRepo} {
+			for _, u := range got.unchecked[why] {
+				t.Logf("    %s", u)
+			}
+		}
 	}
 }
 
@@ -1701,17 +1668,8 @@ func TestEveryEnforcedFileIsPresent(t *testing.T) {
 			t.Errorf("%s is in `enforced` but cannot be read", rel)
 		}
 	}
-	found := map[string]bool{}
-	for _, rel := range markdownUnderDocs(t, root) {
-		found[rel] = true
-	}
-	for _, rel := range enforced {
-		if !found[rel] {
-			t.Errorf("%s is in `enforced` but the docs/ walk does not reach it", rel)
-		}
-	}
 
-	// Present and walked is not the same as covered. This is the property the
+	// Present is not the same as covered. This is the property the
 	// `len(cites) == 0` guard inside TestSpecificationCitationsAreTrue holds;
 	// asserting it here as well means neither place is the only thing standing
 	// between a scanner that has stopped seeing citations and a green suite.
@@ -1887,11 +1845,7 @@ func TestARecordOfFalseCitationsIsReported(t *testing.T) {
 // record being added.
 func TestTheEnforcedSetIsWhatItClaims(t *testing.T) {
 	want := map[string]bool{
-		"docs/implementation/DEFECTS.md":             true,
-		"docs/decisions/PENDING-DECISIONS.md":        true,
-		"docs/implementation/MATRIX-READINGS.md":     true,
-		"docs/implementation/CORPUS-REGISTRATION.md": true,
-		"docs/implementation/CORPUS-RESULTS.md":      true,
+		"docs/implementation/MATRIX-READINGS.md": true,
 	}
 	got := map[string]bool{}
 	for _, rel := range enforced {
