@@ -141,7 +141,7 @@ var originRuns = []originRun{
 	// F3: an unowned path beside an owner.
 	{name: "F3 who", adds: "corp.example/aaa", dir: "lone", args: "who --tests=include --module ./app corp.example/aaa",
 		facts:  "aaa; owners aaa; rooted false; boundaries -; origins std:testing",
-		has:    []string{controlledBy + "    through " + stdTesting + notSufficient},
+		has:    []string{controlledBy + "    through " + stdTesting + notSufficient + "\nDirect root\n"},
 		hasNot: not(noAdvice)},
 	{name: "F3 a root-owned subject", adds: "corp.example/aaa", dir: "lone", args: "who --tests=include --module ./app corp.example/tdep",
 		facts: "tdep; owners tdep; rooted true; boundaries -; origins -", hasNot: []string{"INCOMPLETE"}},

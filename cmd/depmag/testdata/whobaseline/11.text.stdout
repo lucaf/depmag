@@ -33,8 +33,8 @@ Ownership
   sole owner: corp.example/tdep   (ownership cardinality 1)
 
 Removal condition
-  Eliminating corp.example/tdep's current path to this module makes it unreachable
-  from the selected target.
+  Under the current graph, every path from corp.example/tdep to this module
+  must be eliminated before it becomes unreachable from the selected target.
 
 Direct root
   corp.example/tdep is itself a direct root of "./...".

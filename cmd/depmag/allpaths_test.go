@@ -34,6 +34,9 @@ type allPathsCase struct {
 	// more than one listed path prints in place of the sole-owned one, as the
 	// screen wraps it; "" where the condition is worded as without the flag.
 	several string
+	// sole is the sentence it takes the place of; "" for a module subject,
+	// whose sentence is soleSentences'.
+	sole string
 }
 
 func severalSentence(root string) string {
@@ -58,6 +61,18 @@ var allPathsCases = []allPathsCase{
 				{"corp.example/a", "corp.example/a/c", "corp.example/a/d", "corp.example/y"},
 			},
 		}, several: severalSentence("corp.example/a")},
+	// The same paths for a package subject, which both sentences name as one.
+	{name: "diamond package", dir: "diamond", args: []string{"--package", "./cmd/app", "corp.example/y"},
+		want: map[string][][]string{
+			"corp.example/a": {
+				{"corp.example/a", "corp.example/a/d", "corp.example/y"},
+				{"corp.example/a", "corp.example/a/b", "corp.example/a/d", "corp.example/y"},
+				{"corp.example/a", "corp.example/a/c", "corp.example/a/d", "corp.example/y"},
+			},
+		}, sole: solePackageSentence,
+		several: "  Under the current graph, every listed path from corp.example/a to this\n" +
+			"  package must be eliminated before it becomes unreachable from the selected\n" +
+			"  target.\n"},
 	// AC2.1: a path through another root's head.
 	{name: "edgeremoval", dir: "edgeremoval", args: []string{"--module", "./cmd/app", "corp.example/c"},
 		want: map[string][][]string{
@@ -290,9 +305,11 @@ func expectedScreen(t *testing.T, off string, c allPathsCase) string {
 		for r := range c.want {
 			root = r
 		}
-		sole := "  Eliminating " + root + "'s current path to this module makes it unreachable\n" +
-			"  from the selected target.\n"
-		if strings.Count(out, sole) != 1 {
+		sole := c.sole
+		if sole == "" {
+			sole = soleSentences[root]
+		}
+		if sole == "" || strings.Count(out, sole) != 1 {
 			t.Fatalf("the flag-off screen does not print the sole-owned sentence once:\n%s", off)
 		}
 		out = strings.Replace(out, sole, c.several, 1)

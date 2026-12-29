@@ -25,5 +25,5 @@ Ownership
   sole owner: corp.example/r   (ownership cardinality 1)
 
 Removal condition
-  Eliminating corp.example/r's current path to this module makes it unreachable
-  from the selected target.
+  Under the current graph, every path from corp.example/r to this module must
+  be eliminated before it becomes unreachable from the selected target.

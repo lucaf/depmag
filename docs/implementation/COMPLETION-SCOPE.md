@@ -302,3 +302,10 @@ D43 and D49 together is to be read with the items above for those entries,
 which say what each entry records and decide nothing further. Every entry of
 the table that this note does not name is still under *Open* in `DEFECTS.md`;
 whether its row's basis still describes it was not checked for this note.
+
+## Status note, 2026-12-29
+
+Records only. *Pending questions and ADR-0008 S8* says that the general adequacy
+of the default sole-owner sentence, for a sole owner with several paths, is open.
+ADR-0017, which the owner accepted on 2026-12-28, decides it: on a complete result
+with one owner, `who` says that every path from that owner must be eliminated.

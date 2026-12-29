@@ -65,7 +65,13 @@ func pathLines(w *bytes.Buffer, paths [][]model.PackageID) {
 // sole-owned sentence is printed. Without the flag no owner has listed paths,
 // so it is never reached.
 func severalPaths(w *bytes.Buffer, o model.OwnershipResult) {
-	para(w, "  ", fmt.Sprintf("Under the current graph, every listed path from %s to this %s "+
+	solePaths(w, o, "every listed path")
+}
+
+// solePaths is §6.4's removal sentence for a complete result with exactly one
+// owner, which names the paths that must be eliminated.
+func solePaths(w *bytes.Buffer, o model.OwnershipResult, which string) {
+	para(w, "  ", fmt.Sprintf("Under the current graph, %s from %s to this %s "+
 		"must be eliminated before it becomes unreachable from the selected target.",
-		o.Owners[0].Root, o.SubjectKind))
+		which, o.Owners[0].Root, o.SubjectKind))
 }

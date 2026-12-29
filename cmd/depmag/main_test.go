@@ -764,9 +764,10 @@ var (
 		`\b(its|the|this\s+subject's)\s+((sole|only|shared)\s+)?owner\s+is\s+[\w.-]+\.[\w.-]+/`)
 	whoZeroOwners = regexp.MustCompile(`(?i)\b(0|zero|no|none)\s+(direct[- ]root\s+)?owners\b|\bno\s+direct[- ]root\s+owner\b`)
 	// internal/report's condQualified, condNotSufficient, condNoOwner,
-	// condShared, condSole.
+	// condShared, and the words condSole's sentence shares with the one
+	// --all-paths adds. TestWhoSoleOwnedCondition holds the last to a screen.
 	whoRemovalConditions = []string{"may not be sufficient", "necessary but not sufficient", "cannot remove it",
-		"No single root is sufficient", "makes it unreachable from"}
+		"No single root is sufficient", "before it becomes unreachable from"}
 )
 
 // checkWhoNonExternalWording holds the non-external `who` answer to the

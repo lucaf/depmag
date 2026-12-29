@@ -29,8 +29,9 @@ var whoBaselineOrigins = map[string]recordedOrigins{
 // testdata/whobaseline/cases.json was run by a binary built from 46452cc,
 // before --packages existed, and its exit status, stdout and stderr are
 // compared here byte for byte, but for the lines of cases 10, 11 and 14 edited
-// on D71 and D19, and of cases 09 and 15 edited on ADR-0016,
-// which testdata/whobaseline's README records, line by line.
+// on D71 and D19, of cases 09 and 15 edited on ADR-0016, and of cases 01, 07,
+// 11, 17 and 18 edited on ADR-0017, which testdata/whobaseline's README
+// records, line by line.
 //
 // The context is held by flags (--goos=linux --goarch=amd64 --cgo=0), so the
 // bytes do not follow the host. The invoked toolchain's version, which no
@@ -48,7 +49,8 @@ var whoBaselineOrigins = map[string]recordedOrigins{
 // projection and order are held by the hand-derived tests, not here. Cases
 // 17 and 18 are ADR-0008 AC7's: the default screen and document of a
 // complete sole owner with several paths, which --all-paths must leave as
-// the build before it printed them.
+// the build before it printed them, but for the removal condition, whose two
+// lines are ADR-0017's.
 func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 	inheritNoGoflags(t)
 	var m struct {

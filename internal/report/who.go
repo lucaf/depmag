@@ -160,7 +160,10 @@ func incompleteness(w *bytes.Buffer, o model.OwnershipResult) {
 // a classification is then advised only where a `local` module is among them.
 //
 // The wording of the shared and sole-owned shapes is the specification's
-// (§6.4). The zero-owner shape is ADR-0016's, and says "owns": a direct root
+// (§6.4). The sole-owned one says "every path" although the screen shows one
+// shortest path: in a complete result every path to the subject is that
+// owner's, so all of them must go, and nothing has to be counted to say so
+// (ADR-0017). The zero-owner shape is ADR-0016's, and says "owns": a direct root
 // can reach the subject by re-entering F0, and cutting the direct-root entry
 // edges alone still leaves the subject reachable.
 func removalCondition(w *bytes.Buffer, o model.OwnershipResult, target string, paths map[model.ModuleID][][]model.PackageID) {
@@ -189,9 +192,7 @@ func removalCondition(w *bytes.Buffer, o model.OwnershipResult, target string, p
 	case len(paths[o.Owners[0].Root]) > 1: // --all-paths only: severalPaths says when and why
 		severalPaths(w, o)
 	default:
-		fmt.Fprintf(w, "  Eliminating %s's current path to this %s makes it unreachable\n",
-			o.Owners[0].Root, o.SubjectKind)
-		fmt.Fprintln(w, "  from the selected target.")
+		solePaths(w, o, "every path")
 	}
 }
 

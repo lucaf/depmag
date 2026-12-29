@@ -205,3 +205,38 @@ fails the insertion, and so does one without `ownerless_external_packages`, or,
 where an origin is stated for its answer, without `unowned_path_boundaries`.
 "Every other byte is the capture's", above, excepts these two lists as well, and
 the program's output is still never altered.
+
+## Cases 01, 07, 11, 17 and 18, on ADR-0017 (2026-12-29)
+
+The text files of these five cases are no longer the captures throughout. Each
+subject has one owner and a complete answer, and the captured screens said that
+eliminating that owner's "current path" makes the subject unreachable. An owner
+can have more paths than the one shown, as in cases 17 and 18, so ADR-0017,
+which the owner accepted on 2026-12-28, says "every path". Two lines changed in
+each file: lines 28 and 29 of `01.text.stdout`, 26 and 27 of `07.text.stdout`,
+36 and 37 of `11.text.stdout`, 26 and 27 of `17.text.stdout`, and 28 and 29 of
+`18.text.stdout`. In 01, 07 and 18 they now read, with `corp.example/r`,
+`corp.example/a` and `example.com/ext` for ROOT:
+
+```text
+  Under the current graph, every path from ROOT to this module must
+  be eliminated before it becomes unreachable from the selected target.
+```
+
+and in 11 and 17, with `corp.example/tdep` and `corp.example/auth`:
+
+```text
+  Under the current graph, every path from ROOT to this module
+  must be eliminated before it becomes unreachable from the selected target.
+```
+
+This too is the second case named under *Regenerating*: a decision that this
+baseline no longer describes, for those lines only. This section is their
+provenance. They were written from ADR-0017, which gives the words and where
+each line breaks, and not taken from a build. Every other line of the five files
+is as captured, but for line 40 of `11.text.stdout`, which the section on D71
+gives. The sections above say that the lines and files they do not name are as
+captured, and that cases 17 and 18 are the captures of 2026-11-03; that no longer
+holds of these lines. The text hashes that `original_context_check` records for cases
+01, 07 and 11 describe the 2,610-case comparison's output, as before, and not
+these files. The JSON files do not change: no document holds the sentence.

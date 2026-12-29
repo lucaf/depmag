@@ -591,8 +591,11 @@ Removal condition
 The removal condition has these forms:
 
 - **Sole owner.** Ask about `corp.example/y/p1` in the same folder: only `a`
-  reaches it, and the condition reads "Eliminating corp.example/a's current
-  path to this package makes it unreachable from the selected target."
+  reaches it, and the condition reads "Under the current graph, every path
+  from corp.example/a to this package must be eliminated before it becomes
+  unreachable from the selected target." It says "every path" whether that root
+  has one path or many. `--all-paths` lists them, and where it lists more than
+  one the condition says "every listed path".
 - **Shared.** As above: no single root is enough, all of their paths must go.
   DepMag does not search which subset of roots to drop; it lists the owners
   so you can see that yourself (§3.7).
@@ -980,8 +983,8 @@ repositories on WSL's own Linux filesystem.
 
 ## Where the examples come from
 
-Every example in this manual but the last two rows' was printed on 2026-12-21
-by a DepMag binary built from commit
+Every example in this manual but the last two rows' and the sole owner's removal
+condition was printed on 2026-12-21 by a DepMag binary built from commit
 `dfd94df888630610e254b6efcf8d2c3db34671be` of this repository with
 `go build -o depmag ./cmd/depmag`, on go1.27.1, darwin/arm64.
 Each ran with `GOFLAGS` empty, `GOWORK` unset, and `GOMODCACHE` an empty
@@ -991,6 +994,10 @@ They were run again on 2026-12-26 with a binary built from commit
 `ec1654fdc51e220e7c9370d12f25086e4e8b7b05`, on the same toolchain and platform,
 and printed the same words, apart from the `produced by` line. So did the
 example of the `GOFLAGS` warning and the `go list` runs, below.
+
+The sole owner's removal condition is newer than both commits: ADR-0017 gave it
+its words. It was printed on 2026-12-29, run as above, by a binary built from the
+change that implements that decision.
 
 The `GOFLAGS` warning is newer than the first of these commits. It was printed
 on 2026-12-22 by a binary built with the same command and toolchain from commit

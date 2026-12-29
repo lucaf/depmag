@@ -25,5 +25,5 @@ Ownership
   sole owner: example.com/ext   (ownership cardinality 1)
 
 Removal condition
-  Eliminating example.com/ext's current path to this module makes it unreachable
-  from the selected target.
+  Under the current graph, every path from example.com/ext to this module must
+  be eliminated before it becomes unreachable from the selected target.

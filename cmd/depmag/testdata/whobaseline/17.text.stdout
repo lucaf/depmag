@@ -23,8 +23,8 @@ Ownership
   sole owner: corp.example/auth   (ownership cardinality 1)
 
 Removal condition
-  Eliminating corp.example/auth's current path to this module makes it unreachable
-  from the selected target.
+  Under the current graph, every path from corp.example/auth to this module
+  must be eliminated before it becomes unreachable from the selected target.
 
 Direct root
   corp.example/auth is itself a direct root of ./cmd/v.

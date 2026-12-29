@@ -30,7 +30,7 @@ const (
 	condQualified = "Eliminating the listed root paths is necessary but may not be sufficient."
 	condNoOwner   = "No direct root owns this subject, so cutting the direct-root entry edges alone cannot remove it."
 	condShared    = "No single root is sufficient."
-	condSole      = "makes it unreachable from the selected target."
+	condSole      = "Under the current graph, every path from"
 	// Where some origin is not a `local` module (§4.8, ADR-0016).
 	condNotSufficient = "Eliminating the listed root paths is necessary but not sufficient: every path " +
 		"through the origins above must be eliminated as well."
@@ -68,8 +68,8 @@ func TestWhoScreensTakeTheSpecsShapes(t *testing.T) {
 			[]string{
 				"Subject package corp.example/y/p1",
 				"sole owner: corp.example/a (ownership cardinality 1)",
-				"Eliminating corp.example/a's current path to this package makes it unreachable " +
-					"from the selected target.",
+				"Under the current graph, every path from corp.example/a to this package must be " +
+					"eliminated before it becomes unreachable from the selected target.",
 				"shortest path: corp.example/a -> corp.example/y/p1",
 			},
 			[]string{"INCOMPLETE", "Per-owner counts overlap", condShared}},
