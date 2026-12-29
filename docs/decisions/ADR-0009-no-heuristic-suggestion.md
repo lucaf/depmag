@@ -1180,3 +1180,11 @@ says that the `who` baseline's files are kept as captured. Beside those lines an
 the ones the notes above except, the implementation of ADR-0016 corrects the
 "about" text of the baseline's `cases.json`, on the owner's decision, and no other
 member of that file.
+
+## Note — the removal condition of a sole owner since ADR-0017
+
+Once ADR-0017 is implemented, the removal condition of a complete result with
+one owner is excepted, and nothing else: its two lines in cases 01, 07, 11, 17
+and 18 of the `who` baseline are edited, and that baseline's README is their
+provenance. The statements above that other expected files are as captured, or
+that the capture is their provenance, do not hold of these lines.

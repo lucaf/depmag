@@ -1920,15 +1920,15 @@ Ownership
   sole owner: k8s.io/client-go   (ownership cardinality 1)
 
 Removal condition
-  Eliminating client-go's current path to this module makes it unreachable
-  from the selected target.
+  Under the current graph, every path from k8s.io/client-go to this module
+  must be eliminated before it becomes unreachable from the selected target.
 ```
 
 #### Removal condition is mandatory
 
 Listing owners is not sufficient. The user is asking what must stop happening for the dependency to disappear. Every `who` result for an external subject states that explicitly, including one that no `R_X` contains, whose condition is qualified (§4.8). `R_X` holds external packages only (§3.4), so an external subject is one an `R_X` can contain, whether or not any does, and its condition is stated over the roots whose `R_X` contains it. A first-party, `local` or standard-library subject is one no `R_X` can contain, so there are no such roots, and its answer states no condition (subject resolution, above).
 
-Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor.
+Precision: the roots themselves need not be removed. Their *paths* to the subject must be eliminated, which may happen through an upgrade or a refactor. A complete result with exactly one owner says that every path from that owner must be eliminated, whether it has one or many, and does not say how many; for a package subject it reads "this package".
 
 #### Paths
 
@@ -2672,8 +2672,9 @@ payload carries:
   not change the graph. It is present whatever the number of owners, so a
   subject with none has `owners: []` beside it. Under `--tests=only`,
   `paths` is not projected (§10.2). `requires_all_ownership_paths` is the
-  same with or without the flag. A `not_third_party` answer carries neither
-  field.
+  same with or without the flag. It is true where the subject has two owners
+  or more; false does not say that eliminating one path is enough. A
+  `not_third_party` answer carries neither field.
 - `"not_third_party"`: a reachable subject that is not external (§6.4). It
   carries `subject` and `readings`, one per reading the answer names, package
   first: `{ "kind": "package", "module": M }`, with `M` null for a
@@ -3135,7 +3136,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | staging-module monorepo | ownership at scale | large `local` bucket without config; correct surface with config |
 | `golang.org/x/*` | grouping | counted external, grouped separately |
 | a module path adjacent to the group prefix | grouping | `golang.org/xyz` counted in other external |
-| reverse sole-owned module | `who` | one owner; with `--all-paths`, exactly that owner's paths and no other, in §8.4's order, and on a complete result whose owner has more than one listed path, paths that print alike counted once, a removal condition saying that every listed path must be eliminated, the sole-owned sentence when it has one listed path, and the qualified condition on an incomplete result however many paths it has |
+| reverse sole-owned module | `who` | one owner; on a complete result without `--all-paths`, a removal condition saying that every path from that owner must be eliminated; with `--all-paths`, exactly that owner's paths and no other, in §8.4's order, and on a complete result whose owner has more than one listed path, paths that print alike counted once, a removal condition saying that every listed path must be eliminated, the sole-owned sentence when it has one listed path, and the qualified condition on an incomplete result however many paths it has |
 | reverse shared module | `who` | all owners shown, all paths required, which is the removal condition: every owner's paths must be eliminated before the subject becomes unreachable, and it does not say which paths are listed; with `--packages`, exactly one row per package path in the reported distinct packages under the selected test policy and no other, rows in ascending byte order of package path, each naming exactly that path's owners, the union over its variants, in ascending byte order of root path, and a package with no owner kept as an ownerless row at its own position; with `--all-paths`, each owner lists exactly its paths and no other, in §8.4's order, each from the head of one of its entry edges to the first subject node, through no node of `F0` and through another root's head where its walk passes one, each printed sequence once, `shortest_path` exactly as without the flag and among them, and `requires_all_ownership_paths` as without the flag |
 | reverse package query | `who` package mode | exact package ownership; with `--packages`, one row for the package, naming exactly its owners or stating it ownerless, when it is in the reported distinct packages, and no row when `--tests=only` projects it out; never a row for another package of its module |
 | ambiguous module/package subject, at least one reading external | subject resolution | explicit disambiguation demanded |

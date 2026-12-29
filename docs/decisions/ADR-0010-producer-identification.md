@@ -2758,3 +2758,11 @@ In `cases.json` that implementation corrects one member, also on the owner's
 decision: the "about" text, which says that the output is "as the baseline build
 printed it" and is untrue of the edited lines. Every other member stays as it is,
 and nothing is regenerated. The README's dated section records this edit too.
+
+## Note — recorded files edited for ADR-0017
+
+Once ADR-0017 is implemented, the removal condition of a complete result with
+one owner is excepted, and nothing else: its two lines in cases 01, 07, 11, 17
+and 18 of the `who` baseline are edited, and that baseline's README is their
+provenance. The statements above that other expected files are as captured, or
+that the capture is their provenance, do not hold of these lines.

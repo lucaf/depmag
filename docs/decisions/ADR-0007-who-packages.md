@@ -1310,3 +1310,11 @@ Step 3 of A3's derivation quotes §4.8's former definition. It now reads: by
 §4.8 every path to an ownerless package is unowned. Its conclusion, and A3,
 are unchanged. The other passages of §4.8, §8.2, §8.4 and §10.2 quoted in this
 record are quoted as they stood before ADR-0016.
+
+## Exception — the removal condition of a sole owner (ADR-0017)
+
+Once ADR-0017 is implemented, the removal condition of a complete result with
+one owner is excepted, and nothing else: its two lines in cases 01, 07, 11, 17
+and 18 of the `who` baseline are edited, and that baseline's README is their
+provenance. The statements above that other expected files are as captured, or
+that the capture is their provenance, do not hold of these lines.

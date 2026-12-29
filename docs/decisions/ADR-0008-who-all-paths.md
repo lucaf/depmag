@@ -1,6 +1,6 @@
 # ADR-0008 — `who --all-paths`: every path per owner
 
-**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015"); 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016")
+**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015"); 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016"); 2026-12-28 by ADR-0017 (the section "Amended by ADR-0017")
 **Date:** 2026-11-01
 
 ## Owner acceptance
@@ -1878,3 +1878,10 @@ files untouched. Once ADR-0016 is implemented, that does not hold of
 or of `15.text.stdout`, whose lines 28, 37 and 38 are. So the statement above
 that it holds of the other 33 expected files does not then hold of these two; it
 holds of the other 31.
+
+## Amended by ADR-0017
+
+Once ADR-0017 is implemented, a complete result with one owner says that every
+path from that owner must be eliminated: S8, S12, AC7, *Consequences* and the
+later sections' statements on untouched files are superseded where ADR-0017
+lists them, and 27 of the 36 expected files are as captured.

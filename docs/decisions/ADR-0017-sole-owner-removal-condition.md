@@ -1,6 +1,7 @@
 # ADR-0017 — The removal condition of a sole owner names every path
 
-**Status:** Proposed
+**Status:** Accepted
+**Accepted:** by the owner on 2026-12-28, as proposed at `bce9fe6`, with the §8.4 sentence of question 2 as proposed there
 **Date:** 2026-12-28
 
 Texts and line numbers are read at `c94d562`. *Measured* means run on a build of that commit with go1.27.1.
