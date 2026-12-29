@@ -169,6 +169,24 @@ Go command, about 15 ms (*measured*); `--tests=only` has two loads.
    base's build gives, build identification aside. The candidate compares the two builds once and reports it.
 3. `Accepted` needs the owner's explicit approval, with S1-S8 and the amendments in the same change.
 
+## Open before acceptance
+
+Recorded at the owner's request on 2026-12-29. Nothing here is decided, and the texts above do not follow it yet.
+
+1. **A regression to fix, and to pin by a fixture.** An admitted overlay that hides `unsafe/unsafe.go` makes S6's
+   command, `go list -pgo=off -f '{{context.ToolTags}}' unsafe`, exit 1, so by Decision 3 the run would exit 2. The
+   analysis itself exits 0 today where the target does not reach `unsafe`. An outside reviewer measured it; reproduced
+   on go1.26.3 and go1.27.1 with a library package as the target.
+2. **An alternative source.** `go list -m -f '{{context.ToolTags}}'` loads no package, succeeds under that overlay and
+   still follows `GOAMD64` and `GOEXPERIMENT`. Another reviewer measured it; reproduced on the same two versions. In a
+   workspace it prints the list once for each member (*measured*).
+3. **A shorter screen:** the architecture tags and a count of the experiments, with the full list in the document only.
+   The comparison uses the tags themselves.
+4. **S8, §14.6.** It says one warning where the test cases expect two.
+5. **An open question:** whether a difference in experiment tags between two different toolchains warns or refuses.
+6. **Three small points of the last review.** The corrected `corpusreport` message is not written out. ADR-0008's
+   status-line entry does not name the section it points to. The restatements of ADR-0008's S10 and S12 are not named.
+
 ## Questions for the owner
 
 1. Accept the decision and its texts? Two rules of S3 have an alternative. Refusing every experiment difference also
