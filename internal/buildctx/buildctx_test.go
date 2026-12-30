@@ -219,6 +219,10 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if got.Overlay == nil {
+			t.Errorf("-overlay=%s: no overlay recorded", tc.overlay)
+			continue
+		}
 		if got.Overlay.RelPath != tc.want {
 			t.Errorf("-overlay=%s: RelPath = %q, want %q", tc.overlay, got.Overlay.RelPath, tc.want)
 		}

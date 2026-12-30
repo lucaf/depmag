@@ -442,15 +442,6 @@ relying on the line number.
   do not pin the copy in `within` (measured).
   *Next, a candidate:* write the helper, and pin it.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12225)
-- **D24, a nil read.** In `internal/buildctx`,
-  `TestADotDotPrefixedDirectoryIsInsideTheRoot` reads `got.Overlay` without a
-  nil check, so it would panic, and not fail, if no overlay were recorded.
-  *Next, a candidate:* add the check.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12235)
-- **D24, a printed path.** In `internal/ownership/config_test.go`, a failure of
-  the `--config` locator case prints the absolute `tc.path`.
-  *Next, a candidate:* name the case without its path.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12236)
 - **D48, delayed refusals.** *Coverage gap.* The tests that an inherited
   `-mod=vendor` is refused before the load pass when DepMag first loads the
   packages, in vendor or readonly mode, and then returns the refusal

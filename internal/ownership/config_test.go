@@ -639,16 +639,24 @@ func TestADotDotPrefixedDirectoryIsInsideTheRoot(t *testing.T) {
 		inside := write(t, filepath.Join(root, "..cache"), "{")
 		outside := write(t, base, "{")
 		sum := sha256.Sum256([]byte("{"))
-		for _, tc := range []struct{ path, want, not string }{
-			{inside, "--config:..cache/.depmag.json:", ""},
-			{outside, "--config:" + hex.EncodeToString(sum[:]) + ": ", "--config:../"},
+		// A wrong locator could hold the test's own directory, in either
+		// spelling, so a failure prints the error with it replaced.
+		linkless, err := filepath.EvalSymlinks(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		local := strings.NewReplacer(linkless, "<base>", base, "<base>")
+		for _, tc := range []struct{ name, path, want, not string }{
+			{"inside the root", inside, "--config:..cache/.depmag.json:", ""},
+			{"outside the root", outside, "--config:" + hex.EncodeToString(sum[:]) + ": ", "--config:../"},
 		} {
 			_, err := Discover(Options{AnalysisRoot: root, Explicit: tc.path})
+			got := local.Replace(fmt.Sprint(err))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("%s: got %v, want %q", tc.path, err, tc.want)
+				t.Errorf("%s: got %s, want %q", tc.name, got, tc.want)
 			}
 			if tc.not != "" && err != nil && strings.Contains(err.Error(), tc.not) {
-				t.Errorf("a configuration outside the root was named by path: %v", err)
+				t.Errorf("%s: the configuration was named by path: %s", tc.name, got)
 			}
 		}
 	})
