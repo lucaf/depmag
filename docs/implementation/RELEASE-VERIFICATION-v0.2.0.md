@@ -1,5 +1,11 @@
 # Release verification: v0.2.0
 
+**This record has left active work.** A file it names that the records
+migration removed, in the corpus candidate or in the one that adds this note,
+is read at `99c929fa51b328d686a76be721a3ce42c9dfe4c5`, which holds it. A
+citation that names another commit keeps that commit. The citation check did
+not bind this record.
+
 The evidence for stages A, B and C of `FIRST-RELEASE-SCOPE.md`'s *Installation
 and first-use verification*, for the release `v0.2.0`; checks made after
 publication, of `go install` and the checksum database, of Go 1.26.3, of

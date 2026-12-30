@@ -1,5 +1,11 @@
 # MILESTONE-0008 — Affected vs fully-removed module accounting
 
+**This record has left active work.** A file it names that the records
+migration removed, in the corpus candidate or in the one that adds this note,
+is read at `99c929fa51b328d686a76be721a3ce42c9dfe4c5`, which holds it. A
+citation that names another commit keeps that commit. The citation check did
+not bind this record.
+
 **Date:** 2026-09-08
 **Status:** completed
 

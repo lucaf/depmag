@@ -1,5 +1,11 @@
 # Carried review findings
 
+**This record has left active work.** A file it names that the records
+migration removed, in the corpus candidate or in the one that adds this note,
+is read at `99c929fa51b328d686a76be721a3ce42c9dfe4c5`, which holds it. A
+citation that names another commit keeps that commit. The citation check did
+not bind this record.
+
 Review findings from more than one workstream, filed so that they are not
 lost. Each workstream's material states its own provenance. The original
 provenance paragraph is retained verbatim. Its attribution applies to the
