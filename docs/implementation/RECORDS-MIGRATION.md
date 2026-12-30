@@ -1,12 +1,12 @@
 # Records migration checklist
 
-What `DEFECTS.md`, `PENDING-DECISIONS.md`, `CORPUS-REGISTRATION.md` and
-`CORPUS-RESULTS.md` leave open or in force at
-`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc` (`archive/records-cb7d4ca`). An item
-says what the record says, not that it is still true: check it, then give it a
-destination or drop it. Delete this file when the migration completes. "(n)"
-counts line citations phase 1 classed as live, 55 in all; other items were
-found by reading, and there may be more.
+What `DEFECTS.md` and `PENDING-DECISIONS.md` leave open or in force at
+`cb7d4ca9b63eecfcd250a5a71e95da65748d02cc` (`archive/records-cb7d4ca`). The
+corpus and validation questions have left this list: those still open are in
+[Status](../STATUS.md). An item says what the record says, not that it is still
+true: check it, then give it a destination or drop it. Delete this file when the
+migration completes. "(n)" counts line citations phase 1 classed as live, 55 in
+all; other items were found by reading, and there may be more.
 
 **`DEFECTS.md`, Open**
 
@@ -59,33 +59,19 @@ found by reading, and there may be more.
 
 **`PENDING-DECISIONS.md`**
 
-- O2: the continuation questions listed under *O11, 2026-12-24*; no corpus run
-  had discovery select a repository's own configuration; its points marked
-  *Still open*, the corpus-analyst role's "before measurement" among them. O5;
-  O6; O9 (2), its sentence on CI out of date.
+- O5; O6; O9 (2), its sentence on CI out of date.
 - O14: nothing detects a Go release that reads an empty `CGO_ENABLED` as set.
 - The header on what is normative, and *Maintenance* on resolving an item; its
   paragraph on rebasing has lapsed.
 
-**Corpus records**
-
-- `CORPUS-RESULTS.md`, *Findings*: five questions for the owner. One citation,
-  of §14.6's "common", is unresolved with them.
-- `CORPUS-REGISTRATION.md`, *Open for the owner*: the go1.27.2 pin, the
-  context-independence wording, and noted build tags.
-
-**What reads or points at the four records**
+**What reads or points at the two records**
 
 - `internal/scopecheck`, `TestDocumentedInvocation`: O12's command lines in
   `PENDING-DECISIONS.md`.
-- `internal/corpusownership`, `records_test.go` and `manifest.json`:
-  `CORPUS-REGISTRATION.md`. `internal/corpusreport`, the command and its tests:
-  both corpus records; it regenerates `CORPUS-RESULTS.md`.
 - `internal/docs`: `MATRIX-READINGS.md`'s checked citation of
   `PENDING-DECISIONS.md` ("is not implementable until it has been resolved"),
   and its mentions of D21, D29, D36, D37 and D40; readings in `matrix_test.go`.
 - `internal/gotool`, `toolchain_facts_test.go`: failure messages naming D2.
 - `GOVERNANCE.md`, *Reviews*, on recording an open finding; comments by entry
-  ID in Go files, `Makefile`, `scripts/derive-corpus.sh` and
-  `ai-governance/scripts/test.sh`; links in `README.md` and `docs/`, Accepted
-  ADRs included.
+  ID in Go files, `Makefile` and `ai-governance/scripts/test.sh`; links in
+  `README.md` and `docs/`, Accepted ADRs included.
