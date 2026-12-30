@@ -1,15 +1,14 @@
-// Command scopecheck is the target-scoping comparison ADR-0005 proposes for
+// Command scopecheck is the target-scoping comparison ADR-0005 defines for
 // §14.6's "target scoping changes attribution", run outside the analyzer by
-// the owner's ruling on O12 of 2026-10-15
-// (docs/decisions/PENDING-DECISIONS.md). It reads two completed
-// `depmag surface --json` documents, a target's and its repository
+// the owner's ruling of 2026-10-15 on O12, recorded in ADR-0005. It reads two
+// completed `depmag surface --json` documents, a target's and its repository
 // aggregate's, and tests their per-root `reachable_packages` relations for a
 // difference in both directions: §8.4 reads `owners(p)` as the roots whose
 // `reachable_packages` contain `p`, so the relation and the owner sets are
 // the same thing.
 //
-// ADR-0005 is Proposed. That this program exists puts no part of its method
-// in force and authorises no measurement.
+// ADR-0005 is Accepted, and its reporting method is in force. That this
+// program exists authorises no measurement.
 //
 // It is a reporting checker outside the analyzer: it imports no analyzer
 // package and is not a depmag subcommand, so it does not belong in

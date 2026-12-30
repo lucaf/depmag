@@ -75,7 +75,7 @@ text has not changed since `7b40d43`:
   pilot repositories were declared development-set carry-overs on 2026-09-10;
   the owner reversed that on 2026-09-25, and they are excluded from the twenty
   (§14.2 clause 4;
-  [PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md), O2, which keeps both
+  [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L322), O2, which keeps both
   decisions).
 - The pilot did not compute §14.5's `aggregate / target` statistic. Its
   repository aggregate is the packages of the repository's registered

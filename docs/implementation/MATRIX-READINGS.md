@@ -2,17 +2,19 @@
 
 This record holds the owner's rulings on how §11's fixture-matrix rows are
 read and what a test must do to be registered against one. The registry that
-applies them is `internal/docs/matrix_test.go`; `DEFECTS.md` D36 records how
+applies them is `internal/docs/matrix_test.go`; [D36](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1149) records how
 the registry came to be and its counts.
 
 **What this record is.** Settled and authoritative for the registry, and
 deliberately not headed for the specification: a reading decides how a row is
 tested, not what the product does. It is therefore not a pending decision and
-does not belong in `docs/decisions/PENDING-DECISIONS.md`, whose items are
-"not implementable until" they are "resolved and written into the spec". Where
-a ruling here finds a row itself wrong, the row is filed as a specification
-defect in `DEFECTS.md` (D37, D40), and that filing, not this record, is the
-spec-bound part.
+did not belong in
+[PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md),
+whose items were "not implementable until" they were "resolved and written into
+the spec". Where a ruling here finds a row itself wrong, the row is filed as a
+specification defect, as [D37](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5875)
+and [D40](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L9637)
+were, and that filing, not this record, is the spec-bound part.
 
 **What checks it, and what does not.** The citation check
 (`internal/docs/citations_test.go`) checks the citations of only the records
@@ -208,7 +210,7 @@ Given in the brief that opened gap batch 2, cut from `a012e72`.
   files as citing files is the same shape of change as D21's bounded
   enforcement and gets its own round. Measured at `a012e72` by grep over the
   registry file: 43 references by §-section, 10 by defect number (nine
-  written `DEFECTS.md Dn`, one a bare D29), 29 "ruling of 2026-…" references
+  written with the ledger's name before the number, one a bare D29), 29 "ruling of 2026-…" references
   (25 to rulings of 2026-09-26, 4 to rulings of 2026-09-27), no specification
   line citation, one `path:N` citation (config_test.go:320) and one bare `:N`
   continuation (:119). Sections, defect numbers and ruling identifiers do not
@@ -279,7 +281,8 @@ Given on the report of `5eb3e40`.
 
 - **1 — this record.** The ledger's own model is that an item "is not
   implementable until it has been resolved and written into the spec"
-  (`docs/decisions/PENDING-DECISIONS.md:#`), and a §11 reading is settled
+  (`docs/decisions/PENDING-DECISIONS.md:14–15` at
+  `99c929fa51b328d686a76be721a3ce42c9dfe4c5`), and a §11 reading is settled
   and not headed there, so it does not fall under the ledger's *Maintenance*
   rule and the ledger is the wrong home for one. In the owner's words,
   relayed from the closing-round brief, the instruction that placed the

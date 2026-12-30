@@ -331,7 +331,7 @@ failure."
 (`docs/decisions/ADR-0001-ownership-configuration-discovery.md:215` at `7d939d4`). O8
 asks how far that rule reaches and what §9.4's diagnostics clause allows,
 and records that, "Read as covering all output, it does not hold today"
-(`docs/decisions/PENDING-DECISIONS.md:#`), naming D26.
+([O8](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L1859)), naming D26.
 
 *Proposal.* The owner first rules, through O8, whether current behaviour
 leaves the requirement unmet. If it does, A, B or C applies as for any other
@@ -510,8 +510,10 @@ nothing, the all-failed result discarded, and every pattern then named),
 and the fix changes only the diagnostic of failed targets, not what is
 collected or which inputs succeed. The measurements, tests and the owner's
 instruction for the replacement diagnostic (the original Go failure where
-no pattern is established as matching nothing) are in `DEFECTS.md` under
-D51, D62 and D65.
+no pattern is established as matching nothing) are under
+[D51](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3392),
+[D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072) and
+[D65](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3186).
 
 *Withdrawn.* The earlier, unmerged repair on
 `candidate/d51-d62-classifier-fix-20261107` (frozen at `a35f68e`) is not
@@ -523,7 +525,7 @@ nested module's literal directory, a missing import path of the main
 module, or `./...` from a pure go.work root, each beside a pattern matching
 nothing, is a pattern to be named under §4.3.1. How a zero-match beside an
 offline failure meets §9.2. Conflict recovery outside the existing gate, a
-proposal. Each is recorded under D62 in `DEFECTS.md`.
+proposal. Each is recorded under [D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072).
 
 ## Correction, 2026-11-08: a failure beside a pattern matching nothing
 
@@ -545,7 +547,7 @@ target's original Go failure once, then any conflict. That meets §9.2 for
 the case above: the failure names the module and carries the offline note.
 §9.2 is the requirement; reporting the original failure in every such mixed
 case, and the order, are the owner's instruction of 2026-11-08, recorded
-under D62 in `DEFECTS.md`.
+under [D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072).
 
 *Still open.* §9.2 is not met where the zero-match is a failing form
 (`./nosuch`, `./empty`, `./nosuch/...`) beside the uncached module: the
@@ -574,7 +576,7 @@ The probe of `./broken`, which DepMag runs on that route, does report it
 carry a probe's error. That is an implementation limit. Whether the
 resulting diagnostic meets §9.2's "a clear diagnostic naming what is
 missing" is left open, not decided either way. The evidence and its limits
-are under D62 in `DEFECTS.md`.
+are under [D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072).
 
 *Unchanged.* `./empty/... ./broken` is the case the correction repairs. The
 combined failure itself states the unavailable source there, and DepMag now
@@ -619,7 +621,8 @@ this:
 
 The current code's output for case B rests on test assertions that check
 that wording, not on a preserved complete diagnostic. What those tests
-establish, and the evidence limits, are under D62 in `DEFECTS.md`.
+establish, and the evidence limits, are under
+[D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072).
 
 ## Decisions, 2026-11-09: revised first-release scope
 
@@ -865,7 +868,7 @@ not accepted until the owner accepts it.
      cannot be settled without changing how configuration is applied is
      reported to the owner, not resolved by inference.
    - Outside the specification, the scaffolding mentions are this record's
-     own and D25's survey in `DEFECTS.md`, both historical. Found by
+     own and [D25's survey](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12296), both historical. Found by
      `grep -rn -i scaffold` over the repository, excluding `.git` and the
      corpus basis, and a case-insensitive search of the specification for
      "heuristic" and "suggest", which also finds principle 8's line.
@@ -888,12 +891,12 @@ not accepted until the owner accepts it.
      (`spec/depmag_spec.md:3389–3391` at `4e0b476`); it holds two results.
    - The release notes tell users to compare the recorded toolchain.
    - D55's entry, "and nothing reports one"
-     (`docs/implementation/DEFECTS.md:#`), records that the warning "waits
+     ([D55](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5951)), records that the warning "waits
      on a decision §15 has deferred". Its status is updated when the
      clarification is accepted, not here.
 3. **D37's §11 text (decision 7b).** Read at source:
-   "An invariant wrong for its case." (`docs/implementation/DEFECTS.md:#`)
-   and "Observations: two keys over one row." (`docs/implementation/DEFECTS.md:#`).
+   "An invariant wrong for its case." ([D37](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5930))
+   and "Observations: two keys over one row." ([D37](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5939)).
    The work:
    - the local-to-first-party row's invariant, "promoted modules leave
      external surface" (`spec/depmag_spec.md:2787` at `4e0b476`), where a
@@ -949,7 +952,7 @@ not accepted until the owner accepts it.
    carry the producer field.
 5. **D61: investigation, decision and implementation (decision 7a).** Read
    at source, "A layout a user can write is refused"
-   (`docs/implementation/DEFECTS.md:#`). The investigation answers:
+   ([D61](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6007)). The investigation answers:
    - whether one package path can legitimately belong to two modules;
    - whether a layout `go test` rejects should be analysed;
    - if it is refused, which diagnostic and error class are correct.
@@ -992,11 +995,11 @@ corresponding verification again.
   Kept open, separately, and
   not added to the gate by this record:
   - the residual §9.2 interpretation, "The open question, restated."
-    (`docs/implementation/DEFECTS.md:#`);
+    ([D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2453));
   - the three pattern classifications, "Classifications kept open, failures now shown"
-    (`docs/implementation/DEFECTS.md:#`);
+    ([D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2325));
   - the conflict-recovery proposal, "conflict recovery outside the `NoMatch` gate"
-    (`docs/implementation/DEFECTS.md:#`).
+    ([D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2244)).
 
   Whether a later answer to any of them bears on the release is not
   decided here.
@@ -1025,7 +1028,7 @@ corresponding verification again.
 ### Unresolved questions
 
 - O8, both questions, "How far ADR-0001's absolute-path rule reaches, and what §9.4's diagnostics clause allows"
-  (`docs/decisions/PENDING-DECISIONS.md:#`). Answered since by ADR-0011,
+  ([O8](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L1850)). Answered since by ADR-0011,
   accepted in `e6cc524` (row 12); this record adopts no assessment of it.
 - O9, WSL's Windows-drive mount.
 - The residual §9.2 interpretation, the three pattern classifications and
@@ -1068,12 +1071,12 @@ is unchanged.
 | 5 | P | "Supported-environment selection" | Answered by decision 3: macOS, Linux and Windows WSL; native Windows not selected. Its condition "within the tested evidence" is superseded. Verified only as under *Verification gaps*; WSL unverified, O9 open. Stage A verifies each selected platform. *2026-12-22:* for `v0.1.0` it verified Linux and macOS; it was not run on WSL (row 16). |
 | 6 | I | "D51 and D62: a shared cause or not" | Completed: investigation delivered, one cause. |
 | 7 | F or D | "D51 and D62 correction" | Completed: the bounded D51/D62/D65 correction is accepted on `main` and is this release's correction work (decision 8). The residual §9.2 interpretation, the three pattern classifications and the conflict-recovery proposal stay open, outside this row. |
-| 8 | D | "D61" | Superseded as a deferral by decision 7a: investigate, decide, implement (workstream 5). All three are done, *inspected* at `863321f`. Investigated: D61's reproductions in `DEFECTS.md`, `9722dd5` to `d04c0c0`, each changing only that file. Decided: the owner's ruling of 2026-11-24, relayed and recorded under D61 by `e976653`: keep the refusal, implementation-only, with a message that calls the layout neither a user error nor an internal invariant. Implemented: `e976653` replaces the guard's "internal invariant violated (not a user error)" with a message saying that this "is a layout DepMag's reporting cannot represent" (`internal/collect/reported.go:200` at `863321f`), in `reportingView`, and adds `cmd/depmag/sharedpath_test.go`'s four refusal tests and one control; `783a4c5` repairs how a test writes `xtmainq`'s vendored package, and `7129a06` corrects the comment that explains it. Those tests were run on go1.27.1, darwin/arm64, only, as D61 records. No part of this row remains. The ruling accepts that layouts the Go command builds and tests stay refused under `include` and `only`, among them `xtbuild`, `xtws`, `xtmainq` and `xtmainws`, and leaves re-keying for a later ADR; whether row 13's known limitations list those layouts is not decided here. D61 is under *Fixed* in `DEFECTS.md`, moved there on the owner's decision of 2026-11-30. |
-| 9 | D | "D37's §11 text, and mapped-not-exercised coverage" | §11 text: superseded as a deferral; required by decision 7b (workstream 3); done, *inspected* at `863321f`. The owner's `0393107` replaced the local-to-first-party row's invariant, whose last cell reads "the external surface is unchanged; assertion recorded" (`spec/depmag_spec.md:2807` at `863321f`), and recorded under D37 the owner's ruling that both keys of each duplicate-key pair stay. No first cell or registry key changed; only that row's reading in `internal/docs/matrix_test.go` was rewritten. D37 is under *Fixed* in `DEFECTS.md`, moved there on the owner's decision of 2026-11-30. Mapped-not-exercised coverage: not addressed by decision 7b; a recorded limit, unchanged. How the release notes state it is row 13's, as *Unresolved questions* lists. |
-| 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. Required before the tag: the §2.2.2 clarification and the §8.4 check (workstream 2). *Inspected* at `863321f`. Done: the §2.2.2 clarification, the owner's `84af988`, "the warning is applied by whoever holds two results" (`spec/depmag_spec.md:218` at `863321f`), with D55's resolution note; D55 is under *Fixed* in `DEFECTS.md`, moved there on the owner's decision of 2026-11-30. Done: the §8.4 check. `84af988` leaves §8.4's restatement as it was. That restatement names §2.2.2 as a section that rules comparability, "the sections that rule it are" (`spec/depmag_spec.md:2221` at `863321f`), and restates the warning, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `863321f`). The owner ruled on 2026-11-30 that the check is done, on the advisor's reading at `28f28c1` that §2.2.2, "The analyzer records the toolchain in each result and compares no two results" (`spec/depmag_spec.md:218` at `28f28c1`), and §8.4, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `28f28c1`), agree; the reading covers lines 215–218 and 2221–2224 at that commit. Moved to row 13: the release-notes instruction to compare the recorded toolchain. |
+| 8 | D | "D61" | Superseded as a deferral by decision 7a: investigate, decide, implement (workstream 5). All three are done, *inspected* at `863321f`. Investigated: D61's reproductions in [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6007), `9722dd5` to `d04c0c0`, each changing only that file. Decided: the owner's ruling of 2026-11-24, relayed and recorded under D61 by `e976653`: keep the refusal, implementation-only, with a message that calls the layout neither a user error nor an internal invariant. Implemented: `e976653` replaces the guard's "internal invariant violated (not a user error)" with a message saying that this "is a layout DepMag's reporting cannot represent" (`internal/collect/reported.go:200` at `863321f`), in `reportingView`, and adds `cmd/depmag/sharedpath_test.go`'s four refusal tests and one control; `783a4c5` repairs how a test writes `xtmainq`'s vendored package, and `7129a06` corrects the comment that explains it. Those tests were run on go1.27.1, darwin/arm64, only, as D61 records. No part of this row remains. The ruling accepts that layouts the Go command builds and tests stay refused under `include` and `only`, among them `xtbuild`, `xtws`, `xtmainq` and `xtmainws`, and leaves re-keying for a later ADR; whether row 13's known limitations list those layouts is not decided here. D61 is under *Fixed* in [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6007), moved there on the owner's decision of 2026-11-30. |
+| 9 | D | "D37's §11 text, and mapped-not-exercised coverage" | §11 text: superseded as a deferral; required by decision 7b (workstream 3); done, *inspected* at `863321f`. The owner's `0393107` replaced the local-to-first-party row's invariant, whose last cell reads "the external surface is unchanged; assertion recorded" (`spec/depmag_spec.md:2807` at `863321f`), and recorded under D37 the owner's ruling that both keys of each duplicate-key pair stay. No first cell or registry key changed; only that row's reading in `internal/docs/matrix_test.go` was rewritten. D37 is under *Fixed* in [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5875), moved there on the owner's decision of 2026-11-30. Mapped-not-exercised coverage: not addressed by decision 7b; a recorded limit, unchanged. How the release notes state it is row 13's, as *Unresolved questions* lists. |
+| 10 | P | "D55" | Answered by decision 4: binds whoever holds two results. Required before the tag: the §2.2.2 clarification and the §8.4 check (workstream 2). *Inspected* at `863321f`. Done: the §2.2.2 clarification, the owner's `84af988`, "the warning is applied by whoever holds two results" (`spec/depmag_spec.md:218` at `863321f`), with D55's resolution note; D55 is under *Fixed* in [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5951), moved there on the owner's decision of 2026-11-30. Done: the §8.4 check. `84af988` leaves §8.4's restatement as it was. That restatement names §2.2.2 as a section that rules comparability, "the sections that rule it are" (`spec/depmag_spec.md:2221` at `863321f`), and restates the warning, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `863321f`). The owner ruled on 2026-11-30 that the check is done, on the advisor's reading at `28f28c1` that §2.2.2, "The analyzer records the toolchain in each result and compares no two results" (`spec/depmag_spec.md:218` at `28f28c1`), and §8.4, "difference is a warning, never silently ignored but not a hard" (`spec/depmag_spec.md:2223` at `28f28c1`), agree; the reading covers lines 215–218 and 2221–2224 at that commit. Moved to row 13: the release-notes instruction to compare the recorded toolchain. |
 | 11 | P | "§4.6 scaffolding" | Answered by decision 5: amend (C), no defect filed, no implementation. Required before the tag: workstream 1, now done, *inspected* at `863321f`. ADR-0009 was accepted in the owner's `a82519f`, which also removed §4.6's scaffolding bullet, replaced §4.5 whole, heading included, removed "scaffolding" from §13.1 step 4a, restated principle 9 as "Only the target-owning module, a version resolution, or an explicit user assertion may decide an ownership class." (`spec/depmag_spec.md:3481–3482` at `863321f`), and added ADR-0003's historical note. `spec/depmag_spec.md` contains no "scaffold". The implementation needs no change, by ADR-0009's audit, which read the code at `7b933f7`: "No production change follows, and none is proposed." (`docs/decisions/ADR-0009-no-heuristic-suggestion.md:411` at `863321f`). No part of this row remains. |
-| 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, accepted in the owner's `e6cc524`: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. ADR-0012, accepted in the owner's `1ba25f7`, labels a `...` pattern into an outside workspace member's vendor directory in vendor mode, and refuses one where a vendor directory it lies in holds another member's root. Done, *inspected* at `863321f` (A). The code: `2e92658` and `65db023` for ADR-0011, `d11baf9` and `d710554` for ADR-0012. The fixture test: `TestOutsideTargetsAndTypedPathsFixture` (`cmd/depmag/outsidetarget_test.go:41` at `863321f`), runs 1 to 24 and ADR-0012's cases `vendor01` to `vendor56`. Some subtests skip on a stated host condition: run07, run09, vendor23 and run 13's end-to-end half, which D1 records as skipped "as in every governed session". The registration: `2e92658` registers the three §11 rows ADR-0011's acceptance put on the gap list, and `1ba25f7` registers ADR-0012's two new rows, leaving the gap list empty and `gapBudget = 0` (`internal/docs/matrix_test.go:630` at `863321f`). D1 is under *Fixed* in `DEFECTS.md`. No part of this row remains. |
-| 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. *2026-12-21:* written, `docs/RELEASE-NOTES-v0.1.0.md`, on the owner's decisions of 2026-12-19 to 2026-12-21: what DepMag does; known limitations, led by those that can change results, undermine comparisons or stop a valid Go workflow, with `DEFECTS.md` for the rest; the 0.x policy of decision 1's dated note; what `producer` reports and its limit, as ADR-0010 asks; the provenance to keep, as *Unresolved questions* now records; the instruction to compare the recorded toolchain; D36's limit; and that no requirement is excluded under B, by the owner. Not yet reviewed in a tagged tree. |
+| 12 | P | "ADR-0001's absolute-path rule (O8)" | Answered by ADR-0011, accepted in the owner's `e6cc524`: results show a folder of this machine only relatively, and a target typed as a folder outside the analysis root is recorded by a label with its relative path beside it. ADR-0012, accepted in the owner's `1ba25f7`, labels a `...` pattern into an outside workspace member's vendor directory in vendor mode, and refuses one where a vendor directory it lies in holds another member's root. Done, *inspected* at `863321f` (A). The code: `2e92658` and `65db023` for ADR-0011, `d11baf9` and `d710554` for ADR-0012. The fixture test: `TestOutsideTargetsAndTypedPathsFixture` (`cmd/depmag/outsidetarget_test.go:41` at `863321f`), runs 1 to 24 and ADR-0012's cases `vendor01` to `vendor56`. Some subtests skip on a stated host condition: run07, run09, vendor23 and run 13's end-to-end half, which D1 records as skipped "as in every governed session". The registration: `2e92658` registers the three §11 rows ADR-0011's acceptance put on the gap list, and `1ba25f7` registers ADR-0012's two new rows, leaving the gap list empty and `gapBudget = 0` (`internal/docs/matrix_test.go:630` at `863321f`). D1 is under *Fixed* in [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6453). No part of this row remains. |
+| 13 | F | "Release notes: changes, known limitations, unmet requirements under B, the compatibility policy, and the provenance to keep" | Still required, after the workstreams. Changed in content: no statement that outputs do not name their producer; the decision 3 policy; the instruction to compare the recorded toolchain. No B exclusion is selected by this brief. *2026-12-21:* written, `docs/RELEASE-NOTES-v0.1.0.md`, on the owner's decisions of 2026-12-19 to 2026-12-21: what DepMag does; known limitations, led by those that can change results, undermine comparisons or stop a valid Go workflow, with [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md) for the rest; the 0.x policy of decision 1's dated note; what `producer` reports and its limit, as ADR-0010 asks; the provenance to keep, as *Unresolved questions* now records; the instruction to compare the recorded toolchain; D36's limit; and that no requirement is excluded under B, by the owner. Not yet reviewed in a tagged tree. |
 | 14 | F | "README install and first-use section" | Still required. *2026-12-21, before publication:* written in `README.md`, route C by the owner's decision: clone and build at the tag, Go 1.26.3 or later from `go.mod`'s `go` directive, and `go install` shown as optional and marked unverified until stage C runs it; a first-use example run with the built binary outside the checkout, offline, from an empty module cache. Stage A has not run it. *2026-12-21, after publication:* stage A ran the first-use example on Linux and macOS, and stage C on Linux from the published tag, each with both runs exit 0, offline as well, relayed; `RELEASE-VERIFICATION-v0.1.0.md`. `go install` was checked to install and launch only. *2026-12-22:* a newly installed binary has since run the first-use example, online and offline, relayed; see *Note of 2026-12-22*. |
 | 15 | P | "README status wording" | Answered by decision 9: the drafted wording is the template; the README task writes the confirmed identifier. README unchanged here. *2026-12-21:* written in `README.md` with the confirmed identifier `v0.1.0`. *2026-12-22:* so the label the table above quotes as the current state, "Status: early implementation.", has been replaced. |
 | 16 | V | "Prepublication verification (stage A)" | Still required, on the exact final release-preparation SHA, for each selected platform, disclosing remaining gaps. Not authorized. *2026-12-21:* done on `996b44b`, relayed, for Linux and macOS; `RELEASE-VERIFICATION-v0.1.0.md` holds the evidence and its gaps. WSL was not verified: the owner decided on 2026-12-21 to publish `v0.1.0` without it, no WSL environment being available, and may run it later. *2026-12-22:* that none was available is a circumstance, not part of the decision. |
@@ -1089,7 +1092,8 @@ call *inspected*. Each part a disposition calls done was checked in the
 files the named commit changed, and each named commit is an ancestor of
 `863321f` (`git merge-base --is-ancestor`). Two parts name no settling
 commit: row 10's §8.4 check, not found done, and row 12's D1 placement,
-read in `DEFECTS.md`. The other rows were not checked again. The owner
+read in
+[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6453). The other rows were not checked again. The owner
 has since ruled row 10's §8.4 check done, as row 10 records, and the same
 day's decision moved D37, D55 and D61 to *Fixed*.
 

@@ -806,8 +806,8 @@ DepMag reads the one at the analysis root and says nothing about the other.
 ## Limitations
 
 This section says, in plain words, what DepMag refuses, what its
-report can leave out, and what its results do and do not show. The full list
-of open defects is in [DEFECTS.md](implementation/DEFECTS.md).
+report can leave out, and what its results do and do not show. What is still
+open is listed in [Status](STATUS.md).
 
 ### What the report does not show: leftover `GOFLAGS` entries
 
@@ -848,7 +848,7 @@ tests are included
   workspace` even inside one.
 
 If you rely on an entry outside the lists above, check whether it changes
-your build before trusting the report (DEFECTS.md D43).
+your build before trusting the report ([D43](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L4034)).
 
 ### What DepMag refuses, and why
 
@@ -877,9 +877,9 @@ Each of these ends the run with exit 2 and a message saying why.
   The check also refuses some harmless overlays, and it does not catch every
   case: see the
   [release notes](RELEASE-NOTES-v0.3.0.md#overlays-depmag-refuses)
-  (DEFECTS.md D46).
+  ([D46](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1934)).
 - **An overlay in workspace mode:** an `-overlay` in `GOFLAGS` while a
-  `go.work` is in use (DEFECTS.md D53).
+  `go.work` is in use ([D53](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8033)).
 - **The workspace checksum file:** in workspace mode the Go command can add a
   missing checksum to `go.work.sum` even in read-only mode. DepMag never
   modifies your repository, so a run that needs that write is refused with
@@ -891,14 +891,14 @@ Each of these ends the run with exit 2 and a message saying why.
   alone analyses. A workspace analysis also needs the temporary directory the
   Go command itself uses, and can be refused where the checksum file cannot be
   inspected or changes while DepMag runs, even where the Go command alone would
-  analyse it (§9.3, DEFECTS.md D53).
+  analyse it (§9.3, [D53](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8033)).
 - **Some test layouts under `--tests=include` and `--tests=only`:** when a
   package's tests make the Go command generate a package path such as
   `p_test` or `p.test` that another package, from a folder or module of that
   name, also has. DepMag reports packages by path and cannot show one path in
   two modules, so it stops with "a layout DepMag's reporting cannot
   represent". Some of these layouts build and test fine with the Go command.
-  `--tests=exclude` analyses them (DEFECTS.md D61).
+  `--tests=exclude` analyses them ([D61](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L6007)).
 
 ### A pattern that matches nothing can hide another failure
 
@@ -909,17 +909,17 @@ can give only the pattern that matched nothing as the problem, and not explain
 why the other one could not load. A `go: downloading` line can still name the
 missing module. Run each pattern alone to see its own cause. The
 [release notes](RELEASE-NOTES-v0.3.0.md#a-pattern-that-matches-nothing-can-hide-why-another-one-failed)
-show both messages (DEFECTS.md D62).
+show both messages ([D62](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2072)).
 
 ### What a run can still write
 
 DepMag writes neither `go.mod` nor `go.sum` (§9.3). Two ways in which the Go
 command would have written a module file during a run are refused, exit 2. One is
 an inherited `-mod` that disagrees with the detected module mode, such as
-`-mod=mod`: it is refused before any load (DEFECTS.md D48). The other is a write
-to the workspace's checksum file (above). Other writes are recorded in
-DEFECTS.md, among them the Go command's own writes to a Go cache placed inside
-the repository (D54), so no run is claimed to write nothing.
+`-mod=mod`: it is refused before any load ([D48](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8542)). The other is a write
+to the workspace's checksum file (above). Other writes are on record, among
+them the Go command's own writes to a Go cache placed inside the repository
+([D54](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1911)), so no run is claimed to write nothing.
 
 ### What an overlay fingerprint shows
 
@@ -978,8 +978,8 @@ mismatch, and it is yours to apply: compare the `analysed with` line, or
 
 WSL had not been tested when v0.3.0 was prepared. Whether a repository under
 the Windows drive mount (`/mnt/c`) is supported is an open question,
-[PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9, so keep your
-repositories on WSL's own Linux filesystem.
+O9 in [Status](STATUS.md), so keep your repositories on WSL's own Linux
+filesystem.
 
 ## Where the examples come from
 

@@ -9,7 +9,7 @@ rule, it names the section that states it.
 ## What changed since v0.2.0
 
 - **A result that cannot be written in full now exits 2** (§6.1, ADR-0015,
-  [DEFECTS.md](implementation/DEFECTS.md) D73). When standard output refused
+  [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3819) D73). When standard output refused
   the write, `v0.2.0` lost the screen and still exited 0. Now a screen or a
   `--json` document that standard output does not take in full ends the run
   with exit 2 and a `depmag: ` message that gives the error. With `--json`,
@@ -173,7 +173,7 @@ is none on macOS. WSL had not been tested, and is not part of the plan for
 `v0.3.0`.
 
 Whether a repository under the Windows drive mount (`/mnt/c`) is supported is
-an open question, [PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9,
+an open question, [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2106) O9,
 so keep your repositories on WSL's own Linux filesystem.
 
 ## Compatibility policy for 0.x
@@ -199,7 +199,7 @@ These come first because they can change a result, undermine a comparison
 between two results, stop a Go workflow that is otherwise valid, or hide why a
 run failed. All of them hold for `v0.2.0` too, unless a note says otherwise.
 Every open defect, and the history of the fixed ones, is in
-[DEFECTS.md](implementation/DEFECTS.md).
+[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md).
 
 ### `GOFLAGS` entries DepMag does not handle are dropped, with a warning
 

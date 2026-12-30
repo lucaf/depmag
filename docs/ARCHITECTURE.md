@@ -106,7 +106,7 @@ Each step, with the file it lives in:
    the offline contract, `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`,
    `GOTOOLCHAIN=local`, unless `--allow-download` is given (§9.2). An inherited
    `-changed` makes that answer partial, and `env.go` then asks again with
-   `-changed=false` (DEFECTS.md D72).
+   `-changed=false` ([D72](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3885)).
    `gotool/pwd.go` sets `PWD` so the Go command sees the folder as spelled.
 3. **Analysis root and vendor mode** (`collect/collect.go`). The root is the
    `go.work` folder in a workspace, otherwise the main module's root (§2.2).
@@ -119,7 +119,7 @@ Each step, with the file it lives in:
    the collection passes on: a fixed list of entries that change no graph,
    then `-mod` at its resolved value and the `-modfile` and `-overlay` that
    were recorded; every other entry is dropped. The build tags go on each
-   `go list` command line instead (`ListArgs`, DEFECTS.md D57).
+   `go list` command line instead (`ListArgs`, [D57](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L9180)).
    For the warning below, `UnappliedEntries` (`buildctx/unapplied.go`) reads
    the dropped entries, and `-pgo`, which every load overrides, and returns
    the distinct flag names that may be printed and the number of distinct
@@ -131,7 +131,7 @@ Each step, with the file it lives in:
    (`overlayReplacesModfile`) is refused before any package is loaded
    (§2.2.1). In workspace mode a user's `-overlay` is refused in `Resolve`,
    and `protectWorkspaceSum` passes the Go command an overlay of its own so
-   that it cannot write the workspace's checksum file (§9.3, DEFECTS.md D53).
+   that it cannot write the workspace's checksum file (§9.3, [D53](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8033)).
 6. **The load** (`collect/collect.go`, `gotool/gotool.go`). `go list -pgo=off
    -deps -json` for the target, with `-test` when tests are included (§9,
    §10.2, ADR-0006). A `go list` that exits non-zero is not analysed (§9).
@@ -272,8 +272,8 @@ docs/VALIDATION.md           what the pilot and the corpus measured
 docs/STATUS.md               what is open now
 docs/ARCHITECTURE.md         how the code is laid out
 docs/RELEASE-NOTES-v0.3.0.md release notes; those of v0.2.0 and v0.1.0 are beside it
-docs/decisions/              decision records; open questions
-docs/implementation/         milestone and defect records
+docs/decisions/              decision records
+docs/implementation/         milestone and release records; the §11 readings
 ```
 
 `GOVERNANCE.md` is the vendor-neutral agent contract. Canonical roles,

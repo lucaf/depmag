@@ -16,9 +16,10 @@ import (
 // not a defect in this package: it means the toolchain moved and the reasoning
 // that cited it has to be reread. Each test names what to reread.
 //
-// They exist because `docs/implementation/DEFECTS.md` records toolchain
-// behaviour "measured on go1.26.3" and states that two arguments in ADR-0003
-// must be revisited if it changes, while nothing asserted it.
+// They exist because D2 of DEFECTS.md recorded toolchain behaviour "measured
+// on go1.26.3" and said that two arguments in ADR-0003 must be revisited if it
+// changes, while nothing asserted it. docs/STATUS.md says where that entry is
+// read.
 
 // workspace writes a two-member Go workspace and returns its root.
 //
@@ -95,14 +96,14 @@ func TestWorkspaceRootDoesNotSpanTheWorkspace(t *testing.T) {
 }
 
 // The toolchain half of DEFECTS.md D2's cause: Directives invokes
-// `go mod edit -json`, which requires a go.mod, so the tool cannot run from a
-// directory holding only go.work. If this starts succeeding, D2 has stopped
-// reproducing on its own and should be closed rather than fixed.
+// `go mod edit -json`, which requires a go.mod, so it cannot run from a
+// directory holding only go.work. If this starts succeeding, the Go command no
+// longer behaves as D2 measured it.
 func TestModEditRequiresAGoModFile(t *testing.T) {
 	root := workspace(t)
 	if _, err := NewRunner(root, false).Directives(); err == nil {
 		t.Fatal("`go mod edit -json` now succeeds at a directory holding only go.work." +
-			" DEFECTS.md D2 no longer reproduces: close it, and reread the ADR-0003" +
+			" The behaviour DEFECTS.md D2 measured has changed: reread the ADR-0003" +
 			" arguments it shapes")
 	}
 }

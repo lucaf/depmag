@@ -20,7 +20,7 @@ import (
 // They come from those definitions, not from any one section's worked
 // example. One exception: the outcome
 // TestWhoReportsAReachableSubjectThatIsNotExternal expects for a non-external
-// subject is owner ruling O4 (docs/decisions/PENDING-DECISIONS.md), not yet the spec.
+// subject is owner ruling O4 (PENDING-DECISIONS.md), which §6.4 now states.
 // They were not read off the code under test and are not called
 // measured. They were also compared with `depmag who` output; that comparison
 // runs the code under test, so it shows agreement, not correctness.

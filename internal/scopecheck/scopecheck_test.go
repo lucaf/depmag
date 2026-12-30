@@ -956,13 +956,7 @@ func TestDocumentedInvocation(t *testing.T) {
 	if got := invocationIn(t, adr); !reflect.DeepEqual(got, documentedInvocation) {
 		t.Fatalf("ADR-0005 documents %q; this test runs %q", got, documentedInvocation)
 	}
-	register := readFile(t, filepath.Join(root, "docs/decisions/PENDING-DECISIONS.md"))
-	for _, l := range documentedInvocation {
-		if !strings.Contains(register, "`"+l+"`") {
-			t.Fatalf("O12 does not state %q", l)
-		}
-	}
-	for name, text := range map[string]string{"ADR-0005": adr, "the register": register,
+	for name, text := range map[string]string{"ADR-0005": adr,
 		"scopecheck.go": readFile(t, "scopecheck.go")} {
 		if strings.Contains(text, "go run ./internal/scopecheck") {
 			t.Fatalf("%s names `go run ./internal/scopecheck`, which loses exits 2 and 3", name)

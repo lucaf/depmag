@@ -17,7 +17,7 @@ section that states it.
   not change. **If a script treats any standard error as a failure, it will
   see a difference.**
 - **A target ending in "." is quoted where a sentence ends with it**
-  ([DEFECTS.md](implementation/DEFECTS.md) D71). For the target `./...`, `who`
+  ([DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3943) D71). For the target `./...`, `who`
   used to end a sentence with `unreachable from ./....`, and now writes
   `unreachable from "./...".` The change is in sentences of the `who` screen
   and in `who` and `impact` error messages. The `--json` documents and the
@@ -95,7 +95,7 @@ macOS, WSL had not been tested, and no binary built by one Go version and run
 against another had been tested as part of verifying a release.
 
 Whether a repository under the Windows drive mount (`/mnt/c`) is supported is
-an open question, [PENDING-DECISIONS.md](decisions/PENDING-DECISIONS.md) O9,
+an open question, [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2106) O9,
 so keep your repositories on WSL's own Linux filesystem.
 
 ## Compatibility policy for 0.x
@@ -118,7 +118,7 @@ so keep your repositories on WSL's own Linux filesystem.
 These come first because they can change a result, undermine a comparison
 between two results, stop a Go workflow that is otherwise valid, or hide that
 a run failed. Every open defect, and the history of the fixed ones, is in
-[DEFECTS.md](implementation/DEFECTS.md).
+[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md).
 
 ### `GOFLAGS` entries DepMag does not handle are dropped, with a warning
 

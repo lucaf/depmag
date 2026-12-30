@@ -64,8 +64,8 @@ Then put the `depmag` binary on your `PATH`.
   what was run and what stays open.
 - **WSL.** Whether a repository under the Windows drive mount (`/mnt/c`) is
   supported is an open question,
-  [PENDING-DECISIONS.md](docs/decisions/PENDING-DECISIONS.md) O9, so keep your
-  repositories on WSL's own Linux filesystem.
+  O9 in [Status](docs/STATUS.md), so keep your repositories on WSL's own Linux
+  filesystem.
 - **`go install`** is not a supported route, and was not checked for `v0.3.0`.
   The [release notes](docs/RELEASE-NOTES-v0.3.0.md#install) say what was
   checked of it for `v0.2.0`.
@@ -210,8 +210,8 @@ may not settle.
 For more, see the
 [known limitations](docs/RELEASE-NOTES-v0.3.0.md#known-limitations) in the
 release notes, what DepMag refuses and why in the
-[user manual](docs/USER-MANUAL.md#limitations), and every open defect in
-[DEFECTS.md](docs/implementation/DEFECTS.md).
+[user manual](docs/USER-MANUAL.md#limitations), and what is still open in
+[Status](docs/STATUS.md).
 
 DepMag needs no account and no API key. By default it uses no network: every Go
 command it runs has `GOPROXY=off` and `GOTOOLCHAIN=local`, unless you give
@@ -247,6 +247,7 @@ is a human decision.
   [v0.2.0](docs/RELEASE-NOTES-v0.2.0.md) and
   [v0.1.0](docs/RELEASE-NOTES-v0.1.0.md) are kept.
 - [Validation](docs/VALIDATION.md): the pilot and the corpus.
+- [Status](docs/STATUS.md): what is open now, and the next step for each item.
 - [Architecture](docs/ARCHITECTURE.md): how one analysis flows through the
   packages, how the output is structured, and how the repository is laid out
   and checked.

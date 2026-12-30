@@ -205,11 +205,11 @@ func TestPartialModuleFixturePinsSection113(t *testing.T) {
 // lost`, which §3.4 names as L_X and A2 restricts to external packages
 // ("EXTERNAL packages lost when X's entry edges are cut", at the definition
 // site), so a first-party module has nothing in L_X and cannot be affected.
-// §3.5's one-line definition still says "at least one of its packages became
-// unreachable", naming no quantity - stale text predating A2, and what
-// ADR-0004's own "deliberately not decided" bullet mistook for an open
-// question. Both texts are drafted for repair in PENDING-DECISIONS O3, which
-// records this DECIDED, with the specification text not yet caught up.
+// §3.5's one-line definition once said "at least one of its packages became
+// unreachable", naming no quantity - text predating A2, and what ADR-0004's
+// own "deliberately not decided" bullet mistook for an open question. The
+// owner decided it (PENDING-DECISIONS O3), and §3.5 now says "at least one of
+// its packages is in L_X".
 //
 // Measured: impact(corp.example/x)'s Modules names exactly
 // corp.example/{x,y,z}, the three external modules on this graph, and
