@@ -58,7 +58,10 @@ type Context struct {
 	ModFile *FileRef `json:"modfile,omitempty" doc:"modfile"`
 	Overlay *FileRef `json:"overlay,omitempty" doc:"overlay"`
 
-	// DeclaredGo and DeclaredToolchain are what go.mod asks for.
+	// DeclaredGo and DeclaredToolchain are the `go` and `toolchain` directives
+	// of one file, each empty where it declares none: the go.work in effect;
+	// or, outside a workspace, the -modfile in GOFLAGS; or, with neither, the
+	// main module's go.mod, or the file an -overlay in GOFLAGS replaces it with.
 	// EffectiveToolchain is what actually ran. They differ whenever a project
 	// names a toolchain that is not the one performing the analysis, and
 	// recording only one of them would hide that.

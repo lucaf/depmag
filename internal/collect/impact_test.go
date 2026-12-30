@@ -152,12 +152,11 @@ func TestEdgeRemovalFixtureIdentityIsCheckedAndHolds(t *testing.T) {
 // different graph - both roots there reach the SAME package - and §11.4's
 // expectation is not reproducible on it.
 //
-// §11.4's own expectations are `who` output (§6.4), which is §13.1 step 11 and
-// does not exist. What step 8 can measure is the graph fact underneath them:
-// the per-package owner sets, and that each root loses its own half of Y.
-// The module-level reading - "owners: A, B" - is computed here from the owner
-// sets rather than by any production code, and naming Y's owners is step 11's
-// to build, not this step's.
+// §11.4's own expectations are `who` output (§6.4), which
+// TestWhoSharedOwnerFixture pins. This test measures the graph fact underneath
+// them: the per-package owner sets, and that each root loses its own half of Y
+// (§13.1 steps 6 and 8). The module-level reading - "owners: A, B" - is
+// computed here from the packages each root reaches, not read from `who`.
 func TestSharedModuleFixtureSplitsOneModuleAcrossTwoRoots(t *testing.T) {
 	res := collectFixture(t, "sharedmodule", Options{Patterns: []string{"./cmd/app"}})
 	assertReachable(t, res, "./cmd/app", "example.com/sm/cmd/app",

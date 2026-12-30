@@ -721,8 +721,9 @@ func TestModuleReplacementShape(t *testing.T) {
 // analysis root: `rel_dir` is the path relative to the root, and the absolute
 // path as written reaches no document (§8.4, §9.4). Built in a temporary
 // directory because the fixture would have to commit a machine-local path.
-// The directory is resolved first: DEFECTS.md-style string comparison of an
-// unresolved and a resolved spelling is a separate open item (MILESTONE-0012).
+// The setup resolves that directory, so no path here runs through a symbolic
+// link, and a replacement directory that is a link leading outside the root is
+// not covered. The rule for one is DEFECTS.md D33's: it is read as spelled.
 func TestAbsoluteReplacementInsideTheRootIsRelative(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
