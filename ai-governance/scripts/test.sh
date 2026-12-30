@@ -149,7 +149,8 @@ done
 # Shape, not name, because the launcher takes both `claude` and `codex`, and
 # this file requires canonical text to be vendor-neutral: a pattern keyed to
 # one client's prefix would leave the rule unenforced for the other. Measured:
-# the shape matches /tmp/claude-501/bs/m, a path this repository cites. What
+# the shape matches /private/tmp/claude-501/bs/ws/app/..., the one path this
+# repository cites. What
 # a Codex session's temp root is called is NOT established — no record names
 # one, and none was observed — so whether the shape covers it is unknown,
 # and the amendment sentence above is the remedy if it does not.
@@ -159,12 +160,10 @@ done
 # unseen. Named files and quoted phrases can be found; line numbers cannot be
 # trusted.
 #
-# A path cited under docs/ is excluded by the shape, measured:
-# /private/tmp/x/ws, D33's hypothetical, flagged there as computed rather than
-# run. That is an observation about that one, not a guarantee about quoted
-# build paths in general: a quoted directory whose name ends in -<digits> would
-# be counted. macOS's /var/folders is out of scope and no record cites one; the
-# launcher's own scratch root is in scope, above.
+# A path of another shape, such as /private/tmp/x/ws, is not counted. That is
+# not a guarantee about quoted build paths in general: a quoted directory whose
+# name ends in -<digits> would be counted. macOS's /var/folders is out of scope;
+# the launcher's own scratch root is in scope, above.
 #
 # DISTINCT paths, not occurrences. One path shown three times in a transcript
 # is one address.
@@ -204,7 +203,7 @@ temp_scan=$(grep -rhoE "$temp_re" "$ROOT/docs/") || temp_scan_status=$?
         "$temp_scan_status); nothing was measured" >&2
     exit 1
 }
-TEMP_PATH_BUDGET=7
+TEMP_PATH_BUDGET=1
 # Counted with awk rather than `sort -u | grep -c`: a pipeline reports only its
 # last command's status, so a `sort` that failed left the count at 0 and the
 # gate passing over budget. One process, one status, and `NF` drops the empty
@@ -410,7 +409,7 @@ if grep -Eq '^[[:space:]]*(go-version:[[:space:]]*stable|check-latest:)' "$WORKF
     exit 1
 fi
 # The floor must be among them: it is the version go.mod declares, the one a
-# defect record or an ADR means when it says a behaviour was measured.
+# record or an ADR means when it says a behaviour was measured.
 GO_DIRECTIVE=$(sed -n 's/^go[[:space:]]\{1,\}\([0-9][0-9.]*\)[[:space:]]*$/\1/p' "$ROOT/go.mod")
 [ -n "$GO_DIRECTIVE" ] || {
     echo "FAIL: cannot read the go directive from go.mod" >&2
@@ -1347,7 +1346,7 @@ ledger_case ledger-readme-edited accept \
     "printf 'Statuses: Proposed / Accepted / Superseded\\n' > docs/decisions/README.md"
 ledger_case new-status-unparseable refuse \
     "printf '# ADR-0005\\n\\nStatus: who knows\\n' > docs/decisions/ADR-0005-fifth.md"
-# The template, the register and the ledger's own README all carry
+# The template and the ledger's own README both carry
 # Status-shaped text; the README names all three status words in one line.
 # Filename scoping is what keeps them editable.
 ledger_case ledger-docs-edited accept \

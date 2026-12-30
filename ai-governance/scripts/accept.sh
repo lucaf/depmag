@@ -67,8 +67,8 @@ git -C "$ROOT" diff --quiet refs/heads/main "$TIP" -- $AUTHORITY_PATHS || \
 # both, and the ledger's README is caught by neither, which is correct - it
 # has no status line and is not named like a record.
 #
-# The template and the pending register do carry a status line. Neither parses
-# as Accepted, so both stay editable and neither may be flipped to Accepted.
+# The template does carry a status line. It does not parse as Accepted, so it
+# stays editable and may not be flipped to Accepted.
 is_record() { # tree-ish, path
     [ "$(status_lines "$1" "$2")" != 0 ] && return 0
     case "${2##*/}" in [Aa][Dd][Rr]-[0-9]*) return 0 ;; esac

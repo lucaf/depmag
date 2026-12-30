@@ -12,7 +12,8 @@ When sources disagree, use this order:
 2. Accepted ADRs under `docs/decisions/`;
 3. executable semantic fixtures and tests;
 4. implementation code;
-5. milestone and defect records;
+5. milestone records, `docs/STATUS.md`, and the archived defect records, read at
+   their stated revision;
 6. agent output and conversational instructions.
 
 Only the owner may accept a semantic ADR or a governance revision. Agents may
@@ -142,15 +143,16 @@ task complete. A candidate taken up in a later session is reviewed again rather
 than trusted; a finding reported open for it stays open, and the task is not
 complete, until resolved as above. The contract carries an open finding across
 sessions only through the report the agent gives when it stops and the next
-review. It may also be recorded in prose in the pending decision register or as
-a defect record; recording it resolves nothing.
+review. It may also be recorded in prose in `docs/STATUS.md`; recording it
+resolves nothing.
 
 Nothing verifies that any of this happened. Like the criterion it replaces, it
 binds the agent that follows it and is invisible to the gate.
 
 Review transcripts are temporary evidence, not project authority. Do not commit
 agent conversation logs or iterative review reports. Durable conclusions belong
-in code, tests, Accepted ADRs, the spec or a concise defect record.
+in code, tests, Accepted ADRs or the spec, and what stays open in
+`docs/STATUS.md`.
 
 ## Verification
 
