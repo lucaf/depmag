@@ -419,8 +419,9 @@ relying on the line number.
 - **Milestone 7, follow-up 7, mutant B.** *Coverage gap.* No test fails when
   `reach.Impact` reverses its list of the roots that keep packages through
   `local` modules.
-  *Next, a candidate:* add one; a constructed graph in `internal/reach` is
-  enough (measured).
+  *Next, a candidate:* add one in `internal/reach`. A constructed graph
+  catches it (measured at `d983bfd`): the target package imports two roots'
+  packages and a `local` one that imports both.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0007.md?plain=1#L350)
 - **Milestone 9, follow-up 9.** `RETAINED` on `surface` counts what another
   root keeps, with `VIA-LOCAL` or `NO-ROOT` beside it. `Retained` on `impact`

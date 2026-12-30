@@ -81,9 +81,13 @@ func statusProblems(s string) (problems []string) {
 		problems = append(problems, fmt.Sprintf("the text before the first section, %d bytes, is not the "+
 			"introduction, statusIntro, %d bytes: an entry belongs under a section", len(intro), len(statusIntro)))
 	}
-	headings, entries, stray := statusEntries(sections)
+	headings, entries, stray, inEntry := statusEntries(sections)
 	if !slices.Equal(headings, statusSections) {
 		problems = append(problems, fmt.Sprintf("the sections are %q, want %q", headings, statusSections))
+	}
+	for _, l := range inEntry {
+		problems = append(problems, fmt.Sprintf("a line under an entry opens with \"#\", so it is a heading, "+
+			"which is not allowed there: %q; the only headings are %q", l, statusSections))
 	}
 	for _, l := range stray {
 		problems = append(problems, fmt.Sprintf("a line belongs to no entry of its section: %q", l))
@@ -100,18 +104,23 @@ func statusProblems(s string) (problems []string) {
 
 // statusEntries splits the sections of a status file into their headings and
 // their entries. An entry runs from a line opening with "- " to the next such
-// line or heading, so text in any other form after it, a list item with another
-// marker included, counts towards its size. stray holds the lines under a
-// heading before its first entry.
-func statusEntries(sections string) (headings, entries, stray []string) {
+// line or section heading, so text in any other form after it, a list item with
+// another marker included, counts towards its size. stray holds the lines under
+// a heading before its first entry. inEntry holds the lines of an entry that
+// open with "#", such as a heading, or a wrapped "#12".
+func statusEntries(sections string) (headings, entries, stray, inEntry []string) {
 	open := false
 	for _, l := range strings.Split(sections, "\n") {
+		heading := strings.HasPrefix(l, "#")
 		switch {
-		case strings.HasPrefix(l, "#"):
+		case heading && (!open || slices.Contains(statusSections, l)):
 			headings, open = append(headings, l), false
 		case strings.HasPrefix(l, "- "):
 			entries, open = append(entries, l), true
 		case open:
+			if heading {
+				inEntry = append(inEntry, l)
+			}
 			entries[len(entries)-1] += "\n" + l
 		case strings.TrimSpace(l) != "":
 			stray = append(stray, l)
@@ -120,7 +129,7 @@ func statusEntries(sections string) (headings, entries, stray []string) {
 	for i := range entries {
 		entries[i] = strings.TrimRight(entries[i], "\n")
 	}
-	return headings, entries, stray
+	return headings, entries, stray, inEntry
 }
 
 // TestStatusCheckSeesEveryEntry: the check fails on each file whose text it
@@ -131,6 +140,7 @@ func TestStatusCheckSeesEveryEntry(t *testing.T) {
 	long := entry(maxStatusEntry + 1)
 	body := strings.Repeat("  "+strings.Repeat("x", 70)+"\n", 8) // over maxStatusEntry
 	const intro, over = "before the first section", "over the limit"
+	const inEntry = "a heading, which is not allowed there"
 	for _, c := range []struct {
 		name, file string
 		want       []string // what each problem says, in order
@@ -162,6 +172,11 @@ func TestStatusCheckSeesEveryEntry(t *testing.T) {
 		{"both sections missing", statusIntro, []string{"the sections are"}},
 		{"a section twice", statusIntro + product + process + process, []string{"the sections are"}},
 		{"another section", statusIntro + product + process + "\n## Notes\n", []string{"the sections are"}},
+
+		{"a line opening with # in an entry", statusIntro + product + entry(9) + "#12 is open.\n  x\n" + process, []string{inEntry}},
+		{"a line opening with # in an entry, then text over the limit", statusIntro + product + entry(9) + "#12 is open.\n" + body + process, []string{inEntry, over}},
+		{"another section after an entry", statusIntro + product + process + entry(9) + "\n## Notes\n" + entry(9), []string{inEntry}},
+		{"a section twice, after an entry", statusIntro + product + process + entry(9) + process, []string{"the sections are"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := statusProblems(c.file)
