@@ -59,11 +59,6 @@ relying on the line number.
   the Windows path handling is for on a POSIX host is undetermined.
   *Next, the owner:* rule it in scope, out of scope or deferred.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2106)
-- **O14.** *Coverage gap.* Recorded because the owner's ruling requires it:
-  nothing detects a Go release that would read an empty `CGO_ENABLED` as a
-  setting.
-  *Next:* none is owed; the entry stands while the gap does.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2508)
 - **D2, its residue.** ADR-0003's Alternative D and its §4.3.1 example assume
   that DepMag cannot run from a pure workspace root. It can since `b03d7aa`.
   *Next, the owner:* revisit both in ADR-0003.
@@ -111,11 +106,6 @@ relying on the line number.
   not ruled.
   *Next, the owner:* rule it.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L821)
-- **Carried, 2026-12-21: invalid bytes passed on.** *Inferred.* A `GOFLAGS`
-  entry that DepMag passes to the Go command may reach it with U+FFFD in place
-  of an invalid byte.
-  *Next, a candidate:* measure it.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L910)
 - **Carried, 2026-12-21: D53's rule.** The specification does not state that a
   workspace run needing a write to `go.work.sum` is refused.
   *Next, the owner:* add the sentence.
@@ -145,11 +135,6 @@ relying on the line number.
   `matchednotreachable`.
   *Next, the owner:* relabel it, narrow the count, or remove the function.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L686)
-- **Milestone 10, follow-up 5.** `report.Summary` prints an external module
-  count without §5.2's split. Only tests call it.
-  *Next, a candidate:* split the count if `Summary` gains a caller; removing it
-  for D15 closes this too.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L238)
 - **D6, exit 2.** `who` exits 2 for a name with one external reading and one
   that is not. That behaviour is defined. Open is only whether exit 2 fits a
   well-formed question, since §6.1 calls it "analysis or configuration error".
@@ -268,6 +253,40 @@ relying on the line number.
   looked for.
   *Next, the owner:* ask for the cause, or drop it.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.2.0.md?plain=1#L147)
+- **D60.** *Coverage gap.* No test reports a finding beside an ID conflict
+  except at the zero-match check. By reading, none of the other sites is
+  reachable today.
+  *Next, the owner:* accept it, or ask for tests on constructed records.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L7248)
+- **D6, N1.** *Coverage gap.* The checks of what a non-external answer may show
+  never run on the answer for a name whose two readings are both non-external.
+  *Next, the owner:* decide whether to run them there; one call does it.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11480)
+- **D6, vendored workspaces.** Whether the workspace fixtures'
+  `vendor/modules.txt` files are what `go work vendor` writes is unverified;
+  offline it cannot run.
+  *Next, the owner:* run it with the network on, or accept them.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11458)
+- **Milestone 9, follow-up 9.** `RETAINED` on `surface` counts what another
+  root keeps, with `VIA-LOCAL` or `NO-ROOT` beside it. `Retained` on `impact`
+  is the sum of the two.
+  *Next, the owner:* choose one meaning, or accept two.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md?plain=1#L781)
+- **Carried, 2026-12-21: the 0.x sentence.** The release notes' "A release that
+  changes one says so in its notes" goes beyond the owner's wording of the 0.x
+  policy. Published notes keep their text.
+  *Next, the owner:* decide whether the next notes say it.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L878)
+- **Carried, 2026-12-21: invalid bytes passed on.** *Inferred.* A `GOFLAGS`
+  entry that DepMag passes to the Go command may reach it with U+FFFD in place
+  of an invalid byte.
+  *Next, a candidate:* measure it.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L910)
+- **Milestone 10, follow-up 5.** `report.Summary` prints an external module
+  count without §5.2's split. Only tests call it.
+  *Next, a candidate:* split the count if `Summary` gains a caller; removing it
+  for D15 closes this too.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L238)
 - **Release v0.3.0: wrong advice.** After a missing `go.sum` entry DepMag
   advises `--allow-download`. The release run did not try it. Measured since on
   `missingdep`, a file proxy holding its module: with or without the flag,
@@ -333,20 +352,11 @@ relying on the line number.
   count of files made.
   *Next, a candidate:* add a test for each, or record why none can exist.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8224)
-- **D60.** *Coverage gap.* No test reports a finding beside an ID conflict
-  except at the zero-match check. By reading, none of the other sites is
-  reachable today.
-  *Next, the owner:* accept it, or ask for tests on constructed records.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L7248)
 - **D6, the no-number guard.** *Coverage gap.* The tests that `who` prints no
   figure for a non-external subject leave stderr unchecked in most cases, miss
   numbers in words, and skip the title and the `digest:` line.
   *Next, a candidate:* close the four holes.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11545)
-- **D6, N1.** *Coverage gap.* The checks of what a non-external answer may show
-  never run on the answer for a name whose two readings are both non-external.
-  *Next, the owner:* decide whether to run them there; one call does it.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11480)
 - **D6, copied strings.** *Coverage gap.* `cmd/depmag/main_test.go` copies five
   removal-condition patterns. `TestWhoSoleOwnedCondition` fails when one of
   three no longer matches the screen; for "necessary but not sufficient" and
@@ -363,11 +373,6 @@ relying on the line number.
   change are untested.
   *Next, a candidate:* add the cases worth having.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11614)
-- **D6, vendored workspaces.** Whether the workspace fixtures'
-  `vendor/modules.txt` files are what `go work vendor` writes is unverified;
-  offline it cannot run.
-  *Next, the owner:* run it with the network on, or accept them.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L11458)
 - **Milestone 4, follow-up 4.** *Coverage gap.* No test on a real graph has a
   first-party import between two modules that each own a matched package.
   *Next, a candidate:* add one; the record names two targets that give it.
@@ -423,11 +428,6 @@ relying on the line number.
   catches it (measured at `d983bfd`): the target package imports two roots'
   packages and a `local` one that imports both.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0007.md?plain=1#L350)
-- **Milestone 9, follow-up 9.** `RETAINED` on `surface` counts what another
-  root keeps, with `VIA-LOCAL` or `NO-ROOT` beside it. `Retained` on `impact`
-  is the sum of the two.
-  *Next, the owner:* choose one meaning, or accept two.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md?plain=1#L781)
 - **Milestone 10, follow-up 7.** *Coverage gap.* No fixture has a replaced
   `golang.org/x` module, so the group it is counted in is untested.
   *Next, a candidate:* add one.
@@ -610,11 +610,11 @@ relying on the line number.
   detached-HEAD note that `git checkout` of a tag prints.
   *Next, a candidate:* mention it, or drop this.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L394)
-- **Carried, 2026-12-21: the 0.x sentence.** The release notes' "A release that
-  changes one says so in its notes" goes beyond the owner's wording of the 0.x
-  policy. Published notes keep their text.
-  *Next, the owner:* decide whether the next notes say it.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L878)
+- **O14.** *Coverage gap.* Recorded because the owner's ruling requires it:
+  nothing detects a Go release that would read an empty `CGO_ENABLED` as a
+  setting.
+  *Next:* none is owed; the entry stands while the gap does.
+  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2508)
 
 ## Process questions
 
