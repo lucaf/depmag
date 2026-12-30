@@ -36,9 +36,15 @@ pending.
 
 See `PENDING-DECISIONS.md` for unresolved review findings.
 
+The corpus and pilot files no longer in the tree (`internal/corpusownership`,
+`internal/corpusreport`, the `CORPUS-*`, `PILOT-*`, `corpus-*` and `pilot-*`
+files of `docs/implementation/`, `scripts/clone-pilot.sh` and
+`scripts/derive-corpus.sh`), where an ADR names them without a commit of its
+own, are read at `99c929fa51b328d686a76be721a3ce42c9dfe4c5`; other historical
+files an ADR cites may need other revisions.
+
 Accepted ADRs are the records in this directory whose status reads
 `**Status:** Accepted`. Open product and acquisition questions are listed,
 each with its own status, under "Open" in
-[PENDING-DECISIONS.md](PENDING-DECISIONS.md). The corpus report's open reporting
-questions are described in
-[Validation](../VALIDATION.md#the-confirmatory-corpus).
+[PENDING-DECISIONS.md](PENDING-DECISIONS.md). The corpus and validation
+questions that are still open are in [Status](../STATUS.md).

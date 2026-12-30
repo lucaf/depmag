@@ -555,6 +555,44 @@ func TestOwnerSwapAtEqualCardinality(t *testing.T) {
 	}
 }
 
+// TestPairsAreSortedByRootThenPackage: "Pairs are sorted by root, then
+// package, in byte order" (ADR-0005, *Implementation notes*). Every pair lies on
+// one side, under two roots with two packages each, and in each direction.
+//
+// testdata/scoping: under ./g, F0 is {g} and g -> b/q is the one entry edge, so
+// B is the one root and R_B = {b/q}. Under ./cmd/t, R_A = {a, b/q} and R_B =
+// {a/p, b, b/q}, as TestEqualCountsOnePairEachWay derives. The package b/q is
+// under A and a/p is under B, so sorting by package first gives another order.
+func TestPairsAreSortedByRootThenPackage(t *testing.T) {
+	one := surfaceFile(t, "testdata/scoping", []string{"./g"}, buildctx.Flags{})
+	five := surfaceFile(t, "testdata/scoping", []string{"./cmd/t"}, buildctx.Flags{})
+	for _, c := range []struct {
+		side, target, aggregate, targets, pairs string
+	}{
+		{"only_in_aggregate", one, five, "target\t[\"./g\"]\naggregate\t[\"./cmd/t\"]", "pairs\ttarget=1\taggregate=5"},
+		{"only_in_target", five, one, "target\t[\"./cmd/t\"]\naggregate\t[\"./g\"]", "pairs\ttarget=5\taggregate=1"},
+	} {
+		t.Run(c.side, func(t *testing.T) {
+			code, out, errs := check(t, c.target, c.aggregate)
+			want := strings.Join([]string{
+				c.targets,
+				"ownership_complete\ttarget=true\taggregate=true",
+				toolchainLine(t, c.target, c.aggregate),
+				"retaining_via_local\ttarget=0\taggregate=0",
+				c.pairs,
+				c.side + "\tcorp.example/a\tcorp.example/a",
+				c.side + "\tcorp.example/a\tcorp.example/b/q",
+				c.side + "\tcorp.example/b\tcorp.example/a/p",
+				c.side + "\tcorp.example/b\tcorp.example/b",
+				"verdict\tchanged",
+			}, "\n") + "\n"
+			if code != exitChanged || out != want || errs != "" {
+				t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, errs, out, exitChanged, want)
+			}
+		})
+	}
+}
+
 // toolchainLine is the `toolchain` record for two documents, from their own
 // effective_context: the toolchain is the one that ran the analysis, so a
 // golden cannot name it.
@@ -676,6 +714,17 @@ func TestContextRuleFollowsComparability(t *testing.T) {
 	if code != exitUnchanged || !strings.Contains(errs, "warning: the documents' toolchains differ") ||
 		!strings.Contains(out, "toolchain\ttarget="+toolchainOf(t, target)+"\taggregate=go0.0.1\n") {
 		t.Fatalf("toolchain: exit %d, stderr %q, stdout:\n%s", code, errs, out)
+	}
+
+	// "A toolchain difference changes no exit status" (ADR-0005,
+	// *Implementation notes*): a pair that differs is still changed, and its
+	// pairs are still printed.
+	differing := surfaceFile(t, "testdata/scoping", []string{"./cmd/t"}, buildctx.Flags{})
+	code, out, errs = check(t, differing, setContext("toolchain", "go0.0.1"))
+	if code != exitChanged || !strings.Contains(errs, "warning: the documents' toolchains differ") ||
+		!strings.HasSuffix(out, "only_in_target\tcorp.example/a\tcorp.example/b/q\n"+
+			"only_in_aggregate\tcorp.example/a\tcorp.example/a/p\nverdict\tchanged\n") {
+		t.Fatalf("toolchain, relations differing: exit %d, stderr %q, stdout:\n%s", code, errs, out)
 	}
 
 	for _, c := range []struct {
@@ -824,6 +873,45 @@ func mustAbs(t *testing.T, dir string) string {
 	return abs
 }
 
+// TestTheProgramUsesNoOtherPackageOfTheModule: the checker "imports no analyzer
+// package, decodes the documents itself, and is not a depmag subcommand"
+// (ADR-0005, *Implementation notes*).
+//
+// This is broader than the ADR's wording, which forbids analyzer packages: any
+// other package of the module fails it, reached directly or through another
+// package. The corpus runner's end-to-end test, since removed, built the checker
+// from its own sources alone and so held it to that. It also leaves no list of
+// which packages are the analyzer's to keep up to date.
+//
+// Without -test, `go list` reads the program's own files. The tests in this
+// directory import the analyzer to write their documents, and are not read.
+func TestTheProgramUsesNoOtherPackageOfTheModule(t *testing.T) {
+	const module, program = "github.com/lucaf/depmag", "github.com/lucaf/depmag/internal/scopecheck"
+	root := mustAbs(t, "../..")
+	r := gotool.NewRunner(root, false)
+	// -deps lists every package the build uses, not only the direct imports.
+	cmd := exec.Command(r.Bin, "list", "-mod=readonly", "-deps",
+		"-f", `{{with .Module}}{{if eq .Path "`+module+`"}}{{$.ImportPath}}{{end}}{{end}}`, "./internal/scopecheck")
+	cmd.Dir, cmd.Env = root, r.Environ
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list -deps: %v\n%s", err, stderr.String())
+	}
+	listed := false
+	for _, p := range strings.Fields(string(out)) {
+		if p == program {
+			listed = true
+			continue
+		}
+		t.Errorf("the checker's build uses %s", p)
+	}
+	if !listed {
+		t.Errorf("go list -deps does not list %s; the test reads nothing:\n%s", program, out)
+	}
+}
+
 // The invocation ADR-0005 documents, exactly. TestDocumentedInvocation reads
 // it from the record and fails if the record says anything else, so the
 // commands it runs are the record's and not this file's.
@@ -912,8 +1000,8 @@ func TestDocumentedInvocation(t *testing.T) {
 			}
 			cmd := exec.Command(bin, c.args...)
 			cmd.Dir = root
-			var stdout bytes.Buffer
-			cmd.Stdout = &stdout
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			err := cmd.Run()
 			code := 0
 			var exit *exec.ExitError
@@ -926,10 +1014,15 @@ func TestDocumentedInvocation(t *testing.T) {
 			if code != c.code {
 				t.Fatalf("exit %d, want %d; stdout:\n%s", code, c.code, stdout.String())
 			}
-			// The process prints what run prints.
-			_, want, _ := check(t, c.args...)
+			// The process prints what run prints, each stream on its own:
+			// "a diagnostic goes to standard error and nothing to standard
+			// output" (ADR-0005, *Implementation notes*).
+			_, want, wantErr := check(t, c.args...)
 			if stdout.String() != want {
 				t.Fatalf("stdout:\n%s\nwant:\n%s", stdout.String(), want)
+			}
+			if stderr.String() != wantErr || (c.code == exitError) != (wantErr != "") {
+				t.Fatalf("stderr:\n%s\nwant:\n%s", stderr.String(), wantErr)
 			}
 		})
 	}

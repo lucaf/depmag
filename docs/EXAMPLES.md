@@ -113,11 +113,12 @@ These figures were re-run with depmag built from `d0260d3` and
 `go1.27.1 darwin/arm64`. The two commands above produced them. The re-run's
 53 `surface` rows, and the 53 `impact` records as parsed into the file's 12
 columns, equal the pilot's record for this target,
-`docs/implementation/pilot-data/4-cli--cmd-gh.tsv`. That record was collected
-with the build from `d57c2bb`, and `cmd/`, `internal/` and `go.mod` do not
-differ between the two commits. The default path is offline, so the Go module
-cache must already hold the target's dependencies (§9.2). The pilot and its
-limits are described in [Validation](VALIDATION.md#the-pilot).
+[its per-root file](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/pilot-data/4-cli--cmd-gh.tsv).
+That record was collected with the build from `d57c2bb`, and `cmd/`,
+`internal/` and `go.mod` do not differ between the two commits. The default path
+is offline, so the Go module cache must already hold the target's dependencies
+(§9.2). The pilot and its limits are described in
+[Validation](VALIDATION.md#the-pilot).
 
 ## When removing the owners is not enough
 

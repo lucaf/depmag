@@ -4,15 +4,20 @@ What DepMag has been measured on beyond its own fixtures: an exploratory pilot
 and a confirmatory corpus. This document is not normative. The protocol is the
 specification's §14.
 
+Their records and data, and the collection and report-generation tools, are no
+longer in the tree. They are read at
+`99c929fa51b328d686a76be721a3ce42c9dfe4c5`, the commit the links below name. The
+target-scoping checker, `internal/scopecheck`, remains.
+
 ## The pilot
 
 **Development set. Not cited as evidence** (§14.2). The pilot is five
 repositories and ten targets. The targets, pinned commits and build context
 were pre-registered in
-[PILOT-REGISTRATION.md](implementation/PILOT-REGISTRATION.md) before any
-collection. The run, and the one deviation from the registration's procedure
-that it records, are in
-[PILOT-OBSERVATIONS.md](implementation/PILOT-OBSERVATIONS.md).
+[the pilot registration](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-REGISTRATION.md)
+before any collection. The run, and the one deviation from the registration's
+procedure that it records, are in
+[the pilot observations](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md).
 
 It measures co-ownership as §14.1 defines it. A direct root is co-owned when,
 after its entry edges are cut, its module is still reachable through another
@@ -34,8 +39,9 @@ library aggregate, which §14.3 C keeps as its own stratum. It is not pooled
 with the other four.
 
 Each fraction counts the rows reading `yes` in the `root_still_reachable`
-column of the committed per-root files. Their `retained_via_unresolved_local`
-column is 0 in every row. From the repository root:
+column of the per-root files. Their `retained_via_unresolved_local` column is 0
+in every row. The files are at the commit named above, so run this from the root
+of a checkout of it:
 
 ```
 for r in kubernetes consul prometheus cli grpc-go; do
@@ -47,8 +53,8 @@ done
 For kubernetes and prometheus the rate sums roots across targets. How a
 multi-target repository's targets combine is not registered; current §14.2
 defines a repository's rate as the pooled ratio over its admitted targets.
-`PILOT-OBSERVATIONS.md` computes four readings, and all four keep every rate
-above in the same band.
+[The observations](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md?plain=1#L606)
+compute four readings, and all four keep every rate above in the same band.
 
 **The bands were fixed before measuring.** §14.2 defines three bands: `< 10%`
 rare, `10% – 25%` inconclusive, and `> 25%` common. Every rate above falls in
@@ -84,16 +90,39 @@ text has not changed since `7b40d43`:
 
 ## The confirmatory corpus
 
-The confirmatory corpus has been registered
-([CORPUS-REGISTRATION.md](implementation/CORPUS-REGISTRATION.md)) and
-measured ([CORPUS-RESULTS.md](implementation/CORPUS-RESULTS.md)). On
-its co-ownership band finding, read from §14.2's median-based statistic,
-the owner has decided to continue developing the core analyzer
-([CORPUS-CONCLUSION.md](implementation/CORPUS-CONCLUSION.md)), with
-the report's reporting interpretations still conditional.
+The confirmatory corpus was
+[registered](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md)
+and [measured](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md).
+On 2026-10-23 the owner decided to continue developing the core analyzer, on the
+report's co-ownership band finding, read from §14.2's median-based statistic
+([the decision](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md?plain=1#L14)).
+The report's reporting interpretations are still conditional.
+
+One limit of the evidence is configuration discovery. The owner ruled on
+2026-11-06 that the requirement to exercise it on the corpus is satisfied, by the
+attempts that ran without `--config` and found no configuration
+([the ruling](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md?plain=1#L734)).
+A separate rehearsal, on a clone of a pilot repository, selected the intended
+file. No corpus run had discovery select a configuration file present in a pinned
+corpus repository, and that remains a coverage gap.
+
+The report was generated from the owner's collection archive,
+`ownership-20261016T164700Z.tar.gz`
+([its name](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L33)),
+whose SHA-256 is
+`0b871d19e044d3a9da2ee907d34c2e1865f23f9237498c128e48214d512ce5b4`
+([its digest](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L47)).
+The archive is not in this repository, and full regeneration needs it. The check
+that the report's derived tables and generated blocks follow from its committed
+base tables does not. It runs from the root of a checkout of the commit named
+above, where both tests passed on 2026-12-30:
+
+```
+go test -count=1 -v ./internal/corpusreport -run \
+  '^(TestCommittedRecordFollowsFromCommittedTables|TestEveryGeneratedBlockIsInTheRecord)$'
+```
 
 The report's open reporting questions, including whether configured and
-unconfigured repositories may be combined in one figure, are listed under
-"Findings" in [CORPUS-RESULTS.md](implementation/CORPUS-RESULTS.md).
-The continuation decision resolves none of them
-([CORPUS-CONCLUSION.md](implementation/CORPUS-CONCLUSION.md)).
+unconfigured repositories may be combined in one figure, are in
+[Status](STATUS.md). The continuation decision resolves none of them
+([what it leaves conditional](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md?plain=1#L65)).

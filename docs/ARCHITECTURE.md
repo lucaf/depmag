@@ -28,7 +28,7 @@ For how to use DepMag, read the [user manual](USER-MANUAL.md).
 | `internal/model` | `model.go` | The data: packages, modules, edges, and the result types (§8). No machine-local path. |
 | `internal/report` | `surface.go`, `impact.go`, `who.go`, `packages.go`, `allpaths.go`, `scope.go`, `category.go`, `command.go`, `document.go`, `producer.go`, `report.go`, `origins.go` | Renders a finished result as a screen or as a `--json` document (§6.2 to §6.4, §7, §8.4). It computes nothing the analysis did not. |
 | `internal/docs` | tests only | Keeps `MATRIX-READINGS.md`'s line citations and the §11 fixture registry true; run by `make check`. |
-| `internal/scopecheck`, `internal/corpusownership`, `internal/corpusreport` | programs | Corpus tooling for §14, outside the analyzer: they import no analyzer package and read DepMag's JSON documents. |
+| `internal/scopecheck` | program | The checker of §14.6's target-scoping comparison, outside the analyzer: it imports no analyzer package and reads DepMag's JSON documents. |
 
 ## How the packages depend on each other
 
@@ -57,7 +57,7 @@ flowchart TD
 ```
 
 `internal/buildctx`, `internal/gotool` and `internal/model` import no other
-DepMag package. The corpus programs are outside this picture: they read
+DepMag package. `internal/scopecheck` is outside this picture: it reads
 documents, not packages.
 
 ## One analysis, from the command line to the output
@@ -269,11 +269,11 @@ spec/depmag_spec.md          normative specification
 docs/USER-MANUAL.md          the user manual
 docs/EXAMPLES.md             longer measured examples
 docs/VALIDATION.md           what the pilot and the corpus measured
+docs/STATUS.md               what is open now
 docs/ARCHITECTURE.md         how the code is laid out
 docs/RELEASE-NOTES-v0.3.0.md release notes; those of v0.2.0 and v0.1.0 are beside it
 docs/decisions/              decision records; open questions
-docs/implementation/         milestone, defect, pilot and corpus records
-scripts/clone-pilot.sh       clone the pilot repositories at their pinned commits
+docs/implementation/         milestone and defect records
 ```
 
 `GOVERNANCE.md` is the vendor-neutral agent contract. Canonical roles,

@@ -18,9 +18,9 @@ the commit above), *owner report* (relayed through the owner's brief of
 - *Inspected.* No local tag exists (`git tag -l` prints nothing), and no
   record under `docs/` or `spec/` proposes a release number or a versioning
   policy. Tags on the remote were not inspected; that needs network access.
-  `CORPUS-CONCLUSION.md` says its continuation decision "does not declare the
+  The corpus conclusion says its continuation decision "does not declare the
   product complete or ready for a public release"
-  (`docs/implementation/CORPUS-CONCLUSION.md:#`).
+  ([the conclusion](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md?plain=1#L78)).
 - *Inspected.* The module path is `github.com/lucaf/depmag`, its `go`
   directive is `1.26.3`, it requires no module, and there is no `go.sum`.
 - *Owner report.* The completion milestone recorded in `COMPLETION-SCOPE.md`
@@ -145,11 +145,11 @@ output carries no promise.
   By reading the dispatcher, not by a run, `depmag --version` is refused as
   "is a flag, not a command", exit 2.
 - The Go toolchain embeds build information in the binary, and
-  `go version -m <binary>` reads it. The repository's corpus tooling already
-  identifies a DepMag executable by its SHA-256 and this build information,
-  including `vcs.revision`
-  (`identityOf`, `internal/corpusownership/session.go:67`).
-  That tooling is internal and does not reach a user.
+  `go version -m <binary>` reads it. The repository's corpus tooling, since
+  removed, identified a DepMag executable by its SHA-256 and this build
+  information, including `vcs.revision`
+  ([`identityOf`](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/internal/corpusownership/session.go#L67)).
+  That tooling was internal and did not reach a user.
 
 Distinctions this proposal keeps:
 
