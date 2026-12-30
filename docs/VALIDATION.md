@@ -53,7 +53,7 @@ done
 For kubernetes and prometheus the rate sums roots across targets. How a
 multi-target repository's targets combine is not registered; current §14.2
 defines a repository's rate as the pooled ratio over its admitted targets.
-[The observations](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md?plain=1#L606)
+[The observations](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md#statistic-142)
 compute four readings, and all four keep every rate above in the same band.
 
 **The bands were fixed before measuring.** §14.2 defines three bands: `< 10%`
@@ -75,7 +75,7 @@ text has not changed since `7b40d43`:
   pilot repositories were declared development-set carry-overs on 2026-09-10;
   the owner reversed that on 2026-09-25, and they are excluded from the twenty
   (§14.2 clause 4;
-  [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L322), O2, which keeps both
+  [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md#o2--pilot-and-corpus-repository-selection--partially-resolved), O2, which keeps both
   decisions).
 - The pilot did not compute §14.5's `aggregate / target` statistic. Its
   repository aggregate is the packages of the repository's registered
@@ -95,23 +95,23 @@ The confirmatory corpus was
 and [measured](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md).
 On 2026-10-23 the owner decided to continue developing the core analyzer, on the
 report's co-ownership band finding, read from §14.2's median-based statistic
-([the decision](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md?plain=1#L14)).
+([the decision](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md#decision)).
 The report's reporting interpretations are still conditional.
 
 One limit of the evidence is configuration discovery. The owner ruled on
 2026-11-06 that the requirement to exercise it on the corpus is satisfied, by the
 attempts that ran without `--config` and found no configuration
-([the ruling](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md?plain=1#L734)).
+([the ruling](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/PILOT-OBSERVATIONS.md#coverage-gaps-and-gates-on-the-confirmatory-corpus)).
 A separate rehearsal, on a clone of a pilot repository, selected the intended
 file. No corpus run had discovery select a configuration file present in a pinned
 corpus repository, and that remains a coverage gap.
 
 The report was generated from the owner's collection archive,
 `ownership-20261016T164700Z.tar.gz`
-([its name](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L33)),
+([its name](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#evidence)),
 whose SHA-256 is
 `0b871d19e044d3a9da2ee907d34c2e1865f23f9237498c128e48214d512ce5b4`
-([its digest](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L47)).
+([its digest](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#evidence)).
 The archive is not in this repository, and full regeneration needs it. The check
 that the report's derived tables and generated blocks follow from its committed
 base tables does not. It runs from the root of a checkout of the commit named
@@ -125,4 +125,4 @@ go test -count=1 -v ./internal/corpusreport -run \
 The report's open reporting questions, including whether configured and
 unconfigured repositories may be combined in one figure, are in
 [Status](STATUS.md). The continuation decision resolves none of them
-([what it leaves conditional](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md?plain=1#L65)).
+([what it leaves conditional](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-CONCLUSION.md#what-stays-conditional)).

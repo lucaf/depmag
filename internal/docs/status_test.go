@@ -52,9 +52,9 @@ the entry's writer was told and did not check.
 
 Entry IDs such as D27 and O9, here and in code, tests, ADRs and the frozen
 records, refer to
-[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1)
+[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md)
 and
-[PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1),
+[PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md),
 read at ` + "`" + `99c929fa51b328d686a76be721a3ce42c9dfe4c5` + "`" + `;
 closed entries and rulings are read there.
 Use that commit to look up an entry by its ID. For a citation of one of their

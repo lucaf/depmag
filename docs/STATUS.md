@@ -20,9 +20,9 @@ the entry's writer was told and did not check.
 
 Entry IDs such as D27 and O9, here and in code, tests, ADRs and the frozen
 records, refer to
-[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1)
+[DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md)
 and
-[PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1),
+[PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md),
 read at `99c929fa51b328d686a76be721a3ce42c9dfe4c5`;
 closed entries and rulings are read there.
 Use that commit to look up an entry by its ID. For a citation of one of their
@@ -36,12 +36,12 @@ relying on the line number.
   package surface, shared ownership's effect on removal conclusions, and if
   reverse ownership speeds up tracing.
   *Next, the owner:* decide which to define and measure, if any.
-  (O11, 2026-12-24, question 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1350))
+  (O11, 2026-12-24, question 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#146-continuation-criteria))
 - **What share of repositories makes a criterion "common" is not defined.**
   §14.6's criteria for continuing DepMag use that word, so whether target
   scoping's measured share of repositories is common is not evaluated.
   *Next, the owner:* rule the share, or rule that none is needed.
-  (O11, 2026-12-24, question 2; corpus report, Findings 3, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1416))
+  (O11, 2026-12-24, question 2; corpus report, Findings 3, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#findings))
 - **Some of the conditions for reconsidering DepMag are not evaluated.** Of
   those in §14.6, this entry covers only A and B, which are one condition and
   must both hold, and "target scoping rarely changes conclusions", where
@@ -52,45 +52,45 @@ relying on the line number.
   configuration may share one figure.** So every figure that combines the two
   kinds of application repository is conditional.
   *Next, the owner:* rule it.
-  (Corpus report, Findings 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1403))
+  (Corpus report, Findings 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#findings))
 - **A summary of a repository's ratios is mentioned and never defined.** §14.5
   defines the ratios, whole repository against one target. It and ADR-0005
   mention a summary of them, and neither says what that is.
   *Next, the owner:* define it, or remove the mention.
-  (Corpus report, Findings 2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1412))
+  (Corpus report, Findings 2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#findings))
 - **It is not ruled where a repository with an empty ownership configuration
   counts.** When repositories with and without a configuration are reported
   apart, either group could take one whose verified configuration declares no
   rule.
   *Next, the owner:* rule it together with the corpus report's Findings 1,
   above.
-  (Corpus report, Findings 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1422))
+  (Corpus report, Findings 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#findings))
 - **It is not decided whether DepMag answers which of your own packages import
   a given one of your own.** The specification's purpose (§1) limits it to
   third-party code.
   *Next, the owner:* widen §1's scope, or drop the question.
-  (O5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L1712))
+  (O5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md#o5--reverse-imports-within-first-party-code--open))
 - **It is not decided whether DepMag outputs a graph that other tools can
   draw.**
   *Next, the owner:* decide it; a yes needs a decision record (ADR).
-  (O6, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L1732))
+  (O6, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md#o6--graph-format-output--open))
 - **It is open whether a repository on a Windows drive, reached through WSL's
   mount, is in scope.** §15.1, on hosts, does not say. No release was verified
   under WSL, and what the Windows path handling is for on a POSIX host is
   undetermined.
   *Next, the owner:* rule it in scope, out of scope or deferred.
-  (O9, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L2106))
+  (O9, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md#o9--whether-a-repository-under-wsls-windows-drive-mount-is-in-scope--open))
 - **ADR-0003 still assumes a limit that DepMag no longer has.** Its Alternative
   D and its §4.3.1 example assume that DepMag cannot run from a pure workspace
   root, one with a `go.work` and no `go.mod`. It can since `b03d7aa`.
   *Next, the owner:* revisit both in ADR-0003.
-  (D2, its residue, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L10022))
+  (D2, its residue, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d2--the-tool-cannot-run-from-a-pure-workspace-root))
 - **Two texts rest on a fixture that does not show their point.** ADR-0003's
   fixture 5 and §11's `all` row say what `all` would give if not refused.
   `versioned` does not show it: its own configuration makes the dependency
   first-party. `vendorplain` does.
   *Next, the owner:* correct both.
-  (D38, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1805))
+  (D38, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d38--adr-0003-names-a-fixture-on-which-the-counterfactual-it-calls-decisive-does-not-discriminate))
 - **The specification ranks even an unused `replace` above workspace
   membership.** This order in §4.3 sets the reason recorded for a module's
   class, `replace-local` or `workspace-member`. The ruled edit, to count only a
@@ -131,11 +131,11 @@ relying on the line number.
   `-tags=a`, the byte 0xFF and `b`. Whether that meets §9.4's "with its bytes
   unchanged" is not ruled.
   *Next, the owner:* rule it.
-  (Carried, 2026-12-21: invalid byte in a tag, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L821))
+  (Carried, 2026-12-21: invalid byte in a tag, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidates-rel1-and-rel2-carried-on-2026-12-21))
 - **The specification does not say that DepMag refuses some workspace runs.**
   They are the runs that need a write to `go.work.sum`.
   *Next, the owner:* add the sentence.
-  (Carried, 2026-12-21: D53's rule, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L816))
+  (Carried, 2026-12-21: D53's rule, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidates-rel1-and-rel2-carried-on-2026-12-21))
 - **The specification uses two terms about vendoring without defining them.**
   They are "vendor context" in §9.3 and "vendored repository" in §11. D16's
   reading is that a vendor directory which the Go command does not use is no
@@ -152,18 +152,18 @@ relying on the line number.
   one whose directory is the analysis root; measured with `replace x => ../` in
   a member of a `go.work` at the root. No rule is broken.
   *Next, the owner:* choose another form, or close it.
-  (D28, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1017))
+  (D28, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d28--a-replacement-whose-directory-is-the-analysis-root-is-shown-as-))
 - **DepMag can garble a path in a Go error message.** There the sanitizer also
   rewrites the analysis root inside a longer path. On macOS, run from a module
   under `/tmp`, `surface` with its `/private/tmp` spelling of `cmd/app` fails
   naming `/private./cmd/app`.
   *Next, the owner:* decide whether to repair it.
-  (D34, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1041))
+  (D34, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d34--the-diagnostic-sanitizer-rewrites-the-root-inside-a-longer-path))
 - **A summary function labels a count wrongly.** `report.Summary`, which only
   tests call, prints "packages reachable" for a count of every package loaded,
   reachable or not. Shown on `matchednotreachable`.
   *Next, the owner:* relabel it, narrow the count, or remove the function.
-  (D15, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L686))
+  (D15, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d15--summary-labels-countspackages-packages-reachable-and-that-set-is-a-proper-superset-of-reachablet-g))
 - **It is open whether exit 2 suits a name that `who` finds ambiguous.** `who`
   exits 2 for a name with one external reading and one that is not. That
   behaviour is defined. Open is only whether exit 2 fits, since the question is
@@ -182,12 +182,12 @@ relying on the line number.
   print.** §5.1's example prints `stdlib packages reachable: 119`; the tool
   prints `stdlib packages loaded`.
   *Next, the owner:* correct the example.
-  (Milestone 10, follow-up 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L226))
+  (Milestone 10, follow-up 1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md#known-follow-ups-not-acted-on))
 - **The specification's validation format and the `--json` document give the
   target differently.** §14.4's observation gives `target` as a string, the
   document as a list.
   *Next, the owner:* align §14.4, or say that it is a separate format.
-  (Milestone 11, §14.4's target, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0011.md?plain=1#L1072))
+  (Milestone 11, §14.4's target, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0011.md#plain-list))
 - **The specification names one exception where there are two.** §10.3 calls
   `matched_packages` "the stated exception", though `packages` is one too.
   *Next, the owner:* correct the sentence.
@@ -229,66 +229,66 @@ relying on the line number.
 - **A document does not show that the source tree changed between two runs.**
   So two documents with one target and context may describe different graphs.
   *Next, the owner:* say so in §8.4, or accept it.
-  (Milestone 11, edited trees, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0011.md?plain=1#L1094))
+  (Milestone 11, edited trees, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0011.md#plain-list))
 - **Two accepted decision records do not say when they were accepted.**
   ADR-0004 and ADR-0006 are Accepted, give no acceptance date, and keep "Change
   to `Accepted` only after".
   *Next, the owner:* add the dates and correct the sections, or accept them.
-  (Carried, 27: acceptance dates, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L220))
+  (Carried, 27: acceptance dates, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-findings-of-r5-on-patch-r5))
 - **A decision record cites an outside draft without saying when it was
   checked.** ADR-0006 cites a superseded draft kept outside the repository and
   does not say when that was checked.
   *Next, the owner:* date it, or accept it.
-  (Carried, 16: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L163))
+  (Carried, 16: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#authority-presentation))
 - **A decision record leaves out a limit on how to recognise an old result.**
   ADR-0006 says that package IDs with a bracketed part can tell one apart. It
   does not say that a result with tests loaded has them too, for the copies of
   packages built for a test.
   *Next, the owner:* add the limit, or accept it.
-  (Carried, 20: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L181))
+  (Carried, 20: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-observations-of-r4-sr-on-patch-r4))
 - **A decision record says package IDs where a result holds package paths.**
   ADR-0006 speaks of package IDs in a root's reachable and lost sets, which
   hold package paths.
   *Next, the owner:* correct it, or accept it.
-  (Carried, 21: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L184))
+  (Carried, 21: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-observations-of-r4-sr-on-patch-r4))
 - **A sentence in a decision record stands apart from what it refers to.**
   ADR-0006's "This is the position of any behavioural correction" is a sentence
   away from what "This" means.
   *Next, the owner:* move it, or accept it.
-  (Carried, 22: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L188))
+  (Carried, 22: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-observations-of-r4-sr-on-patch-r4))
 - **A decision record uses the word "quoted" loosely.** ADR-0006's "Quoted
   profile paths" does not mean it in the Go command's sense.
   *Next, the owner:* reword it, or accept it.
-  (Carried, 23: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L190))
+  (Carried, 23: ADR-0006, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-observations-of-r4-sr-on-patch-r4))
 - **A note on a decision record is mentioned, but its content is missing.** The
   record names an annotation to ADR-0012 without what it says.
   *Next, the owner:* supply it, or drop it.
-  (Carried, 2026-12-21: ADR-0012, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L801))
+  (Carried, 2026-12-21: ADR-0012, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidates-rel1-and-rel2-carried-on-2026-12-21))
 - **`who --all-paths` does not mark which listed path the default output
   shows.** A marker is optional.
   *Next, the owner:* adopt a marker, or drop it.
-  (Completion scope: default path, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/COMPLETION-SCOPE.md?plain=1#L176))
+  (Completion scope: default path, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/COMPLETION-SCOPE.md#follow-ups-outside-this-milestone))
 - **`go install` works where it was tried, but is not a supported way to
   install DepMag.** It has no approved verification plan.
   *Next, the owner:* approve a plan, or leave it unsupported.
-  (Release v0.2.0: `go install`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.2.0.md?plain=1#L103))
+  (Release v0.2.0: `go install`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.2.0.md#gaps))
 - **The checks of release v0.3.0 ran only part of DepMag.** *Coverage gap.*
   They ran it with no arguments and as `surface` only, never as `impact` or
   `who`, only on the README's example and one fixture, and with one Go version,
   1.27.1.
   *Next, the owner:* decide which commands, targets and versions the next
   release runs.
-  (Release v0.3.0: narrow coverage, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L78))
+  (Release v0.3.0: narrow coverage, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#gaps))
 - **Some builds were not tried for release v0.3.0.** *Coverage gap.* They are
   `go install`; a build with Go 1.26.3 and linux/amd64, both outside CI;
   darwin/amd64; and a binary analysing with another Go version than the one
   that built it.
   *Next, the owner:* choose what the next release runs.
-  (Release v0.3.0: builds not run, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L82))
+  (Release v0.3.0: builds not run, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#gaps))
 - **DepMag was not run on Linux with the musl C library.** *Coverage gap.*
   Release v0.2.0 did not run it, and no later record shows a run.
   *Next, the owner:* decide whether the next release runs it.
-  (Release v0.2.0: musl, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.2.0.md?plain=1#L91))
+  (Release v0.2.0: musl, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.2.0.md#gaps))
 - **Two builds of the same release are not identical.** Two builds of one tag
   with one toolchain and image have different SHA-256 checksums, and the cause
   was not looked for.
@@ -314,12 +314,12 @@ relying on the line number.
   counts what another root keeps, with `VIA-LOCAL` or `NO-ROOT` beside it.
   `Retained` on `impact` is the sum of the two.
   *Next, the owner:* choose one meaning, or accept two.
-  (Milestone 9, follow-up 9, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md?plain=1#L781))
+  (Milestone 9, follow-up 9, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md#known-follow-ups))
 - **The release notes say more than the owner's policy for 0.x versions.**
   Their "A release that changes one says so in its notes" goes beyond the
   owner's wording. Published notes keep their text.
   *Next, the owner:* decide whether the next notes say it.
-  (Carried, 2026-12-21: the 0.x sentence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L878))
+  (Carried, 2026-12-21: the 0.x sentence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **An invalid byte in `GOFLAGS` may be changed before the Go command sees
   it.** *Inferred.* An entry that DepMag passes on may reach the Go command
   with U+FFFD in place of the byte.
@@ -330,28 +330,28 @@ relying on the line number.
   `golang.org/x` and other modules in §5.2. Only tests call it.
   *Next, a candidate:* split the count if `Summary` gains a caller; removing it
   for D15 closes this too.
-  (Milestone 10, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L238))
+  (Milestone 10, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md#known-follow-ups-not-acted-on))
 - **DepMag gives wrong advice on a missing `go.sum` entry.** It advises
   `--allow-download`, untried in the release run. Measured since on
   `missingdep`, with its module in a file proxy: with or without the flag,
   `surface .` exits 2 on that entry. With a complete `go.sum` the flag works.
   *Next, a candidate:* drop or correct it.
-  (Release v0.3.0: wrong advice, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L381))
+  (Release v0.3.0: wrong advice, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#observations))
 - **An error says that an argument follows the others when it is the first.**
   `depmag impact -- -x ROOT` is refused because "-x" "follows the arguments",
   though it is the first of them.
   *Next, a candidate:* correct the message.
-  (Carried: D17's leading dash, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L612))
+  (Carried: D17's leading dash, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#d17-leading-dash-diagnostic))
 - **`impact` leaves out part of what it checked when it refuses a subject.**
   For a subject that matches nothing, its message says what it checked and
   leaves out the package paths that it also scans.
   *Next, a candidate:* complete the text.
-  (Carried: NEW-2, `impact`'s "Checked:", [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L655))
+  (Carried: NEW-2, `impact`'s "Checked:", [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#new-2-the-checked-explanation-in-impacts-final-branch))
 - **`impact` can drop an unexpected error.** Its helper `notExternalModule`
   drops any error of `who` but the one it looks for. The reviews named no
   source for one but a broken invariant (relayed).
   *Next, a candidate:* report the error, or say why not.
-  (Carried: NIT-4, a dropped error, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L728))
+  (Carried: NIT-4, a dropped error, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#nit-4-an-error-notexternalmodule-does-not-report))
 - **The refusal of an `-overlay` beside a workspace explains too little.** It
   says that the `go.work` was detected, `go.work (detected)`, even when
   `GOWORK` names the file. It does not say what it prevents, a write to
@@ -447,12 +447,12 @@ relying on the line number.
   refuses a repeat first: with every root doubled, the tests of
   `internal/collect` fail (measured).
   *Next, a candidate:* make the helper refuse a repeat, or drop this.
-  (Milestone 5, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0005.md?plain=1#L282))
+  (Milestone 5, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0005.md#known-follow-ups))
 - **Two internal checks accept a package listed twice.** `AssertPartition` and
   `AssertCountIdentity` both accept one repeated in reach and in lost, though a
   comment says that the count check sees repeats.
   *Next, a candidate:* correct the comment, or check for repeats.
-  (Milestone 7, follow-up 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0007.md?plain=1#L326))
+  (Milestone 7, follow-up 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0007.md#known-follow-ups))
 - **`impact`'s calculation could lose a guard unnoticed.** *Coverage gap.* No
   test fails when `reach.Impact` loses its guard on an attributed root with no
   entry edges.
@@ -472,7 +472,7 @@ relying on the line number.
 - **No fixture tells the modules reached from the modules loaded.** *Coverage
   gap.* None separates the reachable module set from the collected one.
   *Next, a candidate:* add one.
-  (Milestone 9, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md?plain=1#L754))
+  (Milestone 9, follow-up 5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0009.md#known-follow-ups))
 - **A claim that sets do not overlap is untested for one kind of set.**
   *Coverage gap.* No fixture gives one target two roots that each keep packages
   through `local` modules, so `TestDisjointnessClaimMatchesTheSets` never
@@ -488,7 +488,7 @@ relying on the line number.
 - **The count of a replaced `golang.org/x` module is untested.** *Coverage
   gap.* No fixture has one, so the group it is counted in is untested.
   *Next, a candidate:* add one.
-  (Milestone 10, follow-up 7, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L255))
+  (Milestone 10, follow-up 7, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md#known-follow-ups-not-acted-on))
 - **A replacement directory that links out of the analysis root is untested.**
   *Coverage gap.* No test covers one that is a symbolic link leading outside.
   It is read as spelled, by D33's ruling.
@@ -498,7 +498,7 @@ relying on the line number.
   owner ruled for one helper. `collect`, `buildctx` and `ownership` spell it
   out, and `ownership`'s tests do not pin the one in `within` (measured).
   *Next, a candidate:* write and pin the helper.
-  (D24, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12225))
+  (D24, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d24--a-replaced-directory-inside-the-analysis-root-is-recorded-as-outside-it-when-its-relative-path-begins-with-))
 - **A refusal that came too late would go unnoticed.** *Coverage gap.* Tests
   check that `-mod=vendor` from `GOFLAGS`, in a module with no vendor
   directory, is refused before any package is loaded. They pass even when
@@ -509,100 +509,100 @@ relying on the line number.
 - **A test comment overstates a result.** `pgooff_test.go` says that every pair
   differed at `a8d84c2`; four of sixty did not.
   *Next, a candidate:* correct it.
-  (Carried, 8: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L118))
+  (Carried, 8: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-comments-as-reviewed-at-de93f3d))
 - **A test comment names the wrong packages.** `pgovariant_test.go` counts
   "main packages" where the condition is on the packages named.
   *Next, a candidate:* correct both places.
-  (Carried, 9: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L123))
+  (Carried, 9: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-comments-as-reviewed-at-de93f3d))
 - **A test comment names a command that still fails.** The comment on
   `TestWhoIsAnsweredOnASingleProfiledMain` names `who corp.example/y`, which
   still exits 2, as ambiguous. The test asks for the package.
   *Next, a candidate:* name `--package`.
-  (Carried, 10: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L128))
+  (Carried, 10: profile comment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-comments-as-reviewed-at-de93f3d))
 - **A test helper for profile settings lets two things pass.** *Coverage gap.*
   `assertPgoTransport` accepts an empty `GOFLAGS`, which Go treats as unset,
   and does not check the logged `GOENV`.
   *Next, a candidate:* check both.
-  (Carried, 11: `assertPgoTransport`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L134))
+  (Carried, 11: `assertPgoTransport`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-hardening-as-reviewed-at-de93f3d))
 - **A test helper is laxer than its comment says.** In `readGoLog` a missing
   key, a trailing bracket and an invalid byte all pass, and some file paths
   skip the test.
   *Next, a candidate:* tighten it, or the comment.
-  (Carried, 12: `readGoLog`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L138))
+  (Carried, 12: `readGoLog`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-hardening-as-reviewed-at-de93f3d))
 - **Two setting names in the profile tests do not say what they exercise.**
   They are "missing file" and bare `-pgo`.
   *Next, a candidate:* rename them.
-  (Carried, 13: setting names, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L143))
+  (Carried, 13: setting names, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-hardening-as-reviewed-at-de93f3d))
 - **Three profile tests leave two Go settings uncontrolled.** *Coverage gap.*
   They do not fix `GOENV` or `GOFLAGS`.
   *Next, a candidate:* fix the two settings there.
-  (Carried, 14: profile environment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L149))
+  (Carried, 14: profile environment, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#test-hardening-as-reviewed-at-de93f3d))
 - **The list of decision records could disagree with a record unnoticed.**
   *Coverage gap.* No test checks that an ADR's status agrees with its row in
   `docs/decisions/README.md`.
   *Next, a candidate:* add one.
-  (Carried, 28, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L225))
+  (Carried, 28, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#further-findings-of-r5-on-patch-r5))
 - **Four fixtures are missing from three lists that tests run over.** *Coverage
   gap.* `deadf0`, `diamond`, `nested` and `variantorder` are not in
   `renderTargets`, `modeTargets` or the `--tests=only` list of printed
   commands.
   *Next, a candidate:* choose which lists take them.
-  (Carried, C: fixture lists, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L416))
+  (Carried, C: fixture lists, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#c-four-fixtures-in-three-target-lists))
 - **The command's behaviour when listing paths fails is untested.** *Coverage
   gap.* No test drives a failed path enumeration through `run()`.
   *Next, a candidate:* add one, asserting exit 2 and an empty standard output.
-  (Carried, D: enumeration failure, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L442))
+  (Carried, D: enumeration failure, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#d-an-injected-enumeration-failure-through-run))
 - **Reviewers judged one test of paths weak.** Its one path is the subject
   alone. They said its comment overstates the expectation's source, and the
   test would only weakly show a fault in the enumeration or `F0` (both
   relayed).
   *Next, a candidate:* fix the comment, or strengthen the test.
-  (Carried, F: "testmodes tdep only", [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L490))
+  (Carried, F: "testmodes tdep only", [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#f-the-testmodes-tdep-case-provenance-and-discrimination))
 - **Two notes in a test file do not say which test they mean.** Two §11
   readings in `matrix_test.go` point at their tests as "the second" or "the
   first", without saying of which list.
   *Next, a candidate:* name the tests.
-  (Carried, B: ordinals, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L371))
+  (Carried, B: ordinals, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#b-ordinal-references-in-two-11-readings))
 - **A code comment misdescribes what a function is given.** The comment on
   `AllPaths` calls its argument "Who(in)'s result". By reading, the owners in
   it have been rewritten by then.
   *Next, a candidate:* correct the comment, or the call.
-  (Carried, E: `AllPaths`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L464))
+  (Carried, E: `AllPaths`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#e-allpathss-not-changed-and-the-input-it-receives))
 - **A code comment lacks a reference to the specification.** The comment on
   `WhoReport.Paths` does not point to §8.2, which declares `Paths` on another
   type.
   *Next, a candidate:* add the reference.
-  (Carried, G: `WhoReport.Paths`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L517))
+  (Carried, G: `WhoReport.Paths`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#g-the-paths-host-type-cr-1-resolved-sr-2-remaining))
 - **A code comment names a function that only tests call.** The comment on
   `CheckRows` names `report.WhoPackages`.
   *Next, a candidate:* name the caller, `report.WhoWith`.
-  (Carried, H: `CheckRows`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L535))
+  (Carried, H: `CheckRows`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#h-a-stale-caller-name-in-checkrows-comment))
 - **A code comment claims an exact match with the specification that has an
   exception.** The comment on `OwnershipResult` says "Field names are §8.2's,
   verbatim", though §8.2's `Paths` is held elsewhere.
   *Next, a candidate:* say where, as ADR-0008 allows.
-  (Carried, I: `OwnershipResult`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L559))
+  (Carried, I: `OwnershipResult`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#i-field-names-are-82s-verbatim))
 - **One of `impact`'s messages is not reached by any test.** *Coverage gap.* It
   is the branch "The collection does carry a module".
   *Next, a candidate:* add a fixture that reaches it, or show that none can.
-  (Carried: D18, N1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L673))
+  (Carried: D18, N1, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#n1--nit-1-the-collection-does-carry-a-module-branch))
 - **Reviewers found no test that `impact` looks for a module in the right
   set.** *Coverage gap.* None fails when it finds one by its presence in the
   collection instead of its reachability (relayed).
   *Next, a candidate:* add a fixture that separates the two, or show that none
   can.
-  (Carried: D18, presence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L764))
+  (Carried: D18, presence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#presence-versus-reachability))
 - **`impact`'s pointer to `who` is partly untested.** *Coverage gap.* No test
   gets it from `run()` for a non-external module under `--tests=include` or
   `only`, or on `mixedlocal`. For an external one,
   `TestImpactSuggestsTheTypedMultiPatternTarget` does under `include`.
   *Next, a candidate:* add those worth it.
-  (Carried: D18, CR-4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L708))
+  (Carried: D18, CR-4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#cr-4--nit-3-test-modes-and-mixedlocal-through-run))
 - **A test comment is loose about the command that `impact` suggests.**
   `impactredirect_test.go` says "the target as typed", though an absolute
   pattern is rendered relative to the working directory.
   *Next, a candidate:* correct it.
-  (Carried: D18, N2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L689))
+  (Carried: D18, N2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#n2--nit-2-the-target-as-typed))
 - **The tests miss two wrong ways for the vendor guard to compare paths.**
   *Coverage gap.* The tests of `internal/collect` pass when the guard on vendor
   entries of an overlay resolves links, or ignores letter case (measured).
@@ -613,7 +613,7 @@ relying on the line number.
   (measured). By reading, its later refusal cases do not check that nothing was
   loaded.
   *Next, a candidate:* add the case and the check.
-  (Carried, 2026-12-21: the vendor guard's other side, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L872))
+  (Carried, 2026-12-21: the vendor guard's other side, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **Some code comments on `who` state rules too broadly.** Comments in
   `report/who.go`, `report/who_test.go` and `collect/who_test.go` lack the
   bounds that the rules gained for non-external subjects.
@@ -634,7 +634,7 @@ relying on the line number.
 - **Two test names say "the repository" for the analysis root.** They are case
   names in `replace_test.go`.
   *Next, a candidate:* rename them.
-  (D25, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12334))
+  (D25, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d25--94-and-22-disagree-about-which-replaced-directories-are-shown-with-a-path))
 - **A function that names configuration files has unused parts.** `locator` in
   `ownership/config.go` has a branch that nothing reaches and a parameter that
   it does not use.
@@ -643,7 +643,7 @@ relying on the line number.
 - **A test comment gives the wrong number of fixtures.** `printed_test.go` says
   "the two fixtures" of a list that now has thirteen.
   *Next, a candidate:* correct it.
-  (Milestone 10, follow-up 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md?plain=1#L235))
+  (Milestone 10, follow-up 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0010.md#known-follow-ups-not-acted-on))
 - **A code comment contradicts the specification on what identifies a result.**
   The comment on `buildctx.Context` says that the toolchain fields are not part
   of a result's identity; §8.4 says that they are.
@@ -652,17 +652,17 @@ relying on the line number.
 - **An internal type keeps JSON tags that no output uses.** It is
   `collect.Result`, and tests still marshal it.
   *Next, a candidate:* remove the tags, and test the document instead.
-  (Milestone 12, follow-up 6, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0012.md?plain=1#L354))
+  (Milestone 12, follow-up 6, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0012.md#open-items))
 - **Two code comments quote a sentence that the specification no longer has.**
   `report/surface.go` and `render_test.go` quote "Only LOST sets are pairwise
   disjoint" as §7.2's.
   *Next, a candidate:* correct both comments.
-  (Carried, 2026-12-21: quoted §7.2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L870))
+  (Carried, 2026-12-21: quoted §7.2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **Eight wording points in the user manual are open.** Two of those in
   `USER-MANUAL.md` are module mode `mod`, which DepMag never resolves, and
   "everything else external is indirect", which omits ownerless packages.
   *Next, a candidate:* correct them.
-  (Carried, 2026-12-21: the manual, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L880))
+  (Carried, 2026-12-21: the manual, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **`ARCHITECTURE.md` has five wrong or missing points.** It counts
   configuration candidates where the code counts accepted files, omits
   `--config`, does not cite ADR-0013 for target labels, draws only some failure
@@ -673,11 +673,11 @@ relying on the line number.
   `FIRST-RELEASE-SCOPE.md` keeps decision 1 and two answered questions as if
   open, with no pointer to the answers.
   *Next, a candidate:* add the pointers.
-  (Carried, 2026-12-21: release scope, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L863))
+  (Carried, 2026-12-21: release scope, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **The README does not mention a note that Git prints.** It is the
   detached-HEAD note that `git checkout` of a tag prints.
   *Next, a candidate:* mention it, or drop this.
-  (Release v0.3.0: detached HEAD, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L394))
+  (Release v0.3.0: detached HEAD, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#observations))
 - **Nothing would detect a Go release that read an empty `CGO_ENABLED` as a
   setting.** *Coverage gap.* It is recorded because the owner's ruling requires
   it.
@@ -690,46 +690,46 @@ relying on the line number.
   validation is only relayed.** It covers those other than external-secrets',
   and no approval written by the owner is committed.
   *Next, the owner:* commit one, or accept the relay as the record.
-  (Corpus report, Findings 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md?plain=1#L1418))
+  (Corpus report, Findings 4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-RESULTS.md#findings))
 - **It is not decided whether CI's entry for Go 1.27.1 moves to Go 1.27.2.** Go
   1.27.1 is one of the Go versions that CI tests with.
   *Next, the owner:* decide it; the workflow file is the owner's to change.
-  (CI's Go toolchain entry, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md?plain=1#L5982))
+  (CI's Go toolchain entry, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md#open-for-the-owner-not-proposals))
 - **How far four approvals reach is open.** They call the patterns of caddy,
   goreleaser, nats-server and flannel context-independent, partly because the
   repository has no `go.work`. Whether that is meant to hold with one in effect
   outside it is not ruled.
   *Next, the owner:* rule on the wording, or drop the question.
-  (Corpus registration, C5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md?plain=1#L5997))
+  (Corpus registration, C5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md#open-for-the-owner-not-proposals))
 - **The test that interrupts the gate does so too early.** The gate checks a
   change before `main` moves. Its signal test signals before `make check`
   starts, so it does not test a signal during the check.
   *Next, the owner:* make it wait for the check to start.
-  (D4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L28))
+  (D4, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d4--the-gates-signal-handling-case-never-signals-during-verification))
 - **Governed sessions' network, declared off, was measured open.** On Claude
   Code 2.1.260, HTTPS `git ls-remote` answered. `codex.sh` tests a subprocess
   only if `curl` exists; `claude.md` has no network test.
   *Next, the owner:* add one there, run it, then enforce or stop declaring it.
-  (D5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L69))
+  (D5, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d5--declared-network-egress-is-not-enforced-and-the-procedure-that-would-catch-it-has-no-network-probe))
 - **A review that never ran can look like one that found nothing.** So can one
   that stopped half way.
   *Next, the owner:* decide what a review must report about its mandate.
-  (D10, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L123))
+  (D10, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d10--a-review-that-never-ran-and-a-review-that-found-nothing-are-the-same-observation))
 - **Two causes of false claims in records are left without a rule.** They are
   running tallies, which go stale as work proceeds, and unchecked claims that
   something is absent or cannot happen.
   *Next, the owner:* decide whether to forbid the first, and whether the rule
   on "measured" reaches the second.
-  (D11, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L295))
+  (D11, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d11--claims-written-down-as-measured-without-anyone-running-the-check))
 - **Reviewers may disturb the author's own check.** They run in the author's
   worktree with a shell, so the author's `make check` may not see a quiet tree.
   *Next, the owner:* decide whether they get their own worktrees.
-  (D12, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L602))
+  (D12, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d12--concurrent-reviewers-share-the-authors-candidate-worktree-so-the-candidates-own-make-check-is-not-a-quiet-tree-measurement))
 - **A Codex session cannot be started with `launch.sh codex`.** It creates its
   worktree and then starts no session: Codex's sandbox helper is refused when
   it runs Codex.
   *Next, the owner:* repair the launcher or the adapter.
-  (D56, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L12711))
+  (D56, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d56--launchsh-codex-cannot-start-a-session-codexs-own-sandbox-helper-refuses-to-exec-the-codex-binary))
 - **The `Makefile`'s fixed `TMPDIR` for governed runs is in force, but not
   accepted.** Its Codex half is unmeasured until D56 is repaired and the live
   Codex check runs, and no neutral review has seen the final repair and its
@@ -744,11 +744,11 @@ relying on the line number.
 - **Go commands make temporary directories outside a role's own directory.**
   They make them at the root of `GOTMPDIR`, and the roles may not override it.
   *Next, the owner:* reconcile the two.
-  (Carried, 25: `GOTMPDIR`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L206))
+  (Carried, 25: `GOTMPDIR`, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#process-and-governance))
 - **Nothing prevents a client from leaving empty `.claude` directories in
   fixture trees.**
   *Next, the owner:* add a guard, or keep removing them by hand.
-  (Carried, K, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L606))
+  (Carried, K, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#k-mechanical-prevention-of-item-j))
 - **The lists of roles in three documents are not checked.** *Coverage gap.*
   `GOVERNANCE.md`, `AGENTS.md` and `CLAUDE.md` list the roles in prose, and
   `ai-governance/scripts/test.sh` does not check those lists. Of that prose it
@@ -758,8 +758,8 @@ relying on the line number.
 - **The gate once ran out of time, and the cause is open.** Its first run on
   the release commit of v0.3.0 overran the 30-minute limit of a test binary.
   *Next, the owner:* look for the cause, or raise the limit.
-  (Release v0.3.0: the gate's time limit, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L255))
+  (Release v0.3.0: the gate's time limit, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#the-checks-of-the-release-commit))
 - **The documented build leaves an untracked file in the checkout.** It is
   `depmag`, which `.gitignore` does not list.
   *Next, the owner:* list it, or change the documented build.
-  (Release v0.3.0: the built binary, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md?plain=1#L390))
+  (Release v0.3.0: the built binary, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/RELEASE-VERIFICATION-v0.3.0.md#observations))
