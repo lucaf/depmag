@@ -97,8 +97,11 @@ type Flags struct {
 	Tests        string
 }
 
-// Observed is what the Go command reports about its own environment, plus the
-// directives declared by the analysed module.
+// Observed is what the Go command reports about its own environment, plus what
+// internal/collect finds out before Resolve: the settings made explicitly, the
+// analysis root, and whether vendor mode is the default. The declared `go` and
+// `toolchain` directives are not here: internal/collect sets them on the
+// Context after Resolve.
 //
 // Two kinds of value live here and must not be confused. The effective values
 // are what `go env` reports, which is the ambient default when nobody set
@@ -129,8 +132,6 @@ type Observed struct {
 	GOWORK             string
 	GOFLAGS            string
 	EffectiveToolchain string
-	DeclaredGo         string
-	DeclaredToolchain  string
 
 	Root string // analysis root, for relative paths and digests
 
@@ -163,8 +164,6 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		GOARCH:             goarch,
 		Tests:              pick(f.Tests, "exclude"),
 		Workspace:          []string{}, // internal/collect records the members
-		DeclaredGo:         o.DeclaredGo,
-		DeclaredToolchain:  o.DeclaredToolchain,
 		EffectiveToolchain: o.EffectiveToolchain,
 	}
 

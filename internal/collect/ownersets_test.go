@@ -443,9 +443,8 @@ func TestOwnerSetsWalkContinuesThroughFirstPartyOutsideF0(t *testing.T) {
 // mixedreading/app, reentry and sharedmodule - and of those, sharedmodule is
 // the only one where the two roots reach DIFFERENT packages of the same
 // downstream module; here, in sharedowner, both roots reach the very same
-// package. §11.4's own expectations are `who` output (§6.4, step 11), which
-// sharedmodule does not close - only the graph fact underneath it - so that
-// row remains step 11/13's to close, not step 6's.
+// package. §11.4's own expectations are `who` output (§6.4), which
+// TestWhoSharedOwnerFixture pins on sharedmodule.
 //
 // s is reached from both roots' entry edges, so owners(s) has cardinality 2 -
 // and cutting either root leaves s reachable through the other, so s is
