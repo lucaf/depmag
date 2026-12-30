@@ -53,8 +53,3 @@ and whose it is, and one link to its evidence.
   when a `go.work` outside the repository is in effect is not ruled.
   *Next, the owner:* rule on the wording, or drop the question.
   [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CORPUS-REGISTRATION.md?plain=1#L5997)
-- **O2, the corpus-analyst role.** The role records ownership assertions
-  "before measurement", and the owner ruled that they are recorded per
-  measurement run.
-  *Next, the owner:* amend the role's text, or retire the role.
-  [Evidence](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1#L923)

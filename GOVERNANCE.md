@@ -102,8 +102,7 @@ are shared by every client under `ai-governance/roles/`:
 - `implementer.md`;
 - `semantic-reviewer.md`;
 - `fixture-reviewer.md`;
-- `code-reviewer.md`;
-- `corpus-analyst.md`.
+- `code-reviewer.md`.
 
 Client adapters may select a model, effort, tools and permissions. They must
 not copy, narrow, extend or otherwise redefine the canonical responsibility.

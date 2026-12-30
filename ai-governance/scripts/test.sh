@@ -88,7 +88,7 @@ $_want
     done
 }
 require_all "$CANON_ROLES" "the canonical roles" \
-    implementer semantic-reviewer fixture-reviewer code-reviewer corpus-analyst
+    implementer semantic-reviewer fixture-reviewer code-reviewer
 require_all "$CANON_WORKFLOWS" "the canonical workflows" \
     implementation-plan new-adr semantic-check verify
 
@@ -159,13 +159,12 @@ done
 # unseen. Named files and quoted phrases can be found; line numbers cannot be
 # trusted.
 #
-# Two paths presently cited under docs/ are excluded by the shape, both
-# measured: /tmp/build/consul, which PILOT-REGISTRATION.md quotes from Consul's
-# own Dockerfile, and /private/tmp/x/ws, D33's hypothetical, flagged there as
-# computed rather than run. That is an observation about those two, not a
-# guarantee about quoted build paths in general: a quoted directory whose name
-# ends in -<digits> would be counted. macOS's /var/folders is out of scope and
-# no record cites one; the launcher's own scratch root is in scope, above.
+# A path cited under docs/ is excluded by the shape, measured:
+# /private/tmp/x/ws, D33's hypothetical, flagged there as computed rather than
+# run. That is an observation about that one, not a guarantee about quoted
+# build paths in general: a quoted directory whose name ends in -<digits> would
+# be counted. macOS's /var/folders is out of scope and no record cites one; the
+# launcher's own scratch root is in scope, above.
 #
 # DISTINCT paths, not occurrences. One path shown three times in a transcript
 # is one address.

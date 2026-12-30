@@ -17,7 +17,7 @@ implementation disagree, stop and report the mismatch.
 Canonical role definitions are in `ai-governance/roles/`. Files under
 `.claude/agents/` are discovery adapters only and must direct the agent to the
 corresponding canonical definition. The available roles are implementer,
-semantic reviewer, fixture reviewer, code reviewer, and corpus analyst.
+semantic reviewer, fixture reviewer, and code reviewer.
 
 Run `make check` before declaring completion and report the candidate branch,
 full tip SHA, changed files, tests, and residual risks.

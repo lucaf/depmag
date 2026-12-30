@@ -16,8 +16,8 @@ on `main`. If policy and implementation disagree, stop and report the mismatch.
 Canonical role definitions are in `ai-governance/roles/`. When a role is
 assigned or delegated, read the corresponding file completely and use it as
 the role contract. Do not reproduce or redefine roles in this adapter. The
-available roles are implementer, semantic reviewer, fixture reviewer, code
-reviewer, and corpus analyst.
+available roles are implementer, semantic reviewer, fixture reviewer, and code
+reviewer.
 
 Shared procedures are in `ai-governance/workflows/`: `implementation-plan`,
 `new-adr`, `semantic-check` and `verify`. Read the corresponding file and
