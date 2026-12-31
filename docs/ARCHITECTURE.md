@@ -106,7 +106,7 @@ Each step, with the file it lives in:
    the offline contract, `GOPROXY=off`, `GONOPROXY=none`, `GOSUMDB=off`,
    `GOTOOLCHAIN=local`, unless `--allow-download` is given (§9.2). An inherited
    `-changed` makes that answer partial, and `env.go` then asks again with
-   `-changed=false` ([D72](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3885)).
+   `-changed=false` ([D72](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d72--with--changed-in-goflags-depmag-says-it-is-not-inside-a-go-module)).
    `gotool/pwd.go` sets `PWD` so the Go command sees the folder as spelled.
 3. **Analysis root and vendor mode** (`collect/collect.go`). The root is the
    `go.work` folder in a workspace, otherwise the main module's root (§2.2).
@@ -119,7 +119,7 @@ Each step, with the file it lives in:
    the collection passes on: a fixed list of entries that change no graph,
    then `-mod` at its resolved value and the `-modfile` and `-overlay` that
    were recorded; every other entry is dropped. The build tags go on each
-   `go list` command line instead (`ListArgs`, [D57](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L9180)).
+   `go list` command line instead (`ListArgs`, [D57](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d57--a---tags-value-holding-a-goflags-separator-added-entries-to-the-collections-goflags-an-overlay-never-recorded-or--modmod-writing-gomod)).
    For the warning below, `UnappliedEntries` (`buildctx/unapplied.go`) reads
    the dropped entries, and `-pgo`, which every load overrides, and returns
    the distinct flag names that may be printed and the number of distinct
@@ -131,7 +131,7 @@ Each step, with the file it lives in:
    (`overlayReplacesModfile`) is refused before any package is loaded
    (§2.2.1). In workspace mode a user's `-overlay` is refused in `Resolve`,
    and `protectWorkspaceSum` passes the Go command an overlay of its own so
-   that it cannot write the workspace's checksum file (§9.3, [D53](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8033)).
+   that it cannot write the workspace's checksum file (§9.3, [D53](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d53--in-workspace-mode-the-collection-writes-goworksum)).
 6. **The load** (`collect/collect.go`, `gotool/gotool.go`). `go list -pgo=off
    -deps -json` for the target, with `-test` when tests are included (§9,
    §10.2, ADR-0006). A `go list` that exits non-zero is not analysed (§9).

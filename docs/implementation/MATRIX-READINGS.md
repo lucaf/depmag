@@ -2,7 +2,7 @@
 
 This record holds the owner's rulings on how §11's fixture-matrix rows are
 read and what a test must do to be registered against one. The registry that
-applies them is `internal/docs/matrix_test.go`; [D36](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L1149) records how
+applies them is `internal/docs/matrix_test.go`; [D36](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d36--the-11-fixture-matrix-is-not-green-so-no-corpus-may-yet-be-measured) records how
 the registry came to be and its counts.
 
 **What this record is.** Settled and authoritative for the registry, and
@@ -12,8 +12,8 @@ did not belong in
 [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md),
 whose items were "not implementable until" they were "resolved and written into
 the spec". Where a ruling here finds a row itself wrong, the row is filed as a
-specification defect, as [D37](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L5875)
-and [D40](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L9637)
+specification defect, as [D37](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d37--seven-11-rows-were-filed-as-overtaken-contradicted-wrong-or-duplicated-as-written)
+and [D40](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d40--11s-stdcmd-row-carried-a-stale-observation-that-contradicted-21)
 were, and that filing, not this record, is the spec-bound part.
 
 **What checks it, and what does not.** The citation check

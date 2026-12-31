@@ -123,7 +123,7 @@ this field as well, and the program's output is still never altered.
 
 `14.text.stdout` is no longer the capture throughout. Its subject,
 `example.com/lb/tools`, is a `local` module, whose ownership is not
-established, and on the owner's decision on [D19](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L4712) the screen no
+established, and on the owner's decision on [D19](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d19--the-non-external-who-answer-calls-a-local-subject-not-third-party-code) the screen no
 longer calls it "not third-party code". Three statements changed, on lines
 14 and 21 to 23: the heading reads "Reachable, and not external"; the
 sentence reads "This subject is not external, so that question is not about
@@ -144,7 +144,7 @@ the document's `not_third_party` answer is the same. The text hash that
 
 `10.text.stdout` and `11.text.stdout` are no longer the captures throughout.
 Their target, `./...`, ends in ".", and on the owner's decision on
-[D71](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L3943) a sentence that ends with such a target writes it in double quotes, so
+[D71](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d71--a-sentence-that-ends-with-a-target-ending-in--runs-the-targets-dots-into-its-full-stop) a sentence that ends with such a target writes it in double quotes, so
 that its dots do not run into the full stop. Three lines changed: line 47 of
 `10.text.stdout`, from `unreachable from ./....` to
 `unreachable from "./...".`, and line 50 of `10.text.stdout` and line 40 of
