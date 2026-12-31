@@ -322,6 +322,13 @@ relying on the line number.
   owner's wording. Published notes keep their text.
   *Next, the owner:* decide whether the next notes say it.
   (Carried, 2026-12-21: the 0.x sentence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
+- **Two results can look comparable when Go selected different files for each.**
+  `effective_context` leaves out the build tags that the architecture level, such
+  as `GOAMD64`, and Go's experiments set. Measured: `GOAMD64=v1` and `v3` gave
+  different packages and the same `effective_context`.
+  *Next, the owner:* accept or reject ADR-0018, which proposes to record those
+  tags, and answer its questions.
+  (ADR-0018, [record](decisions/ADR-0018-tool-tags-in-the-build-context.md#questions-for-the-owner))
 - **An invalid byte in `GOFLAGS` may be changed before the Go command sees
   it.** *Inferred.* An entry that DepMag passes on may reach the Go command
   with U+FFFD in place of the byte.
