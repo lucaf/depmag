@@ -47,8 +47,10 @@ the tests run on, in ` + "`" + `internal/collect/testdata` + "`" + `.
 An entry is deleted when it closes; its history stays in Git. For a verified
 defect it records the reproduction. An inference, or a coverage gap, which is
 something that no test or check covers, is labelled as one. "Measured" marks
-what was run, "by reading" what was only read in the code, and "relayed" what
-the entry's writer was told and did not check.
+what the writer ran, "by reading" what the writer only read in the code, and
+"relayed" what the writer credits only to another session or review: the
+record's writer for a claim carried from a record, and the entry's writer for a
+claim that no record holds.
 
 Entry IDs such as D27 and O9, here and in code, tests, ADRs and the frozen
 records, refer to

@@ -15,8 +15,10 @@ the tests run on, in `internal/collect/testdata`.
 An entry is deleted when it closes; its history stays in Git. For a verified
 defect it records the reproduction. An inference, or a coverage gap, which is
 something that no test or check covers, is labelled as one. "Measured" marks
-what was run, "by reading" what was only read in the code, and "relayed" what
-the entry's writer was told and did not check.
+what the writer ran, "by reading" what the writer only read in the code, and
+"relayed" what the writer credits only to another session or review: the
+record's writer for a claim carried from a record, and the entry's writer for a
+claim that no record holds.
 
 Entry IDs such as D27 and O9, here and in code, tests, ADRs and the frozen
 records, refer to
@@ -127,8 +129,8 @@ relying on the line number.
   *Next, the owner:* decide whether the screen quotes tags.
   (D47, tags on screen, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L9157))
 - **An invalid byte in a build tag is shown as another character.** An invalid
-  UTF-8 byte in a tag from `GOFLAGS` is shown as U+FFFD; measured with
-  `-tags=a`, the byte 0xFF and `b`. Whether that meets §9.4's "with its bytes
+  UTF-8 byte in a tag from `GOFLAGS` is shown as U+FFFD (relayed, for
+  `-tags=a`, the byte 0xFF and `b`). Whether that meets §9.4's "with its bytes
   unchanged" is not ruled.
   *Next, the owner:* rule it.
   (Carried, 2026-12-21: invalid byte in a tag, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidates-rel1-and-rel2-carried-on-2026-12-21))
@@ -391,7 +393,7 @@ relying on the line number.
 - **Part of the check on overlays is not reached and not tested.** It is the
   part for a `go.work` in use. `Collect` refuses any overlay beside one before
   that check runs, and without that part `internal/collect`'s tests pass
-  (measured). The spellings that the check misses are accepted, and not open.
+  (relayed). The spellings that the check misses are accepted, and not open.
   *Next, a candidate:* remove that part, or test it.
   (D46, `go.work` terms, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L2056))
 - **No fixture fails only when tests are loaded.** *Coverage gap.* A failure of
@@ -496,14 +498,14 @@ relying on the line number.
   (Milestone 11, linked replacements, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/MILESTONE-0011.md?plain=1#L960))
 - **The check that a path is inside the analysis root is still copied.** The
   owner ruled for one helper. `collect`, `buildctx` and `ownership` spell it
-  out, and `ownership`'s tests do not pin the one in `within` (measured).
+  out, and `ownership`'s tests do not pin the one in `within` (relayed).
   *Next, a candidate:* write and pin the helper.
   (D24, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d24--a-replaced-directory-inside-the-analysis-root-is-recorded-as-outside-it-when-its-relative-path-begins-with-))
 - **A refusal that came too late would go unnoticed.** *Coverage gap.* Tests
   check that `-mod=vendor` from `GOFLAGS`, in a module with no vendor
   directory, is refused before any package is loaded. They pass even when
   DepMag first loads the packages, in vendor or readonly mode, and then refuses
-  (measured).
+  (relayed).
   *Next, a candidate:* make them see the load.
   (D48, delayed refusals, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1#L8893))
 - **A test comment overstates a result.** `pgooff_test.go` says that every pair
@@ -605,13 +607,13 @@ relying on the line number.
   (Carried: D18, N2, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#n2--nit-2-the-target-as-typed))
 - **The tests miss two wrong ways for the vendor guard to compare paths.**
   *Coverage gap.* The tests of `internal/collect` pass when the guard on vendor
-  entries of an overlay resolves links, or ignores letter case (measured).
+  entries of an overlay resolves links, or ignores letter case (relayed).
   *Next, a candidate:* add a case for each.
   (Carried: the vendor guard's spelling, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md?plain=1#L832))
 - **A path that the vendor guard accepts is untested.** *Coverage gap.*
-  `internal/collect`'s tests pass when it also refuses `vendor/../extra.txt`
-  (measured). By reading, its later refusal cases do not check that nothing was
-  loaded.
+  `internal/collect`'s tests pass when it also refuses `vendor/../extra.txt`,
+  and its later refusal cases do not check that nothing was loaded (both
+  relayed).
   *Next, a candidate:* add the case and the check.
   (Carried, 2026-12-21: the vendor guard's other side, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
 - **Some code comments on `who` state rules too broadly.** Comments in
