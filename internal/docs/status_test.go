@@ -17,13 +17,13 @@ import (
 // bytes. An entry that needs more says too much: the rest belongs behind its
 // link.
 //
-// maxStatusFile is the file's size then, 54,116 bytes, plus 1,900, which is
-// about five entries of average size: room to record what one review finds. A
-// change that needs more deletes closed entries, or raises the limit and says
-// why.
+// maxStatusFile is the file's size with its entries in plain words and their
+// links to the rendered records, 64,266 bytes, plus 2,200, which is about five
+// entries of average size: room to record what one review finds. A change that
+// needs more deletes closed entries, or raises the limit and says why.
 const (
 	maxStatusEntry = 522
-	maxStatusFile  = 54116 + 1900
+	maxStatusFile  = 64266 + 2200
 )
 
 // statusIntro is all the text before the first section, blank line included. It
@@ -32,12 +32,26 @@ const (
 // introduction is made here too.
 const statusIntro = `# Status
 
-What is open now. An entry is deleted when it closes; its history stays in Git.
-Each entry gives its old ID where it has one, what is open, the next step and
-whose it is, and one link to its evidence. For a verified defect it records the
-reproduction. An inference or a coverage gap is labelled as one.
+What is open in DepMag now. *Product questions* are about the tool, its
+specification, tests and documents. *Process questions* are about how changes to
+it are made and checked. In each section, what waits on the owner comes first,
+then the work for a candidate, a change prepared for ` + "`" + `main` + "`" + `.
 
-Entry IDs D… and O… in code, tests, ADRs and the frozen records refer to
+An entry opens with the problem. What is seen follows, then the next step and
+whose it is, and last, in brackets, the entry's old ID or title and one link to
+its record. "§" is a section of the
+[specification](../spec/depmag_spec.md), an "ADR" one of the
+[decision records](decisions/README.md), and a "fixture" a small Go project that
+the tests run on, in ` + "`" + `internal/collect/testdata` + "`" + `.
+
+An entry is deleted when it closes; its history stays in Git. For a verified
+defect it records the reproduction. An inference, or a coverage gap, which is
+something that no test or check covers, is labelled as one. "Measured" marks
+what was run, "by reading" what was only read in the code, and "relayed" what
+the entry's writer was told and did not check.
+
+Entry IDs such as D27 and O9, here and in code, tests, ADRs and the frozen
+records, refer to
 [DEFECTS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md?plain=1)
 and
 [PENDING-DECISIONS.md](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/decisions/PENDING-DECISIONS.md?plain=1),
