@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -179,8 +180,8 @@ func canonical(raw json.RawMessage) (string, error) {
 	return string(b), nil
 }
 
-// The context keys compareContexts does not require equal. Every other key,
-// one this checker does not know included, must match.
+// The context keys compareContexts reads by a rule of their own. Every other
+// key, one this checker does not know included, must match.
 //
 // §2.2.2: "Two results are comparable only when every graph-affecting input
 // above matches", and of the toolchain, "A difference is reported as a
@@ -193,15 +194,27 @@ func canonical(raw json.RawMessage) (string, error) {
 // two analyses read the same files: a multi-module target and its aggregate
 // can read different go.mod files at the same pin.
 //
+// `tool_tags` must match too, but under two toolchains a difference in Go
+// experiments alone is a second warning. A document can lack `tool_tags` or
+// `gofips140`, which is not reporting it and not an empty list or `off`: where
+// only one document lacks it the two are not comparable, and where both do
+// they are compared on the rest. `gofips140` otherwise has every other key's
+// rule.
+//
 // That the corpus protocol requires a result under its registered toolchain
 // before it is used is a separate rule, not checked here: this compares two
 // documents with each other, not either with a registration.
-const contextToolchain = "toolchain"
+const (
+	contextToolchain = "toolchain"
+	contextToolTags  = "tool_tags"
+	contextGOFIPS140 = "gofips140"
+)
 
 var contextNotCompared = map[string]bool{"declared_go": true, "declared_toolchain": true}
 
-// compareContexts returns the warnings two comparable contexts carry, or an
-// error naming every key in which they are not comparable.
+// compareContexts returns the warnings two comparable contexts carry, the
+// toolchain's first, or an error naming every key in which they are not
+// comparable.
 func compareContexts(t, a map[string]string) ([]string, error) {
 	keys := map[string]bool{}
 	for k := range t {
@@ -212,16 +225,32 @@ func compareContexts(t, a map[string]string) ([]string, error) {
 	}
 	var differ []string
 	var warnings []string
+	tv, tok := t[contextToolchain]
+	av, aok := a[contextToolchain]
+	twoToolchains := tv != av || tok != aok
+	if twoToolchains {
+		warnings = append(warnings, fmt.Sprintf("the documents' toolchains differ, %s and %s; "+
+			"§2.2.2 reports this as a warning, not an incompatibility", orAbsent(tv, tok), orAbsent(av, aok)))
+	}
 	for k := range keys {
 		tv, tok := t[k]
 		av, aok := a[k]
-		if tok && aok && tv == av || contextNotCompared[k] {
+		if tok && aok && tv == av || contextNotCompared[k] || k == contextToolchain {
 			continue
 		}
-		if k == contextToolchain {
-			warnings = append(warnings, fmt.Sprintf("the documents' toolchains differ, %s and %s; "+
-				"§2.2.2 reports this as a warning, not an incompatibility", orAbsent(tv, tok), orAbsent(av, aok)))
+		if (k == contextToolTags || k == contextGOFIPS140) && tok != aok {
+			by := "target"
+			if tok {
+				by = "aggregate"
+			}
+			differ = append(differ, k+" (not reported by the "+by+" document)")
 			continue
+		}
+		if k == contextToolTags && twoToolchains {
+			if w, ok := experimentsWarning(tv, av); ok {
+				warnings = append(warnings, w)
+				continue
+			}
 		}
 		differ = append(differ, k)
 	}
@@ -230,6 +259,43 @@ func compareContexts(t, a map[string]string) ([]string, error) {
 		return nil, fmt.Errorf("the two documents' effective_context differ in %s", strings.Join(differ, ", "))
 	}
 	return warnings, nil
+}
+
+// experimentsWarning is §2.2.2's second warning, for two `tool_tags` that are
+// not equal, in documents made with two toolchains: it names the tags only one
+// of them has. ok is false where the difference is not one in tags beginning
+// `goexperiment.` alone: another tag differs, the two hold the same tags and
+// still are not equal lists, or either is not a list of strings.
+func experimentsWarning(target, aggregate string) (warning string, ok bool) {
+	var t, a *[]string
+	if json.Unmarshal([]byte(target), &t) != nil || json.Unmarshal([]byte(aggregate), &a) != nil || t == nil || a == nil {
+		return "", false
+	}
+	var sides []string
+	for _, side := range []struct {
+		name       string
+		has, lacks []string
+	}{{"target", *t, *a}, {"aggregate", *a, *t}} {
+		var only []string
+		for _, tag := range side.has {
+			if slices.Contains(side.lacks, tag) {
+				continue
+			}
+			if !strings.HasPrefix(tag, "goexperiment.") {
+				return "", false
+			}
+			only = append(only, tag)
+		}
+		if len(only) > 0 {
+			sides = append(sides, strings.Join(only, ", ")+" in the "+side.name+" document only")
+		}
+	}
+	if len(sides) == 0 {
+		return "", false
+	}
+	return fmt.Sprintf("the documents' Go experiments differ, %s; §2.2.2 reports this beside a toolchain difference "+
+		"as a second warning, not an incompatibility: the default experiments can change between releases, and the "+
+		"tool tags do not tell that from an experiment that was set or switched off", strings.Join(sides, "; ")), true
 }
 
 // compareConfigs refuses a pair whose configuration identities differ: "Any
