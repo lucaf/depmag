@@ -322,6 +322,13 @@ relying on the line number.
   owner's wording. Published notes keep their text.
   *Next, the owner:* decide whether the next notes say it.
   (Carried, 2026-12-21: the 0.x sentence, [record](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/CARRIED-FINDINGS.md#the-release-candidate-rel3-carried-on-2026-12-21))
+- **Equal tool tags in another order are refused.** In a workspace `go list -m`
+  prints them for each member, and DepMag compares the lines before it sorts the
+  tags. By reading `cmd/go/internal/list/list.go` of go1.26.3, go1.26.8 and
+  go1.27.1, a run prints one build context for every member. *Inferred:* another
+  version could print two orders.
+  *Next, the owner:* adopt or reject comparing the sorted lists.
+  (ADR-0018, [record](decisions/ADR-0018-tool-tags-in-the-build-context.md#how-the-sources-were-chosen))
 - **An invalid byte in `GOFLAGS` may be changed before the Go command sees
   it.** *Inferred.* An entry that DepMag passes on may reach the Go command
   with U+FFFD in place of the byte.
