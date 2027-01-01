@@ -463,27 +463,63 @@ func TestToolTagsAreOfTheToolchainInUse(t *testing.T) {
 	}
 }
 
-// Every layout and test mode has the two fields and the two lines: a module, a
-// vendored module, a workspace and a vendored workspace. A workspace's members
-// each have the list printed for them, and it is recorded once.
+// Every vendor fixture and every workspace fixture, in each test mode, has the
+// two lines and the two fields: the Go command's own list, sorted and once
+// whatever the number of members, each of which has it printed, and its own
+// GOFIPS140. The fixtures are read from the tree, so a new one is run too, each
+// on its first target in printedTargets; `tags` is the module without a vendor
+// directory beside them. One that printedExcluded names is left out, and must
+// have no result: there is none to hold the two.
 func TestEveryLayoutAndTestModeRecordsToolTagsAndGOFIPS140(t *testing.T) {
-	for _, tgt := range []struct {
-		dir, pattern string
-		members      int
-	}{
-		{"tags", "./cmd/t", 0},
-		{"tooltags", "./cmd/app", 0}, {"vendored", "./cmd/v", 0}, {"vendorplain", "./cmd/v", 0},
-		{"vendoredfork", "./cmd/app", 0}, {"toolvend", "./...", 0}, {"testmodes", "./...", 0},
-		{"workspace", "./app/...", 2}, {"wsvendor", "./app/cmd/app", 1}, {"stagingwork", "./cmd/app", 2},
-		{"pgowork/app", "./cmd/...", 2}, {"workoutside/app", "./...", 3},
-	} {
-		t.Run(tgt.dir, func(t *testing.T) {
+	entries, err := os.ReadDir(fixtureDir(t, "."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modes := []string{"exclude", "include", "only"}
+	ran, several := map[string]int{}, map[string]int{} // by layout; several members
+	for _, e := range entries {
+		has := func(name string) bool {
+			_, err := os.Stat(filepath.Join(fixtureDir(t, e.Name()), name))
+			return err == nil
+		}
+		layout := "module"
+		switch workspace, vendor := has("go.work"), has("vendor"); {
+		case workspace && vendor:
+			layout = "vendored workspace"
+		case workspace:
+			layout = "workspace"
+		case vendor:
+			layout = "vendored module"
+		case e.Name() != "tags":
+			continue
+		}
+		t.Run(e.Name(), func(t *testing.T) {
 			inheritNoSelection(t)
-			t.Chdir(fixtureDir(t, tgt.dir))
-			want := goToolTags(t, nil, tgt.pattern)
+			i := slices.IndexFunc(printedTargets, func(tgt struct{ dir, pattern string }) bool {
+				return tgt.dir == e.Name() || strings.HasPrefix(tgt.dir, e.Name()+"/")
+			})
+			if i < 0 {
+				if printedExcluded[e.Name()] == "" {
+					t.Fatal("the fixture has no target in printedTargets and no reason in printedExcluded")
+				}
+				t.Chdir(fixtureDir(t, e.Name()))
+				for _, mode := range modes {
+					noResult(t, []string{"surface", "--tests=" + mode, "./..."})
+					noResult(t, []string{"surface", "--json", "--tests=" + mode, "./..."})
+				}
+				return
+			}
+			t.Chdir(fixtureDir(t, printedTargets[i].dir))
+			patterns := strings.Fields(printedTargets[i].pattern)
+			want := goToolTags(t, nil, patterns...)
 			fips := strings.TrimSpace(goOutput(t, nil, "env", "GOFIPS140"))
-			for _, mode := range []string{"exclude", "include", "only"} {
-				got := surfaceSelection(t, "--tests="+mode, tgt.pattern)
+			members := 0
+			if strings.HasSuffix(layout, "workspace") {
+				members = strings.Count(goOutput(t, nil, "list", "-m"), "\n")
+			}
+			for _, mode := range modes {
+				// surfaceSelection holds the screen's two lines to the two fields.
+				got := surfaceSelection(t, append([]string{"--tests=" + mode}, patterns...)...)
 				if !slices.Equal(got.ToolTags, want) || got.FIPS != fips {
 					t.Errorf("--tests=%s: tool tags %q and GOFIPS140 %q; the Go command's are %q and %q",
 						mode, got.ToolTags, got.FIPS, want, fips)
@@ -494,12 +530,24 @@ func TestEveryLayoutAndTestModeRecordsToolTagsAndGOFIPS140(t *testing.T) {
 				if err := json.Unmarshal([]byte(got.document), &doc); err != nil {
 					t.Fatal(err)
 				}
-				if n := len(doc.Context.Workspace); n < tgt.members || tgt.members == 0 && n != 0 {
-					t.Errorf("--tests=%s: %d workspace members, want %d or more, and none for none", mode, n, tgt.members)
+				if n := len(doc.Context.Workspace); n != members {
+					t.Errorf("--tests=%s: the result has %d workspace members, the Go command lists %d", mode, n, members)
 				}
+			}
+			ran[layout]++
+			if members > 1 {
+				several[layout]++
 			}
 		})
 	}
+	// The tree still has each layout, and each kind of workspace with members
+	// enough for a list repeated for each to show.
+	for _, layout := range []string{"module", "vendored module", "workspace", "vendored workspace"} {
+		if ran[layout] == 0 || strings.HasSuffix(layout, "workspace") && several[layout] == 0 {
+			t.Errorf("%s: %d fixtures ran, %d with several members", layout, ran[layout], several[layout])
+		}
+	}
+	t.Logf("fixtures run: %v; with several members: %v", ran, several)
 }
 
 // recordedBuild is what ADR-0018 adds to a capture that predates it: the tool
