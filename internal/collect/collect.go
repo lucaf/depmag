@@ -253,6 +253,14 @@ func collect(opt Options, second bool) (*Result, error) {
 		return nil, err
 	}
 
+	// The result records GOFIPS140 as the Go command reports it, and it always
+	// reports a value where it knows the setting, `off` included. Recording
+	// `off` for a Go command that does not would state a fact nobody read (§9).
+	if env.GOFIPS140 == "" {
+		return nil, fmt.Errorf("go env -json reports no GOFIPS140, a setting that selects files and that every " +
+			"result records, so there is no result; analyse with a Go toolchain that reports it")
+	}
+
 	observed := buildctx.Observed{
 		GOOS: env.GOOS, GOARCH: env.GOARCH, CGOEnabled: env.CGOEnabled,
 		ExplicitGOOS:       os.Getenv("GOOS"),
@@ -260,6 +268,7 @@ func collect(opt Options, second bool) (*Result, error) {
 		ExplicitCGOEnabled: os.Getenv("CGO_ENABLED"),
 		GOWORK:             env.GOWORK, GOFLAGS: env.GOFLAGS,
 		EffectiveToolchain: env.GOVERSION,
+		GOFIPS140:          env.GOFIPS140,
 		Root:               root,
 		Dir:                opt.Dir,
 		// The Go command's cgo selection for a target the flags change to,
@@ -503,6 +512,14 @@ func collect(opt Options, second bool) (*Result, error) {
 	target, locations, err := renderTarget(root, invokedIn, opt.Patterns, raw, vs, nm)
 	if err != nil {
 		return nil, err
+	}
+	// The tool tags (§2.2.1), once the load has succeeded and the last check of
+	// its target has passed (§9), asked of the load's own Runner, so in its
+	// folder, environment and -tags and under its checksum overlay. The second
+	// load of --tests=only asks again, and runtimeSurface compares the two.
+	if ctx.ToolTags, err = listRunner.ToolTags(); err != nil {
+		return nil, fmt.Errorf("the tool tags every result records could not be read, so there is no result: %w",
+			describe(err, opt.AllowDownload))
 	}
 	res := &Result{
 		Target: target, TargetLocations: locations, invoked: newInvocation(opt.Dir, opt.Patterns),

@@ -1,0 +1,3 @@
+package greentea
+
+func F() {}

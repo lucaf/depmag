@@ -297,6 +297,10 @@ type GoEnv struct {
 	GOMODCACHE  string `json:"GOMODCACHE"`
 	GOPROXY     string `json:"GOPROXY"`
 	GOTMPDIR    string `json:"GOTMPDIR"`
+
+	// GOFIPS140 is the setting as `go env` reports it, a value also where
+	// nothing sets it; empty where the Go command does not know the setting.
+	GOFIPS140 string `json:"GOFIPS140"`
 }
 
 // Env reports the effective Go environment for this analysis.

@@ -43,7 +43,9 @@ var whoBaselineOrigins = map[string]recordedOrigins{
 // document's `target` as the empty list its inside targets give
 // (insertTargetLocations), and ADR-0016's `ownerless_origins`
 // and `unowned_path_origins` after the members they follow, with the values
-// whoBaselineOrigins states (insertOrigins); no output is rewritten.
+// whoBaselineOrigins states (insertOrigins), and ADR-0018's tool tags and
+// GOFIPS140 into every expected stdout, as the Go command gives them for the
+// same context (insertToolTags); no output is rewritten.
 //
 // The expectations protect default-output compatibility only. Memberships,
 // projection and order are held by the hand-derived tests, not here. Cases
@@ -88,7 +90,7 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 	if err != nil || version == "" {
 		t.Fatalf("go env GOVERSION = %q, %v", version, err)
 	}
-	producer := testBinaryProducer(t)
+	producer, build := testBinaryProducer(t), captureBuild(t)
 	expected := func(t *testing.T, name string, stdout, document bool) string {
 		t.Helper()
 		if name == "" {
@@ -106,7 +108,7 @@ func TestWhoDefaultOutputMatchesTheBaseline(t *testing.T) {
 		if !stdout {
 			return s
 		}
-		s = mustInsertProducer(t, name, s, document, producer)
+		s = mustInsertToolTags(t, name, mustInsertProducer(t, name, s, document, producer), document, build)
 		if document {
 			s = mustInsertOrigins(t, name, mustInsertTargetLocations(t, name, s), whoBaselineOrigins[name[:2]])
 		}

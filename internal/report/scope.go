@@ -11,8 +11,8 @@ import (
 )
 
 // buildContext renders the EFFECTIVE build context (§2.2, §2.2.1) that §7.6
-// requires every result to carry - "including module mode, and the identity of
-// any -modfile or -overlay in effect".
+// requires every result to carry - "including module mode, the tool tags,
+// GOFIPS140, and the identity of any `-modfile` or `-overlay` in effect".
 //
 // Extracted from Summary rather than written a second time for the §6.2/§6.3
 // screens. §7.6 is one rule over every output, and two renderings of one fact
@@ -25,16 +25,23 @@ import (
 // this function for its CONTENT.
 //
 // Every graph-affecting input of §2.2 that this build resolves is printed.
-// GOOS, GOARCH, CGO_ENABLED, tags, module mode, workspace mode, test policy,
-// modfile and overlay identity, and the toolchain group. Nothing here is
-// machine-local: FileRef carries a relative path and a digest by construction
-// (§9.4).
+// GOOS, GOARCH, CGO_ENABLED, tags, tool tags, GOFIPS140, module mode, workspace
+// mode, test policy, modfile and overlay identity, and the toolchain group. The
+// tool tags are printed whole, on one unwrapped line, and as `none` where there
+// are none (ADR-0018). Nothing here is machine-local: FileRef carries a
+// relative path and a digest by construction (§9.4).
 func buildContext(w *bytes.Buffer, indent string, ctx buildctx.Context) {
 	fmt.Fprintf(w, "%s%s/%s, cgo=%v, mode=%s, tests=%s\n",
 		indent, ctx.GOOS, ctx.GOARCH, ctx.CGOEnabled, ctx.Mode, ctx.Tests)
 	if len(ctx.Tags) > 0 {
 		fmt.Fprintf(w, "%stags: %v\n", indent, ctx.Tags)
 	}
+	toolTags := "none"
+	if len(ctx.ToolTags) > 0 {
+		toolTags = strings.Join(ctx.ToolTags, ", ")
+	}
+	fmt.Fprintf(w, "%stool tags: %s\n", indent, toolTags)
+	fmt.Fprintf(w, "%sGOFIPS140: %s\n", indent, ctx.GOFIPS140)
 	if ctx.InWorkspace() {
 		fmt.Fprintf(w, "%sworkspace: %s\n", indent, strings.Join(ctx.Workspace, ", "))
 	}

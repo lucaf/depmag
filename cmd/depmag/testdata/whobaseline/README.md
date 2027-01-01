@@ -240,3 +240,25 @@ captured, and that cases 17 and 18 are the captures of 2026-11-03; that no longe
 holds of these lines. The text hashes that `original_context_check` records for cases
 01, 07 and 11 describe the 2,610-case comparison's output, as before, and not
 these files. The JSON files do not change: no document holds the sentence.
+
+## The tool_tags and gofips140 insertion (2027-01-01, ADR-0018)
+
+ADR-0018 adds two fields to every document's `effective_context`, `tool_tags` and
+`gofips140`, directly after `tags`, and two lines to every screen's build context,
+`tool tags:` and `GOFIPS140:`, which here follow its first line, since no case gives
+a tag. The captures predate them and are kept: no `.stdout` or `.stderr` file and
+not `cases.json` was edited or regenerated for it.
+
+Each non-empty expected stdout gets them, a document after the insertions above and
+a screen after the producer's (`insertToolTags`, `cmd/depmag/tooltags_test.go`), and
+`TestWhoAllPathsUnderTestsOnlyAgainstTheBaseline` does the same to `12.json.stdout`
+before decoding it. The values are not stated here, since they follow the toolchain.
+The test asks the Go command for them, with `GOOS=linux`, `GOARCH=amd64` and
+`GOTOOLCHAIN=local` in its environment: `go list -pgo=off -deps -f
+'{{context.ToolTags}}' unsafe`, each tag once and in ascending byte order, and `go
+env GOFIPS140`. Neither comes from the program under test.
+
+A capture that already carries either field or line fails the insertion, and so does
+a document without an empty `tags` after `cgo`, or a screen with a `tags:` line or
+without a build context. "Every other byte is the capture's", above, excepts these
+as well, and the program's output is still never altered.

@@ -883,7 +883,8 @@ var stdlibCount = regexp.MustCompile(`(?m)^(  stdlib packages loaded: )\d+ `)
 // TestScreensWithLocalOriginsAreTheBase is ADR-0016's second acceptance
 // criterion, kept: where every origin is a `local` module, these screens
 // are the ones a build of the commit before it printed. testdata/unownedpaths'
-// README says how they were captured and what is substituted.
+// README says how they were captured and what is substituted, and ADR-0018's
+// two lines are inserted (insertToolTags).
 func TestScreensWithLocalOriginsAreTheBase(t *testing.T) {
 	inheritNoGoflags(t)
 	cmd := exec.Command("go", "env", "GOVERSION")
@@ -893,6 +894,7 @@ func TestScreensWithLocalOriginsAreTheBase(t *testing.T) {
 	if err != nil || version == "" {
 		t.Fatalf("go env GOVERSION = %q, %v", version, err)
 	}
+	build := captureBuild(t)
 	for _, c := range []struct{ file, dir, args string }{
 		{"ownerless.surface", "ownerless/app", "surface CONTEXT ./cmd/app"},
 		{"localboundary.surface", "localboundary/app", "surface CONTEXT ./cmd/app"},
@@ -908,6 +910,7 @@ func TestScreensWithLocalOriginsAreTheBase(t *testing.T) {
 				t.Fatalf("the capture holds the version's placeholder %d times", n)
 			}
 			want := mustInsertProducer(t, c.file, strings.Replace(string(blob), versionPlaceholder, version, 1), false, testBinaryProducer(t))
+			want = mustInsertToolTags(t, c.file, want, false, build)
 			t.Chdir(fixtureDir(t, c.dir))
 			got := runOK(t, strings.Fields(strings.Replace(c.args, "CONTEXT", "--goos=linux --goarch=amd64 --cgo=0", 1))...)
 			if got = stdlibCount.ReplaceAllString(got, "${1}{{STDLIB}} "); got != want {

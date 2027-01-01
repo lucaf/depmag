@@ -101,7 +101,9 @@ const versionPlaceholder = "{{GOVERSION}}"
 // target_locations too, which is inserted into each expected document after
 // its target (insertTargetLocations), and ADR-0016's ownerless_origins
 // and retained_origins, inserted as the empty lists this fixture
-// gives (insertOrigins). Nothing the program prints is rewritten,
+// gives (insertOrigins), and ADR-0018's tool tags and GOFIPS140, inserted into
+// every expectation as the Go command gives them for the same context
+// (insertToolTags). Nothing the program prints is rewritten,
 // and stdout is compared as bytes, not decoded.
 //
 // For each invocation: the exit status is 0, stderr is empty, stdout is the
@@ -116,6 +118,7 @@ func TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput(t *testing.T) {
 	fixture := fixtureDir(t, "heuristiccues")
 	env := heuristicCuesEnviron()
 	version := invokedGoVersion(t, env)
+	build := captureBuild(t)
 	bin := buildDepmag(t, env)
 
 	// Read from the program just built and from this process, not assumed:
@@ -137,7 +140,7 @@ func TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput(t *testing.T) {
 
 	for _, inv := range heuristicCuesInvocations {
 		t.Run(inv.name, func(t *testing.T) {
-			want := recordedStdout(t, inv, version, producer)
+			want := recordedStdout(t, inv, version, producer, build)
 			before := wholeTree(t, fixture)
 			got := runChild(t, bin, fixture, env, inv.argv()...)
 			for _, assertion := range got.rejectedBy(want) {
@@ -204,7 +207,8 @@ func directOutputChild(stream string) int {
 // the assertions TestBuiltBinaryPrintsTheRecordedHeuristicCuesOutput uses.
 // Each case must be rejected by its own assertion and by no other, and the
 // child's output must be exactly the recorded screen, with the producer read
-// from this test binary inserted, and the one line, on the stream it was
+// from this test binary and the tool tags and GOFIPS140 of its context
+// inserted, and the one line, on the stream it was
 // written to: so the line is what was rejected, and it was rejected where it
 // should be.
 func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
@@ -220,7 +224,7 @@ func TestDirectChildOutputReachesItsAssertion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading this test binary's build information: %v", err)
 	}
-	want := recordedStdout(t, inv, invokedGoVersion(t, env), restatedProducer(info))
+	want := recordedStdout(t, inv, invokedGoVersion(t, env), restatedProducer(info), captureBuild(t))
 	line := []byte(directOutputLine + "\n")
 
 	for _, c := range []struct {
@@ -304,25 +308,26 @@ func buildDepmag(t *testing.T, env []string) string {
 // producer p inserted, below the title of a screen or after the
 // `"schema_version": 1,` of a document, and in a document ADR-0011's empty
 // target_locations after its target (insertTargetLocations) and ADR-0016's
-// empty ownerless_origins and retained_origins (insertOrigins).
+// empty ownerless_origins and retained_origins (insertOrigins), and in either
+// ADR-0018's tool tags and GOFIPS140 of the build b (insertToolTags).
 // A file that does not hold the placeholder exactly once, or that an insertion
 // refuses, is itself a failure. Nothing else is changed.
-func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues) []byte {
+func recordedStdout(t *testing.T, inv heuristicCuesInvocation, version string, p producerValues, b recordedBuild) []byte {
 	t.Helper()
 	file := filepath.Join("testdata", "heuristiccues", inv.name+".stdout")
-	b, err := os.ReadFile(file)
+	blob, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := bytes.Count(b, []byte(versionPlaceholder)); n != 1 {
+	if n := bytes.Count(blob, []byte(versionPlaceholder)); n != 1 {
 		t.Fatalf("%s holds the placeholder %d times; a recorded stdout holds it exactly once", file, n)
 	}
-	expected := string(bytes.Replace(b, []byte(versionPlaceholder), []byte(version), 1))
+	expected := string(bytes.Replace(blob, []byte(versionPlaceholder), []byte(version), 1))
 	expected = mustInsertProducer(t, file, expected, isDocumentRun(inv.args), p)
 	if isDocumentRun(inv.args) {
 		expected = mustInsertOrigins(t, file, mustInsertTargetLocations(t, file, expected), recordedOrigins{})
 	}
-	return []byte(expected)
+	return []byte(mustInsertToolTags(t, file, expected, isDocumentRun(inv.args), b))
 }
 
 // childResult is what one finished child process left: its exit status and

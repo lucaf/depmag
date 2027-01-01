@@ -119,11 +119,17 @@ func targetLocationDocs(locs []collect.TargetLocation) []targetLocationDoc {
 // (§7.6, §2.2.1), null when there is none. They were stopped until
 // DEFECTS.md D31 and D32 were fixed, because the graph did not apply them,
 // and are emitted since by the owner's ruling of 2026-10-04.
+//
+// ToolTags and GOFIPS140 are ADR-0018's. A document written before it has
+// neither key, which means not reported; `tool_tags: []` means that there are
+// none (§8.4).
 type contextDoc struct {
 	GOOS              string   `json:"goos"`
 	GOARCH            string   `json:"goarch"`
 	CGO               bool     `json:"cgo"`
 	Tags              []string `json:"tags"`
+	ToolTags          []string `json:"tool_tags"`
+	GOFIPS140         string   `json:"gofips140"`
 	ModuleMode        string   `json:"module_mode"`
 	ModFile           *fileDoc `json:"modfile"`
 	Overlay           *fileDoc `json:"overlay"`
@@ -630,6 +636,8 @@ func newContextDoc(c buildctx.Context) contextDoc {
 	return contextDoc{
 		GOOS: c.GOOS, GOARCH: c.GOARCH, CGO: c.CGOEnabled,
 		Tags:              list(c.Tags),
+		ToolTags:          list(c.ToolTags),
+		GOFIPS140:         c.GOFIPS140,
 		ModuleMode:        string(c.Mode),
 		ModFile:           newFileDoc(c.ModFile),
 		Overlay:           newFileDoc(c.Overlay),

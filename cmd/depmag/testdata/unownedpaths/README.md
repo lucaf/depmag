@@ -32,3 +32,19 @@ compares, so the count is not checked. Two of the four screens hold that line.
 Do not edit an expected file to agree with a newer build: a difference is either an
 unintended change or a decision that the file no longer describes, which the
 commit that makes it records here.
+
+## The tool tags and GOFIPS140 (2027-01-01, ADR-0018)
+
+ADR-0018 adds two lines to every screen's build context, `tool tags:` and
+`GOFIPS140:`, which here follow its first line, since no invocation gives a tag. The
+four files predate them and are kept as they are: none was edited or re-captured for
+it. So a fourth thing differs from what that binary printed: the test inserts the
+two lines into each expected screen (`insertToolTags`,
+`cmd/depmag/tooltags_test.go`). The values are not stated here, since they follow
+the toolchain. The test asks the Go command for them, with `GOOS=linux`,
+`GOARCH=amd64` and `GOTOOLCHAIN=local` in its environment: `go list -pgo=off -deps
+-f '{{context.ToolTags}}' unsafe`, each tag once and in ascending byte order, and
+`go env GOFIPS140`. Neither comes from the program under test.
+
+A file that already has either line, or a `tags:` line, or no build context, fails
+the insertion.

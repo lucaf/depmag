@@ -282,7 +282,7 @@ func TestSurfaceDocumentCarriesTheEnvelopeAndOnePayload(t *testing.T) {
 // is not assertion.
 func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	lists := map[string]bool{
-		"target": true, "tags": true, "workspace": true, "sources": true,
+		"target": true, "tags": true, "tool_tags": true, "workspace": true, "sources": true,
 		"declared_rules": true, "applied_rules": true, "excluded_by_rule": true,
 		"unmatched_rules": true, "overlapping": true, "rules": true,
 		"matched_packages": true, "first_party_modules": true, "modules": true,
@@ -293,7 +293,7 @@ func TestEveryListIsEmittedAndEveryFieldIsPresent(t *testing.T) {
 	}
 	moduleKeys := []string{"module", "class", "decided_by", "version", "replace"}
 	packageKeys := []string{"id", "path", "module", "standard", "imports", "for_test"}
-	contextKeys := []string{"goos", "goarch", "cgo", "tags", "module_mode", "modfile", "overlay",
+	contextKeys := []string{"goos", "goarch", "cgo", "tags", "tool_tags", "gofips140", "module_mode", "modfile", "overlay",
 		"workspace", "tests", "toolchain", "declared_go", "declared_toolchain"}
 	rowKeys := []string{"root", "reachable_packages", "lost_packages", "retained_by_root",
 		"retained_via_local", "retained_origins", "shared", "affected_modules", "fully_removed_modules"}
@@ -922,6 +922,8 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 				GOARCH             string   `json:"goarch"`
 				CGOEnabled         bool     `json:"cgo"`
 				Tags               []string `json:"tags"`
+				ToolTags           []string `json:"tool_tags"`
+				GOFIPS140          string   `json:"gofips140"`
 				ModuleMode         string   `json:"module_mode"`
 				Workspace          []string `json:"workspace"`
 				Tests              string   `json:"tests"`
@@ -986,6 +988,12 @@ func TestEnvelopeCarriesTheResult(t *testing.T) {
 		}
 		if !slices.Equal(ec.Tags, list(c.Tags)) || !slices.Equal(ec.Workspace, list(c.Workspace)) {
 			errorf("effective_context tags/workspace", [][]string{ec.Tags, ec.Workspace}, [][]string{c.Tags, c.Workspace})
+		}
+		if len(c.ToolTags) == 0 || c.GOFIPS140 == "" {
+			t.Errorf("%s: the Result has tool tags %q and GOFIPS140 %q; every build here has both", d.name, c.ToolTags, c.GOFIPS140)
+		}
+		if !slices.Equal(ec.ToolTags, c.ToolTags) || ec.GOFIPS140 != c.GOFIPS140 {
+			errorf("effective_context tool_tags/gofips140", []any{ec.ToolTags, ec.GOFIPS140}, []any{c.ToolTags, c.GOFIPS140})
 		}
 		if (ec.EffectiveToolchain == nil) != (c.EffectiveToolchain == "") ||
 			(ec.EffectiveToolchain != nil && *ec.EffectiveToolchain != c.EffectiveToolchain) {

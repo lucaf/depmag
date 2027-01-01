@@ -1,0 +1,3 @@
+package frozen
+
+func F() {}

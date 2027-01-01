@@ -182,3 +182,23 @@ from the document under test. A recording that already carries either list,
 or lacks `ownerless_external_packages`, fails the insertion.
 "Every other byte is the recording's", above, excepts these lists as well, and
 the program's output is still never altered.
+
+## The tool_tags and gofips140 insertion (2027-01-01, ADR-0018)
+
+ADR-0018 adds two fields to every document's `effective_context`, `tool_tags` and
+`gofips140`, directly after `tags`, and two lines to every screen's build context,
+`tool tags:` and `GOFIPS140:`, which here follow its first line, since no invocation
+gives a tag. The files are kept as they are: none of the ten was edited or
+re-captured for it.
+
+After the insertions above, each of the ten expectations gets them
+(`insertToolTags`, `cmd/depmag/tooltags_test.go`). The values are not stated here,
+since they follow the toolchain. The test asks the Go command for them, with
+`GOOS=linux`, `GOARCH=amd64` and `GOTOOLCHAIN=local` in its environment: `go list
+-pgo=off -deps -f '{{context.ToolTags}}' unsafe`, each tag once and in ascending
+byte order, and `go env GOFIPS140`. Neither comes from the program under test.
+
+A recording that already carries either field or line fails the insertion, and so
+does a document without an empty `tags` after `cgo`, or a screen with a `tags:` line
+or without a build context. "Every other byte is the recording's", above, excepts
+these as well, and the program's output is still never altered.

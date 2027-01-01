@@ -46,11 +46,19 @@ type FileRef struct {
 // Every field is part of a result's identity except the toolchain group, which
 // is metadata: a difference is reported rather than treated as incompatible,
 // because most upgrades do not change reachability while some do (§2.2.2).
+//
+// ToolTags are the build tags the Go command sets itself, from the architecture
+// level and the Go experiments, as it reports them for the build analysed:
+// without duplicates, in ascending byte order. internal/collect sets them after
+// Resolve, once the load has succeeded. GOFIPS140 is that setting as `go env`
+// reports it, a name and not the frozen version it stands for (§2.2.1).
 type Context struct {
 	GOOS       string     `json:"goos" doc:"goos"`
 	GOARCH     string     `json:"goarch" doc:"goarch"`
 	CGOEnabled bool       `json:"cgo_enabled" doc:"cgo"`
 	Tags       []string   `json:"tags,omitempty" doc:"tags"`
+	ToolTags   []string   `json:"tool_tags" doc:"tool_tags"`
+	GOFIPS140  string     `json:"gofips140" doc:"gofips140"`
 	Mode       ModuleMode `json:"module_mode" doc:"module_mode"`
 	Workspace  []string   `json:"workspace" doc:"workspace"` // §2.2's workspace mode; see InWorkspace
 	Tests      string     `json:"tests" doc:"tests"`
@@ -132,6 +140,7 @@ type Observed struct {
 	GOWORK             string
 	GOFLAGS            string
 	EffectiveToolchain string
+	GOFIPS140          string
 
 	Root string // analysis root, for relative paths and digests
 
@@ -165,6 +174,7 @@ func Resolve(f Flags, o Observed) (Context, error) {
 		Tests:              pick(f.Tests, "exclude"),
 		Workspace:          []string{}, // internal/collect records the members
 		EffectiveToolchain: o.EffectiveToolchain,
+		GOFIPS140:          o.GOFIPS140,
 	}
 
 	if err := validateTests(c.Tests); err != nil {
@@ -435,10 +445,10 @@ func sameFile(a, b string) bool {
 // and the test policy - at its EFFECTIVE value, so a setting that came from
 // the environment (GOFLAGS -tags, say) is carried explicitly.
 //
-// Module mode, -modfile, -overlay, workspace mode and the toolchain are
-// graph-affecting too, but depmag has no flag for any of them (§6.1): they
-// are read from the environment and from the files on disk, and a command
-// reproduces them only by running in the same environment.
+// The tool tags, GOFIPS140, module mode, -modfile, -overlay, workspace mode and
+// the toolchain are graph-affecting too, but depmag has no flag for any of them
+// (§6.1): they are read from the environment and from the files on disk, and a
+// command reproduces them only by running in the same environment.
 func (c Context) Flags() Flags {
 	cgo := "0"
 	if c.CGOEnabled {

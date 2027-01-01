@@ -1,0 +1,12 @@
+# corp.example/base v1.0.0
+## explicit; go 1.24
+corp.example/base
+# corp.example/frozen v1.0.0
+## explicit; go 1.24
+corp.example/frozen
+# corp.example/greentea v1.0.0
+## explicit; go 1.24
+corp.example/greentea
+# corp.example/level3 v1.0.0
+## explicit; go 1.24
+corp.example/level3
