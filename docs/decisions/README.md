@@ -32,7 +32,7 @@ pending.
 | [ADR-0015](ADR-0015-output-that-cannot-be-written.md) | What a run does when its result or its warning cannot be written | Accepted |
 | [ADR-0016](ADR-0016-paths-no-direct-root-controls.md) | Owner sets, and where a path that no direct root controls comes from | Accepted |
 | [ADR-0017](ADR-0017-sole-owner-removal-condition.md) | The removal condition of a sole owner names every path | Accepted |
-| [ADR-0018](ADR-0018-tool-tags-in-the-build-context.md) | The build context records the Go command's tool tags | Proposed |
+| [ADR-0018](ADR-0018-tool-tags-in-the-build-context.md) | The build context records the Go command's tool tags and GOFIPS140 | Accepted |
 
 See [Status](../STATUS.md) for what is still open.
 

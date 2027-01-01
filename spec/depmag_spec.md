@@ -157,6 +157,8 @@ GOOS
 GOARCH
 CGO_ENABLED
 effective build tags
+tool tags            (from the architecture level and Go experiments, §2.2.1)
+GOFIPS140            (the version of Go's FIPS 140 cryptography, §2.2.1)
 module mode          (readonly | vendor | mod)
 modfile identity     (-modfile)
 overlay identity     (-overlay)
@@ -218,6 +220,22 @@ Rules:
   `--goarch` overrides. This is an explicit exception to §16 principle 26 for
   those three settings only; a persisted `GOFLAGS` entry still conflicts
   with a disagreeing flag as above;
+- the tool tags are the build tags the Go command sets from the architecture
+  level of the resolved GOARCH (`GOAMD64`, `GOARM` and the others) and from
+  `GOEXPERIMENT`, the toolchain's default experiments included. They are the
+  list the Go command reports (§9) for the build that is analysed, recorded
+  without duplicates in ascending byte order; DepMag does not derive them from
+  the settings. The settings' values are not recorded: two values that give the
+  same tags select the same files;
+- GOFIPS140 selects the toolchain's own FIPS 140 cryptography, as `off` and
+  `latest` do, or a frozen version of it. A frozen version takes the place of
+  standard-library packages and sets one build tag, which two frozen versions
+  can share, so the tag does not identify the files selected.
+  The value recorded is the one the Go command reports (§9), wherever it was
+  set, and as reported: where a toolchain gives one frozen version two names,
+  they are two values, and so are `off` and `latest`. The tag is recorded
+  neither among the tool tags nor among the effective build tags, which are
+  those given by `--tags` or `GOFLAGS`;
 - an inherited `GOFLAGS` entry `-race`, `-msan`, `-asan`, `-compiler`,
   `-cover`, `-coverpkg`, `-covermode`, `-buildmode`, `-ldflags` or
   `-linkshared`, from the environment, a `GOENV` file or `$GOROOT/go.env`,
@@ -327,6 +345,24 @@ The Go toolchain version is part of that identity. A difference is reported as
 a **warning** rather than a hard incompatibility, because most minor upgrades
 do not change reachability — but it is never silently ignored, since stdlib
 boundaries and module resolution can change between releases. The analyzer records the toolchain in each result and compares no two results; the warning is applied by whoever holds two results, as §14.6's checker does outside the analyzer.
+
+Tool tags match when the two lists are equal. Where both documents report them
+and the toolchains differ, a difference in tags beginning `goexperiment.` is
+reported as a second warning, which names them, since the default experiments
+can change between releases. The warning covers an experiment that was set or
+switched off as well, because the list does not tell the two apart. Every other
+tool tag must match. A document without `tool_tags` does not report them
+(§8.4), which is not an empty list. Where only one of two documents reports
+them, the two are not comparable, whatever their toolchains. Where neither
+does, they are compared on the other inputs, and nothing establishes that their
+tool tags matched.
+
+GOFIPS140 matches when the two values are equal, whatever the toolchains. Under
+one toolchain, equal values name one frozen version, or none. Under two, one
+name can stand for two versions. GOFIPS140 adds no warning of its own for that:
+the toolchain warning is given, and the second one where the Go experiments
+differ. A document without `gofips140` does not report it (§8.4), which is not
+`off`, and is compared as one without `tool_tags` is.
 
 Presence of `-overlay` or a non-default `-modfile` makes results comparable
 only against another result with the identical overlay or modfile digest.
@@ -2106,8 +2142,8 @@ Every number in documentation and published material is either reproducible from
 ### 7.6 Every result carries its scope
 
 Target and **effective** build context (§2.2.1) appear in every output format,
-human and machine — including module mode, and the identity of any `-modfile`
-or `-overlay` in effect.
+human and machine — including module mode, the tool tags, GOFIPS140, and the
+identity of any `-modfile` or `-overlay` in effect.
 Every result also reports its producer (§8.4), in both formats: the document's
 `producer`, and on every screen the line directly below its title,
 `  produced by DepMag VERSION`, followed by `, revision REVISION` where
@@ -2530,7 +2566,10 @@ Version 1 is the shape this section states. A version-1 document without
 malformed, and a reader of version 1 requires neither. The same holds of one
 without `ownerless_origins`, `retained_origins` or `unowned_path_origins`: it
 leaves the origins (§4.8) unreported. Their absence does not say that there are
-none, or that a `local` module retains anything.
+none, or that a `local` module retains anything. One whose `effective_context`
+has no `tool_tags` leaves the tool tags (§2.2.1) unreported, where `[]` reports
+that there are none, and one whose `effective_context` has no `gofips140` leaves
+GOFIPS140 unreported.
 
 `producer` reports the build information the Go toolchain recorded in the DepMag
 program that wrote the document: `version`, the DepMag module's version as
@@ -2702,6 +2741,7 @@ The Go command is the compatibility boundary. DepMag does not reimplement module
 go env  -json
 go list -pgo=off -deps -json <target>        # -pgo=off: §16 principle 26
 go list -pgo=off -deps -test -json <target>  # test surface, §10
+go list -m -f '{{context.ToolTags}}'         # tool tags, §2.2.1
 ```
 
 `go list -deps -json` provides, per package: `ImportPath`, `Imports`, `Deps`,
@@ -2720,6 +2760,23 @@ output, and exits 2 with no result.
 Passing `-e`, or reading the records a failed invocation printed, changes this
 rule, and the change must state what guards against the truncated graph
 instead.
+
+**The tool tags.** `go list -m`, the last command above, prints the tool tags
+(§2.2.1) of the Go command's build context. It names no module and loads no
+package, so it takes no `-pgo`, and §9.1's rule on module queries is not about
+it. It runs once for each load whose records are analysed, after that load has
+succeeded and its target is accepted, in that load's folder and under its
+settings. In a workspace it prints the list once for each member, and the lists
+must be equal. `--tests=only` has two such loads (§10.1), whose lists must be
+equal too, and the result records that one list. Where the command fails, or
+prints anything but one list or equal ones, or the two loads' lists differ, the
+run exits 2 with no result.
+
+**GOFIPS140.** Its value (§2.2.1) is the one `go env -json`, the first command
+above, reports in the folder of the load. No command is added for it. The two
+loads of `--tests=only` must have equal values. Where `go env -json` fails or
+reports no value, or the two loads' values differ, the run exits 2 with no
+result.
 
 `Match` and `DepOnly` are both load-bearing and neither substitutes for the
 other: `Match` is inherited by a synthetic variant and `DepOnly` is not.
@@ -2741,7 +2798,9 @@ DepMag invokes. The CI matrix runs the Go versions
 others. Neither the first Go version to emit `Match` nor a minimum for the
 invoked toolchain is established here. The failure direction is safe: with `Match` absent every
 pattern is reported unresolved and the tool exits 2 — a total outage rather
-than a wrong result.
+than a wrong result. GOFIPS140 (§2.2.1) is the same: the first Go version whose
+`go env -json` reports it is not established here, and a Go command that does
+not report it makes every run that analyses a target exit 2 with no result.
 
 ### 9.1 `go list -m all` is not on the default path
 
@@ -3143,7 +3202,7 @@ Fixture semantics are part of the specification. The matrix must be green before
 | `local` `who` subject on a direct root's path | `R_X` membership | answered outside the third-party surface, exit 0; no owners, package count or removal condition |
 | `who` name whose package and module readings are both non-external and differ in class | subject resolution | answered outside the third-party surface, exit 0, without demanding a kind; each reading named with its class |
 | standard-library `who` subject, under `--tests=include` or `--tests=only` | subject class | answered outside the third-party surface, exit 0; named as belonging to no module |
-| build tags | build context | graph changes with tags |
+| build tags | build context | graph changes with tags; a file selected by an architecture level or a Go experiment changes the external packages and the recorded `tool_tags` together, and one selected by a frozen GOFIPS140 version the external packages and the recorded `gofips140` |
 | cgo / GOOS-specific dependency | build context | reachability follows context |
 | absolute paths in `go list` output | canonicalization | no machine-local path in canonical output, other than the path below a folder in a `...` pattern's label, a target's relative path beside its label and a suggested command's target (§9.4) |
 | workspace analysed from a directory inside another module | analysis root | root is the `go.work` directory, not the module `go env GOMOD` reports |
@@ -3736,7 +3795,8 @@ unchanged.
 The executable reporting checker in `internal/scopecheck` compares the two
 completed documents outside the analyzer. It refuses differing
 graph-affecting context inputs (§2.2.2), while a toolchain difference
-produces a warning. As a conservative corpus rule stricter than §4.7, it
+produces a warning, and a difference in Go experiments beside it a second one.
+As a conservative corpus rule stricter than §4.7, it
 also refuses a configuration digest mismatch or configuration present on
 only one side. These refusals make no comparison; they do not produce a
 negative result. The checker and its §11 fixtures must pass before any

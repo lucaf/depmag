@@ -1318,3 +1318,9 @@ one owner is excepted, and nothing else: its two lines in cases 01, 07, 11, 17
 and 18 of the `who` baseline are edited, and that baseline's README is their
 provenance. The statements above that other expected files are as captured, or
 that the capture is their provenance, do not hold of these lines.
+
+## Amended by ADR-0018
+
+Once ADR-0018 is implemented, every document carries `tool_tags` and `gofips140`
+and every screen a line for each, and nothing else changes: the comparisons
+insert them, and no recorded file is edited.

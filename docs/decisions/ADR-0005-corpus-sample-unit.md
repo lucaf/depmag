@@ -1,6 +1,6 @@
 # ADR-0005 — The corpus sampling unit for §14.4's sample clause, and §14.6's target-scoping test
 
-**Status:** Accepted
+**Status:** Accepted; **Amended:** 2027-01-01 by ADR-0018 (the section "Amended by ADR-0018")
 **Date:** 2026-10-14
 **Accepted:** 2026-10-15
 
@@ -803,3 +803,9 @@ An empty relation can likewise be the trace of another origin that §4.8 names.
 The checker ignores the three fields ADR-0016 adds. §2.4's sentence on where
 traversal stops, and §4.8's on a `local` module downstream of a root, are quoted
 above as they stood before ADR-0016.
+
+## Amended by ADR-0018
+
+Once ADR-0018 is implemented, `tool_tags` is compared by §2.2.2's paragraph on
+tool tags, and not by the rule for every other key. `gofips140` is compared by
+that rule as it stands.

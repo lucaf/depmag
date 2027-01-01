@@ -2028,3 +2028,9 @@ answers*. The commit that sets this status applies S1 to S26 and A1 to A7,
 updates the affected specification citations, closes O7 and sets the index
 row to Accepted. The earlier passages describe the record while it was
 Proposed. The implementation and F1 to F28 follow in a candidate.
+
+## Amended by ADR-0018
+
+Once ADR-0018 is implemented, every document carries `tool_tags` and `gofips140`
+and every screen a line for each, and nothing else changes: the comparisons
+insert them, and no recorded file is edited.

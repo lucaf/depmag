@@ -1,6 +1,6 @@
 # ADR-0008 — `who --all-paths`: every path per owner
 
-**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015"); 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016"); 2026-12-28 by ADR-0017 (the section "Amended by ADR-0017")
+**Status:** Accepted; **Amended:** 2026-12-24 by ADR-0015 (the section "Amended by ADR-0015"); 2026-12-25 by ADR-0016 (the section "Amended by ADR-0016"); 2026-12-28 by ADR-0017 (the section "Amended by ADR-0017"); 2027-01-01 by ADR-0018 (the section "Amended by ADR-0018")
 **Date:** 2026-11-01
 
 ## Owner acceptance
@@ -1885,3 +1885,13 @@ Once ADR-0017 is implemented, a complete result with one owner says that every
 path from that owner must be eliminated: S8, S12, AC7, *Consequences* and the
 later sections' statements on untouched files are superseded where ADR-0017
 lists them, and 27 of the 36 expected files are as captured.
+
+## Amended by ADR-0018
+
+Once ADR-0018 is implemented, every document carries `tool_tags` and `gofips140`
+and every screen a line for each, and nothing else changes: the comparisons
+insert them, and no recorded file is edited. S10, S12, AC3 and AC7 are
+excepted for this alone, and with them the restatements of S10 and S12: "Default
+documents keep their bytes (S12)", "The default screen and document do not
+change", "Default output is unchanged (S12)" and, in the exceptions for D19 and
+D71, "Every other default screen and document is as S12 states".
