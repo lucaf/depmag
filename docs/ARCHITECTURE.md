@@ -6,7 +6,9 @@ memory and write it once, as described below: they report a failed write of a
 document, and not of a screen (ADR-0015). They do not have the files
 `internal/gotool/env.go` and `internal/report/origins.go`. `v0.1.0` also
 has neither the `GOFLAGS` warning described below nor its two files,
-`cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`.
+`cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`. `v0.3.0` itself
+records neither the tool tags nor GOFIPS140 (ADR-0018), and does not have
+`internal/gotool/tooltags.go`.
 **This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section
@@ -21,7 +23,7 @@ For how to use DepMag, read the [user manual](USER-MANUAL.md).
 |---|---|---|
 | `cmd/depmag` | `main.go`, `goflags.go`, `producer.go` | The command line: the three commands and their flags (§6.1), the exit codes, the warning about unapplied `GOFLAGS` entries (§2.2.1, ADR-0014), and the producer read from the binary's build information (§8.4, ADR-0010). |
 | `internal/buildctx` | `buildctx.go`, `unapplied.go` | The effective build context: flags merged with what the Go command observes, `GOFLAGS` validated, disagreements and the ten refused entries rejected, the `GOFLAGS` the collection passes on, and the entries it does not apply (§2.2, §2.2.1). |
-| `internal/gotool` | `gotool.go`, `env.go`, `pwd.go`, `workfile.go` | Runs the Go command under the offline contract and decodes its JSON (§9, §9.2). One `Runner` per load, so every Go command of a load sees one environment; `--tests=only` makes two loads, and `collect/contextchange.go` refuses a run whose two loads resolved different contexts. |
+| `internal/gotool` | `gotool.go`, `env.go`, `pwd.go`, `tooltags.go`, `workfile.go` | Runs the Go command under the offline contract and decodes its JSON (§9, §9.2). One `Runner` per load, so every Go command of a load sees one environment; `--tests=only` makes two loads, and `collect/contextchange.go` refuses a run whose two loads resolved different contexts. |
 | `internal/collect` | `collect.go`, `target.go`, `outsidemodule.go`, `contextchange.go`, `reported.go`, `who.go`, `allpaths.go` | Builds the target-scoped package graph and runs the analysis. `internal/gotool` and `internal/ownership` also handle machine-local paths, which the Go command reports and configuration discovery needs; `collect` keeps them out of the result (§9.4). |
 | `internal/ownership` | `config.go`, `classify.go` | Finds and reads `.depmag.json` (`config.go`, §4.6), then classifies every module (`classify.go`, §4.3, ADR-0002). |
 | `internal/reach` | `reach.go`, `owners.go`, `impact.go`, `who.go`, `allpaths.go` | The graph algorithms: first-party closure, direct roots and entry edges, owner sets, edge-removal impact, and `who`'s owners and paths (§2.4 to §3.7, §4.8, §6.4). |
@@ -77,8 +79,10 @@ flowchart TD
   F --> G["gotool: go list -pgo=off -deps -json, with -test for --tests=include or only (§9, §10)"]
   G --> H["collect: target checks: Match values (stage 2), every pattern matched, vendor refusal, no-module target, cache stop (§2.1, §4.3.1, §9.1.1, §9.4)"]
   H --> I["ownership: discover and read .depmag.json once (§4.6)"]
-  I --> J["collect: label targets outside the root, build the graph, drop machine-local paths (§9.4)"]
-  J --> K["ownership: validate the rules against the graph, classify every module (§4.3, §4.6)"]
+  I --> J["collect: label targets outside the root (§9.4)"]
+  J --> T["gotool: go list -m, for the tool tags (§2.2.1, §9)"]
+  T --> U["collect: build the graph, drop machine-local paths (§9.4)"]
+  U --> K["ownership: validate the rules against the graph, classify every module (§4.3, §4.6)"]
   K --> L["reach: first-party closure F0 (§2.4)"]
   L --> M["reach: direct roots and entry edges (§2.5, §2.6)"]
   M --> N["reach: owner sets and completeness (§3.4, §4.8)"]
@@ -92,6 +96,7 @@ flowchart TD
   E -.-> X
   F -.-> X
   H -.-> X
+  T -.-> X
   K -.-> X
   W -. "stdout did not take all of it" .-> Y["stderr, exit 2; what stdout took is not a result"]
 ```
@@ -108,6 +113,8 @@ Each step, with the file it lives in:
    `-changed` makes that answer partial, and `env.go` then asks again with
    `-changed=false` ([D72](https://github.com/lucaf/depmag/blob/99c929fa51b328d686a76be721a3ce42c9dfe4c5/docs/implementation/DEFECTS.md#d72--with--changed-in-goflags-depmag-says-it-is-not-inside-a-go-module)).
    `gotool/pwd.go` sets `PWD` so the Go command sees the folder as spelled.
+   Every result records the GOFIPS140 this answer reports; a run whose answer has
+   none ends there (§9, ADR-0018).
 3. **Analysis root and vendor mode** (`collect/collect.go`). The root is the
    `go.work` folder in a workspace, otherwise the main module's root (§2.2).
    Vendor mode is detected from the `vendor` folder on disk (§9.3).
@@ -137,7 +144,11 @@ Each step, with the file it lives in:
    §10.2, ADR-0006). A `go list` that exits non-zero is not analysed (§9).
    Under `--tests=only` a second load without tests gives the runtime surface
    to project against (§10.1); `collect/contextchange.go` refuses a run whose
-   two loads resolved different contexts.
+   two loads resolved different contexts. Once a load's target has passed the
+   checks of step 7 and has its labels, and before its graph is built,
+   `go list -m -f '{{context.ToolTags}}'` (`gotool/tooltags.go`) reads the tool
+   tags in the load's own folder and environment; a workspace prints the list
+   once for each member, and the lists must be equal (§2.2.1, §9, ADR-0018).
 7. **Target checks** (`collect/target.go`, `collect/outsidemodule.go`). In
    the order §9.1.1 gives: stage 2 on each record's reported `Match` (§2.1);
    every pattern must match a package (§4.3.1); §9.4's vendor-layout refusal;

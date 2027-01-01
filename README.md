@@ -184,8 +184,9 @@ may not settle.
 
 ## Before you rely on a result
 
-- **It describes one build:** one target, under one platform, cgo setting, set
-  of build tags, test mode and Go toolchain. Another can reach other packages.
+- **It describes one build:** one target, under one platform and architecture
+  level, cgo setting, set of build tags and Go experiments, GOFIPS140 value, test
+  mode and Go toolchain. Another can reach other packages.
 - **It does not predict `go.mod`.** DepMag measures what the target reaches,
   not which modules Go selects. After you remove an import, still build and
   test on every platform you ship.

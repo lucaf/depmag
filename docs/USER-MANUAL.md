@@ -215,6 +215,8 @@ Target
 
 Build context
   darwin/arm64, cgo=true, mode=vendor, tests=exclude
+  tool tags: arm64.v8.0, goexperiment.greenteagc, goexperiment.jsonv2, goexperiment.randomizedheapbase64, goexperiment.regabiargs, goexperiment.regabiwrappers, goexperiment.sizespecializedmalloc
+  GOFIPS140: off
   go 1.24, analysed with go1.27.1
 
 Distinct third-party surface
@@ -256,6 +258,8 @@ corp.example/a       2      0       2     0     0
 | `Target` | The target's patterns, rewritten relative to the analysis root, so the same target reads the same from any folder (§9.4). A pattern outside the analysis root shows as a label, such as `module:corp.example/dep:p`, with its relative path below it as `at ./../...`. |
 | `Build context`, first line | GOOS/GOARCH, `cgo`, the module mode (`readonly`, `vendor` or `mod`) and the test mode. These are inputs that change the graph (§2.2). |
 | `tags: [...]` | The build tags in effect, when there are any. |
+| `tool tags: ...` | The build tags the Go command sets itself, from the architecture level (`GOAMD64`, `GOARM` and the others) and from Go's experiments (`GOEXPERIMENT`), the toolchain's default ones included. Files are selected by them as by your own tags. `none` when there are none (§2.2.1). |
+| `GOFIPS140: VALUE` | Which version of Go's own FIPS 140 cryptography the build uses, as the Go command reports the setting: `off`, for example, or `v1.0.0`. A frozen version can select other files (§2.2.1). |
 | `workspace: ...` | The module paths of the `go.work` members, when a workspace is in use. |
 | `modfile: PATH (DIGEST)`, `overlay: PATH (DIGEST)` | A `-modfile` or `-overlay` in effect, by relative path and the start of its content digest (§2.2.1). See [the overlay fingerprint](#what-an-overlay-fingerprint-shows). |
 | `go 1.24, analysed with go1.27.1` | The `go` directive of the module (or workspace), any `toolchain` directive that differs, and the Go toolchain that ran the analysis. Compare the toolchain before comparing two results (§2.2.2). |
@@ -447,6 +451,8 @@ Target
 
 Build context
   darwin/arm64, cgo=true, mode=vendor, tests=exclude
+  tool tags: arm64.v8.0, goexperiment.greenteagc, goexperiment.jsonv2, goexperiment.randomizedheapbase64, goexperiment.regabiargs, goexperiment.regabiwrappers, goexperiment.sizespecializedmalloc
+  GOFIPS140: off
   go 1.24, analysed with go1.27.1
 
 Ownership attribution
@@ -670,7 +676,7 @@ flowchart TB
   env --> sv["schema_version: 1"]
   env --> pr["producer: version, revision, modified"]
   env --> tg["target, target_locations"]
-  env --> ec["effective_context: goos, goarch, cgo, tags,<br/>module_mode, modfile, overlay, workspace,<br/>tests, toolchain, declared_go, declared_toolchain"]
+  env --> ec["effective_context: goos, goarch, cgo, tags,<br/>tool_tags, gofips140, module_mode, modfile,<br/>overlay, workspace, tests, toolchain,<br/>declared_go, declared_toolchain"]
   env --> cf["config, when one was selected"]
   env --> cl["classification, findings"]
   env --> mp["matched_packages, first_party_modules"]
@@ -957,8 +963,9 @@ can be written.
 
 ### A report describes one build
 
-A result describes one target under one build context: one GOOS, GOARCH,
-cgo setting, set of tags, module mode, test mode and Go toolchain (§2.2).
+A result describes one target under one build context: one GOOS, GOARCH and
+architecture level, cgo setting, set of tags and of Go experiments, GOFIPS140
+value, module mode, test mode and Go toolchain (§2.2).
 Other platforms, tags or test modes can reach other packages. And DepMag
 measures what the target **reaches**, not what `go.mod` will contain after a
 change: module selection can keep a requirement whose packages are no longer
@@ -968,11 +975,22 @@ build and test the project** on every platform and configuration you ship.
 ### Comparing two results
 
 DepMag compares no two results. Two results are comparable only when every
-graph-affecting input matches: GOOS, GOARCH, CGO_ENABLED, tags, module mode,
-`-modfile` and `-overlay` identity, workspace, test mode and the Go toolchain
-(§2.2, §2.2.2). A different toolchain is a warning rather than a hard
-mismatch, and it is yours to apply: compare the `analysed with` line, or
-`effective_context.toolchain`, first.
+graph-affecting input matches: GOOS, GOARCH, CGO_ENABLED, tags, tool tags,
+GOFIPS140, module mode, `-modfile` and `-overlay` identity, workspace, test mode
+and the Go toolchain (§2.2, §2.2.2). A different toolchain is a warning rather
+than a hard mismatch, and it is yours to apply: compare the `analysed with` line,
+or `effective_context.toolchain`, first.
+
+Under two toolchains, a difference in tool tags that begin `goexperiment.` is a
+second warning, because Go's default experiments can change between releases.
+Any other tool tag must match, and so must the value of GOFIPS140, whatever the
+toolchains.
+
+DepMag v0.3.0 and earlier record neither the tool tags nor GOFIPS140. A document
+without `tool_tags` or `gofips140` does not report it, which is not the same as
+`[]` or `off`: it is not comparable with a document that does. Two documents that
+both leave it out are compared on the rest, and nothing then shows that it
+matched.
 
 ### Windows under WSL
 
@@ -999,6 +1017,11 @@ The sole owner's removal condition is newer than both commits: ADR-0017 gave it
 its words. It was printed on 2026-12-29, run as above, by a binary built from the
 change that implements that decision.
 
+The `tool tags:` and `GOFIPS140:` lines of the two full screens are newer than all
+of these: ADR-0018 added them. They were printed on 2027-01-01, run as above, by a
+binary built from the change that implements that decision, and the rest of each
+screen was the same but for its `produced by` line.
+
 The `GOFLAGS` warning is newer than the first of these commits. It was printed
 on 2026-12-22 by a binary built with the same command and toolchain from commit
 `3ff30b1c14eca631caa0c62b37337e0e7ffbd4d3`, and ran with
@@ -1020,8 +1043,9 @@ last row is a `go list` run.
 | `--tags=race` | `internal/collect/testdata/twotargets` | `go list -deps ./cmd/alpha`, with `-tags=race` and with `-race`, `GOWORK=off` |
 
 Some lines follow the machine, the toolchain and the build: the first line
-of each build context (`darwin/arm64, cgo=true`), the `analysed with` line,
-the `produced by` line, the `--goos`, `--goarch` and `--cgo` of each command
+of each build context (`darwin/arm64, cgo=true`), the `tool tags:` line, which
+follows the architecture and the toolchain, the `analysed with` line, the
+`produced by` line, the `--goos`, `--goarch` and `--cgo` of each command
 DepMag suggests, and counts of standard-library packages, which depend on
 the platform. Run on another host, with another Go toolchain or from another
 commit, those lines can differ.
