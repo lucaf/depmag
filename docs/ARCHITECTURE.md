@@ -1,14 +1,19 @@
 # DepMag architecture
 
-How the code of DepMag v0.3.0 is laid out, and how one analysis moves through
-it. Earlier releases differ. `v0.1.0` and `v0.2.0` do not build a screen in
-memory and write it once, as described below: they report a failed write of a
-document, and not of a screen (ADR-0015). They do not have the files
-`internal/gotool/env.go` and `internal/report/origins.go`. `v0.1.0` also
-has neither the `GOFLAGS` warning described below nor its two files,
-`cmd/depmag/goflags.go` and `internal/buildctx/unapplied.go`. `v0.3.0` itself
-records neither the tool tags nor GOFIPS140 (ADR-0018), and does not have
-`internal/gotool/tooltags.go`.
+How the code of DepMag is laid out in the commit this copy belongs to, which
+can be later than the newest release, and how one analysis moves through it. To
+read about a release, open this document at its tag. The releases so far
+differ. `v0.1.0`, `v0.2.0` and `v0.3.0` record neither the tool tags nor
+GOFIPS140 (ADR-0018) and do not have `internal/gotool/tooltags.go`; their
+`cmd/depmag` does not import `internal/ownership`; and they have two more
+programs, `internal/corpusownership` and `internal/corpusreport`. `v0.1.0` and
+`v0.2.0` do not build a screen in memory and write it once, as described below:
+they report a failed write of a document, and not of a screen (ADR-0015). They
+do not have the files `internal/gotool/env.go` and
+`internal/report/origins.go`. `v0.1.0` also has neither the `GOFLAGS` warning
+described below nor its two files, `cmd/depmag/goflags.go` and
+`internal/buildctx/unapplied.go`.
+
 **This document is not normative.** It names packages and files so you can
 find your way. The rules are in `spec/depmag_spec.md` and the Accepted ADRs
 under `docs/decisions/`, and every rule mentioned here points to the section

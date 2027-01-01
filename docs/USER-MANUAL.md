@@ -1,8 +1,18 @@
 # DepMag user manual
 
-For DepMag v0.3.0. This manual explains how to use DepMag and how to read what
-it prints. Earlier releases differ:
+This manual explains how to use DepMag and how to read what it prints. It
+describes DepMag as built from the commit this copy belongs to, which can be later
+than the newest release. To read about a release, open the manual at its tag. The
+releases so far differ from this copy:
 
+- `v0.1.0`, `v0.2.0` and `v0.3.0` record neither the [tool tags nor
+  GOFIPS140](#comparing-two-results), on a screen or in a document. Where a
+  subject has one owner that controls every path to it, their `who` says,
+  without `--all-paths`, that eliminating the owner's *current path* is enough,
+  which can be false where the owner has more than one path. They accept some
+  [configuration files](#writing-depmagjson) that do not have exactly the shape
+  given there, such as one that spells a key `External`, and give no hint about
+  [where a relative `--config` starts](#where-a-relative---config-starts).
 - `v0.1.0` and `v0.2.0` can exit 0 when a screen
   [could not be written](#exit-codes), can end by SIGPIPE when what they write to
   standard error has no reader, and exit 2 on `-changed` in `GOFLAGS`, which is
